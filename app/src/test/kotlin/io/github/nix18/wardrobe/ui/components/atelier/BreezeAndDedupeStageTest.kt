@@ -43,6 +43,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import kotlin.math.abs
+import kotlin.math.sin
 
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -78,6 +79,54 @@ class BreezeAndDedupeStageTest {
         val settledTilt = abs(physics.smoothedTiltNorm)
         assertTrue("Sustained side-lying tilt should partially relax via baseline adaptation ($settledTilt < $peakTilt)", settledTilt < peakTilt)
         assertTrue("Tilt norm stays bounded within [-1, 1]", settledTilt <= 1.0f)
+    }
+
+    @Test
+    fun `breeze physics sleeps to zero idle motion after gust settles and ignores tiny table jitter`() {
+        val physics = BreezePhysicsState()
+        // 首次传感器采样只做零点校准，不唤醒帧循环
+        physics.onSensorGravityX(0.3f)
+        assertTrue("First gravity sample should calibrate baseline without waking frame loop", !physics.isMotionActive())
+
+        // 桌面静止微抖动（< 0.55 m/s²）不应唤醒帧循环
+        physics.onSensorGravityX(0.5f)
+        assertTrue("Sub-threshold sensor noise should keep idle loop asleep", !physics.isMotionActive())
+
+        // 主动阵风在吹拂数秒后应平滑衰减至 0 并进入完全休眠（0 FPS）
+        physics.nudgeWind(1.0f)
+        assertTrue("Nudge wind must wake physics loop", physics.isMotionActive())
+        repeat(240) { physics.stepFrame(0.02f) }
+        assertTrue("Physics loop must settle back to idle sleep after gust completes", !physics.isMotionActive())
+        assertEquals(0f, physics.gustEnvelope, 0.0001f)
+
+        // 明显倾斜在 60Hz / 90Hz / 120Hz 常见刷新率下唤醒物理动画，即使伴随手持 ±0.15 m/s² 微颤也必须在 3 秒内自动休眠至 0 FPS
+        for (hz in listOf(60, 90, 120)) {
+            val ratePhysics = BreezePhysicsState()
+            ratePhysics.onSensorGravityX(0.0f)
+            ratePhysics.onSensorGravityX(4.9f)
+            assertTrue("Deliberate phone tilt at ${hz}Hz must wake physics loop", ratePhysics.isMotionActive())
+            val dt = 1f / hz.toFloat()
+            val settleSteps = hz * 3 // 3 seconds of handheld reading with ±0.15 m/s² MEMS tremor
+            for (step in 1..settleSteps) {
+                val t = step * dt
+                val tremorGx = 4.9f + 0.15f * sin(t * 7.3f)
+                ratePhysics.onSensorGravityX(tremorGx)
+                ratePhysics.stepFrame(dt)
+            }
+            assertTrue(
+                "Handheld reading with ±0.15 m/s² tremor at ${hz}Hz must return physics loop to 0 FPS sleep within 3s",
+                !ratePhysics.isMotionActive(),
+            )
+            // 休眠后持续的手持微颤不得重新唤醒帧循环
+            for (step in 1..100) {
+                val t = (settleSteps + step) * dt
+                ratePhysics.onSensorGravityX(4.9f + 0.15f * sin(t * 7.3f))
+            }
+            assertTrue(
+                "Continued handheld tremor at ${hz}Hz must keep idle loop asleep at 0 FPS",
+                !ratePhysics.isMotionActive(),
+            )
+        }
     }
 
     @Test
