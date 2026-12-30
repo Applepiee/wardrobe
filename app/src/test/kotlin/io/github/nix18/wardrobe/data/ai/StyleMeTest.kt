@@ -3,6 +3,7 @@ package io.github.nix18.wardrobe.data.ai
 import android.app.Application
 import android.content.Context
 import android.graphics.Bitmap
+import android.os.Looper
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
@@ -17,10 +18,15 @@ import io.github.nix18.wardrobe.core.model.GarmentType
 import io.github.nix18.wardrobe.core.model.Outfit
 import io.github.nix18.wardrobe.core.model.TryOnPart
 import io.github.nix18.wardrobe.core.model.TryOnSpec
+import io.github.nix18.wardrobe.data.background.BackgroundGenerator
+import io.github.nix18.wardrobe.data.background.BackgroundRepository
 import io.github.nix18.wardrobe.data.catalog.CatalogGenerator
 import io.github.nix18.wardrobe.data.db.AppDatabase
 import io.github.nix18.wardrobe.data.image.ImageStore
+import io.github.nix18.wardrobe.data.pose.PoseDetector
+import io.github.nix18.wardrobe.data.pose.PoseRepository
 import io.github.nix18.wardrobe.data.repo.AiProviderRepository
+import io.github.nix18.wardrobe.data.repo.BodyProfileRepository
 import io.github.nix18.wardrobe.data.repo.DraftImage
 import io.github.nix18.wardrobe.data.repo.GarmentDraft
 import io.github.nix18.wardrobe.data.repo.GarmentRepository
@@ -30,11 +36,15 @@ import io.github.nix18.wardrobe.data.repo.TaxonomyRepository
 import io.github.nix18.wardrobe.data.security.SecretCipher
 import io.github.nix18.wardrobe.data.settings.SettingsRepository
 import io.github.nix18.wardrobe.data.tasks.ImageTaskRunner
+import io.github.nix18.wardrobe.data.tryon.ModelImageGenerator
+import io.github.nix18.wardrobe.data.tryon.TryOnGenerator
 import io.github.nix18.wardrobe.ui.tryon.TryOnRequests
 import io.github.nix18.wardrobe.data.vector.VectorIndexManager
 import io.github.nix18.wardrobe.ui.garment.GarmentDetailScreen
 import io.github.nix18.wardrobe.ui.garment.GarmentDetailViewModel
 import io.github.nix18.wardrobe.ui.theme.WardrobeTheme
+import io.github.nix18.wardrobe.ui.tryon.TryOnViewModel
+import io.github.nix18.wardrobe.ui.tryon.replaceWearNote
 import java.io.ByteArrayOutputStream
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.CountDownLatch
@@ -69,6 +79,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
@@ -253,12 +264,57 @@ class StyleMeTest {
             Thread.sleep(10)
         }
         compose.mainClock.autoAdvance = true
+        assertTrue(shown("Front tuck"))
         compose.onNodeWithText("Try On Selected (2)").performClick()
         compose.waitForIdle()
         assertTrue(prepared)
-        assertEquals(listOf(shirt.id), requests.prefillGarments.value.map { it.garmentId }.filter { it == shirt.id })
-        assertEquals(2, requests.prefillGarments.value.size)
+        val prefill = requests.prefill.value!!
+        assertEquals(listOf(shirt.id), prefill.items.map { it.garmentId }.filter { it == shirt.id })
+        assertEquals(2, prefill.items.size)
+        // The AI said so for the trousers too, which makes no sense
+        assertEquals("Top 3: only the front tucked in.", prefill.wearNote)
         assertEquals(1, prompts.size)
+    }
+
+    /** The page opens while the look is already waiting, just like after "Try On Selected" in the wardrobe */
+    @Test
+    fun theTryOnOpensWithTheLookAndItsNote() {
+        val keys = runBlocking { fillCloset(); listOf("Top 1", "Bottom 1", "Top 2").map { name -> garments.getAll().first { it.name == name }.toStylistDeckPieces(taxonomy.current()).single().worn } }
+        val requests = TryOnRequests().apply { prefillGarments(keys.take(2), "Top 1: tucked in at the waist.") }
+        val runner = ImageTaskRunner()
+        val closeUps = CloseUpReader(ai, garments)
+        val bodies = BodyProfileRepository(db.bodyProfileDao(), images)
+        val poses = PoseRepository(db.poseTemplateDao(), images)
+        val backgrounds = BackgroundRepository(db.backgroundDao(), images)
+        val tryOns = TryOnGenerator(scope, ai, images, bodies, outfits, garments, taxonomy, poses, backgrounds, runner, closeUps, OutfitTagger(scope, ai, outfits, garments, settings))
+        val page = TryOnViewModel(
+            context, SavedStateHandle(), bodies, outfits, garments, taxonomy, providers, tryOns, ModelImageGenerator(scope, ai, bodies, images, runner),
+            poses, backgrounds, BackgroundGenerator(scope, ai, images, backgrounds, runner), PoseDetector(images), runner, requests, settings, stylist(),
+        )
+        fun waitForPieces(vararg names: String) {
+            val end = System.nanoTime() + 20_000_000_000
+            while (page.state.value.worn.map { it.name }.toSet() != names.toSet()) {
+                assertTrue(System.nanoTime() < end, "wears ${page.state.value.worn.map { it.name }}, loading ${page.state.value.loading}")
+                shadowOf(Looper.getMainLooper()).idle()
+                Thread.sleep(10)
+            }
+        }
+        waitForPieces("Top 1", "Bottom 1")
+        assertEquals("Top 1: tucked in at the waist.", page.state.value.note)
+        assertNull(requests.prefill.value)
+
+        page.setNote("Coat open. " + page.state.value.note)
+        requests.prefillGarments(keys.drop(1), "Top 2: untucked.")
+        waitForPieces("Top 2", "Bottom 1")
+        assertEquals("Coat open. Top 2: untucked.", page.state.value.note)
+    }
+
+    @Test
+    fun theNoteOfTheNextLookReplacesOnlyTheOneOfTheLast() {
+        assertEquals("Shirt: in.", replaceWearNote("", "", "Shirt: in."))
+        assertEquals("Open coat Tee: out.", replaceWearNote("Open coat Shirt: in.", "Shirt: in.", "Tee: out."))
+        assertEquals("Open coat", replaceWearNote("Open coat Shirt: in.", "Shirt: in.", ""))
+        assertEquals("My own words", replaceWearNote("My own words", "Shirt: in.", ""))
     }
 
     private suspend fun pieceOf(name: String): String =
@@ -291,7 +347,7 @@ class StyleMeTest {
                 val shown = prompt.substringAfter("Already shown:", "").lines().filter { it.trim().startsWith("- g") }.map { it.trim().removePrefix("- ").split(" + ").toSet() }.toSet()
                 val answer = buildJsonObject {
                     putJsonArray("outfits") {
-                        choose(closet, shown).forEach { look -> addJsonObject { put("title", "Look"); put("garment_ids", look.joinToString(",")) } }
+                        choose(closet, shown).forEach { look -> addJsonObject { put("title", "Look"); put("garment_ids", look.joinToString(",")); putJsonObject("tuck") { look.forEach { put(it, "half") } } } }
                     }
                 }
                 return MockResponse.Builder().code(200).body(

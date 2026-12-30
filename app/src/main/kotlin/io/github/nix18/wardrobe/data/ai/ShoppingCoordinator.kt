@@ -16,17 +16,23 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 data class ShoppingState(
     val wish: String = "",
     val generating: Boolean = false,
+    /** Everything suggested so far, the newest last */
     val suggestions: List<ShoppingSuggestion> = emptyList(),
-    /** When the suggestions were made; 0 when there are none */
-    val at: Long = 0,
+    /** Titles the user removed */
+    val removed: List<String> = emptyList(),
     val error: String? = null,
     /** There are too few items to base a suggestion on */
     val closetTooSmall: Boolean = false,
-)
+) {
+    /** When the newest suggestions were made; 0 when there are none */
+    val at: Long get() = suggestions.lastOrNull()?.at ?: 0
+}
 
 /**
  * What to buy next: the AI reads a compact text list of the whole closet and suggests types of clothing that go with it.
@@ -40,36 +46,40 @@ class ShoppingCoordinator @Inject constructor(
     private val taxonomy: TaxonomyRepository,
     private val settings: SettingsRepository,
 ) {
+    private val saving = Mutex()
     private val _state = MutableStateFlow(ShoppingState())
     val state: StateFlow<ShoppingState> = _state.asStateFlow()
 
-    init {
-        scope.launch {
-            val saved = settings.shoppingResult() ?: return@launch
-            _state.update { if (it.at == 0L && !it.generating) it.copy(wish = it.wish.ifEmpty { saved.wish }, suggestions = saved.suggestions, at = saved.at) else it }
-        }
+    private val loading = scope.launch {
+        val saved = settings.shoppingResult() ?: return@launch
+        // Versions before 0.2.128 kept only one round, with its wish and time next to it
+        val ideas = saved.suggestions.map { if (it.at == 0L) it.copy(wish = saved.wish, at = saved.at) else it }
+        _state.update { it.copy(wish = it.wish.ifEmpty { saved.wish }, suggestions = ideas, removed = saved.removed) }
     }
 
     fun setWish(wish: String) = _state.update { it.copy(wish = wish.take(MAX_WISH)) }
 
-    /** @param others ask for something different from the current suggestions */
-    fun suggest(others: Boolean = false) {
-        val before = _state.value
-        if (before.generating) return
-        _state.value = before.copy(generating = true, error = null, closetTooSmall = false)
+    /** Adds new ideas behind the ones that are there */
+    fun suggest() {
+        if (_state.value.generating) return
+        _state.update { it.copy(generating = true, error = null, closetTooSmall = false) }
         scope.launch {
             try {
+                loading.join()
                 val items = garments.getAll().toStylistItems(taxonomy.current())
                 if (items.size < MIN_ITEMS) {
                     _state.update { it.copy(generating = false, closetTooSmall = true) }
                     return@launch
                 }
-                val avoid = if (others) before.suggestions.map { it.title } else emptyList()
-                val result = ai.suggestPurchases(items, before.wish, avoid)
+                val before = _state.value
+                val result = ai.suggestPurchases(items, before.wish, avoid = before.removed + before.suggestions.map { it.title })
                 if (result.isEmpty()) error("The AI returned no suggestions. Try again")
-                val saved = SavedShopping(before.wish, System.currentTimeMillis(), result)
-                _state.update { it.copy(generating = false, suggestions = result, at = saved.at) }
-                settings.saveShoppingResult(saved)
+                val now = System.currentTimeMillis()
+                val known = _state.value.run { suggestions.map { it.title } + removed }.mapTo(HashSet()) { it.lowercase() }
+                val new = result.filter { it.title.lowercase() !in known }.map { it.copy(wish = before.wish.trim(), at = now) }
+                if (new.isEmpty()) error("The AI had no new ideas. Try again, or say what you are looking for")
+                _state.update { it.copy(generating = false, suggestions = (it.suggestions + new).takeLast(MAX_IDEAS)) }
+                save()
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -78,8 +88,20 @@ class ShoppingCoordinator @Inject constructor(
         }
     }
 
+    /** Takes an idea off the list for good */
+    fun remove(title: String) {
+        _state.update { s -> s.copy(suggestions = s.suggestions.filter { it.title != title }, removed = (s.removed + title).distinct().takeLast(MAX_IDEAS)) }
+        scope.launch { save() }
+    }
+
+    private suspend fun save() = saving.withLock {
+        val s = _state.value
+        settings.saveShoppingResult(SavedShopping(s.wish, s.at, s.suggestions, s.removed))
+    }
+
     private companion object {
         const val MIN_ITEMS = 3
         const val MAX_WISH = 160
+        const val MAX_IDEAS = 100
     }
 }

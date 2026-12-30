@@ -24,8 +24,8 @@
     <string name="shopping_too_small">Add at least three garments first, so there is something to match.</string>
     <string name="shopping_pairs_with">Goes with your</string>
     <string name="shopping_search_shops">Search shops</string>
-    <string name="shopping_others">Suggest something else</string>
-    <string name="shopping_made_on">Suggested on %1$s</string>
+    <string name="shopping_others">More ideas</string>
+    <string name="shopping_remove">Not for me</string>
     <string name="usage_title">AI usage and cost</string>
     <string name="usage_summary">What thumbnails, try-ons and tagging cost</string>
     <string name="usage_today">Today</string>
@@ -77,4 +77,11 @@
     <string name="usage_feature_test">Connection test</string>
     <string name="usage_feature_other">Other</string>
     <string name="stylist_all_seen">AI found no new looks for this. Try another occasion or unpin the centerpiece. Retry starts over with looks you’ve seen.</string>
+    <!-- How a top is worn in a look; the notes go to the try-on, %1$s is the piece -->
+    <string name="tuck_in">Tucked in</string>
+    <string name="tuck_half">Front tuck</string>
+    <string name="tuck_out">Untucked</string>
+    <string name="tuck_in_note">%1$s: tucked in at the waist.</string>
+    <string name="tuck_half_note">%1$s: only the front tucked in.</string>
+    <string name="tuck_out_note">%1$s: untucked, hem over the waistband.</string>
 </resources>

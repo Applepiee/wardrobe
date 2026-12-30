@@ -137,7 +137,7 @@ class GarmentDetailViewModel @Inject constructor(
 
     fun togglePinned(key: String) = stylist.togglePinned(key)
 
-    fun prefillTryOn(items: List<WornGarment>) = tryOnRequests.prefillGarments(items)
+    fun prefillTryOn(items: List<WornGarment>, wearNote: String) = tryOnRequests.prefillGarments(items, wearNote)
 
     private val _photoError = MutableStateFlow<String?>(null)
 

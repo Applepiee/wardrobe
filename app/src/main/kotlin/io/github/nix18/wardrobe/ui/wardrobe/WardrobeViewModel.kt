@@ -209,8 +209,8 @@ class WardrobeViewModel @Inject constructor(
     }
 
     /** 把灵感搭配或随心翻牌选出的单品组合（保留逐件 WornGarment 身份）送进 AI 试穿预选 */
-    fun prefillTryOn(items: List<WornGarment>) {
-        tryOnRequests.prefillGarments(items)
+    fun prefillTryOn(items: List<WornGarment>, wearNote: String) {
+        tryOnRequests.prefillGarments(items, wearNote)
     }
 
     /** AI 穿搭灵感师共享状态与交互 */

@@ -19,7 +19,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -34,7 +34,12 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -90,7 +95,9 @@ class ShoppingViewModel @Inject constructor(
 
     fun setWish(wish: String) = coordinator.setWish(wish)
 
-    fun suggest(others: Boolean) = coordinator.suggest(others)
+    fun suggest() = coordinator.suggest()
+
+    fun remove(title: String) = coordinator.remove(title)
 }
 
 @Composable
@@ -105,6 +112,7 @@ fun ShoppingScreen(
         state = state,
         onWish = viewModel::setWish,
         onSuggest = viewModel::suggest,
+        onRemove = viewModel::remove,
         onOpenPiece = onOpenPiece,
         // Phones without a browser: nothing to open
         onSearchShops = { query -> runCatching { uriHandler.openUri(shopSearchUrl(query)) } },
@@ -121,12 +129,27 @@ internal fun shopSearchUrl(query: String): String =
 internal fun ShoppingContent(
     state: ShoppingUiState,
     onWish: (String) -> Unit = {},
-    onSuggest: (others: Boolean) -> Unit = {},
+    onSuggest: () -> Unit = {},
+    onRemove: (title: String) -> Unit = {},
     onOpenPiece: (String, String?) -> Unit = { _, _ -> },
     onSearchShops: (String) -> Unit = {},
     onOpenAiSettings: () -> Unit = {},
 ) {
     val shopping = state.shopping
+    val problem = shopping.error
+    val hasProblem = shopping.closetTooSmall || problem != null
+    // Each request is a group with its own heading
+    val rounds = remember(shopping.suggestions) { shopping.suggestions.groupBy { it.at }.toList() }
+    val list = rememberLazyListState()
+    // New ideas go to the end, so show where they start. Not when the page opens: 0 means nothing was read yet.
+    var seen by rememberSaveable { mutableLongStateOf(shopping.at) }
+    LaunchedEffect(shopping.at) {
+        if (shopping.at > seen && seen > 0) {
+            val above = (if (state.hasChatProvider) 1 else 2) + (if (hasProblem) 1 else 0)
+            list.animateScrollToItem(above + rounds.dropLast(1).sumOf { (_, ideas) -> ideas.size + 1 })
+        }
+        seen = shopping.at
+    }
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         topBar = {
@@ -139,6 +162,7 @@ internal fun ShoppingContent(
         },
     ) { padding ->
         LazyColumn(
+            state = list,
             contentPadding = PaddingValues(top = 8.dp, bottom = 32.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
             modifier = Modifier.padding(padding).fillMaxSize(),
@@ -155,10 +179,9 @@ internal fun ShoppingContent(
                 }
             }
             item(key = "wish") {
-                WishCard(shopping, enabled = state.hasChatProvider, onWish = onWish, onSuggest = { onSuggest(false) })
+                WishCard(shopping, enabled = state.hasChatProvider, onWish = onWish, onSuggest = onSuggest)
             }
-            val problem = shopping.error
-            if (shopping.closetTooSmall || problem != null) {
+            if (hasProblem) {
                 item(key = "problem") {
                     NoticeCard(
                         text = if (shopping.closetTooSmall) stringResource(R.string.shopping_too_small) else problem.orEmpty(),
@@ -169,23 +192,28 @@ internal fun ShoppingContent(
                     )
                 }
             }
-            itemsIndexed(shopping.suggestions, key = { index, s -> "$index:${s.title}" }) { _, suggestion ->
-                SuggestionCard(suggestion, suggestion.pairsWith.mapNotNull(state.owned::get), onOpenPiece, onSearchShops)
+            rounds.forEach { (at, ideas) ->
+                item(key = "round:$at") {
+                    Text(
+                        listOf(formatDate(at), ideas.first().wish).filter { it.isNotBlank() }.joinToString(" · "),
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 6.dp),
+                    )
+                }
+                items(ideas, key = { it.title }) { idea ->
+                    SuggestionCard(idea, idea.pairsWith.mapNotNull(state.owned::get), onOpenPiece, onSearchShops, onRemove = { onRemove(idea.title) }, Modifier.animateItem())
+                }
             }
             if (shopping.suggestions.isNotEmpty()) {
                 item(key = "more") {
-                    Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-                        TextButton(onClick = { onSuggest(true) }, enabled = state.hasChatProvider && !shopping.generating) {
-                            AppIcon(R.drawable.ic_refresh, null, size = 17.dp)
+                    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                        TextButton(onClick = onSuggest, enabled = state.hasChatProvider && !shopping.generating) {
+                            if (shopping.generating) CircularProgressIndicator(Modifier.size(17.dp), strokeWidth = 2.dp) else AppIcon(R.drawable.ic_sparkle, null, size = 17.dp)
                             Spacer(Modifier.width(6.dp))
-                            Text(stringResource(R.string.shopping_others))
-                        }
-                        if (shopping.at > 0) {
-                            Text(
-                                stringResource(R.string.shopping_made_on, formatDate(shopping.at)),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
+                            Text(stringResource(if (shopping.generating) R.string.shopping_running else R.string.shopping_others))
                         }
                     }
                 }
@@ -231,8 +259,10 @@ private fun SuggestionCard(
     pairsWith: List<StylistDeckPiece>,
     onOpenPiece: (String, String?) -> Unit,
     onSearchShops: (String) -> Unit,
+    onRemove: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
-    SectionCard(title = suggestion.title) {
+    SectionCard(title = suggestion.title, modifier = modifier) {
         Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             val tags = (listOf(suggestion.type) + suggestion.colors).filter { it.isNotBlank() }.distinct()
             if (tags.isNotEmpty()) {
@@ -255,7 +285,12 @@ private fun SuggestionCard(
                 items(pairsWith, key = { it.key }) { piece -> OwnedPiece(piece) { onOpenPiece(piece.garmentId, piece.partId) } }
             }
         }
-        Box(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 12.dp), contentAlignment = Alignment.CenterEnd) {
+        Row(
+            Modifier.fillMaxWidth().padding(start = 6.dp, end = 16.dp, top = 12.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            TextButton(onClick = onRemove) { Text(stringResource(R.string.shopping_remove), color = MaterialTheme.colorScheme.onSurfaceVariant) }
             OutlinedButton(onClick = { onSearchShops(suggestion.search.ifBlank { suggestion.title }) }, shape = CircleShape) {
                 AppIcon(R.drawable.ic_search, null, size = 16.dp)
                 Spacer(Modifier.width(6.dp))

@@ -222,7 +222,12 @@ class GarmentAiService(
         val looks = OutfitInspirationStylist.withPinned(OutfitInspirationStylist.parseProposals(json, realId.keys), pinned)
         return OutfitInspirationStylist.newLooks(looks, known, slots::get)
             .ifEmpty { if (repeatsAllowed) looks else emptyList() }
-            .map { look -> look.copy(garmentIds = look.garmentIds.map(realId::getValue)) }
+            .map { look ->
+                look.copy(
+                    garmentIds = look.garmentIds.map(realId::getValue),
+                    tuck = look.tuck.filterKeys { slots[it] == "TOP" }.mapKeys { realId.getValue(it.key) },
+                )
+            }
     }
 
     /** Types of clothing worth buying that go with what is in the closet; [avoid] lists earlier suggestions */

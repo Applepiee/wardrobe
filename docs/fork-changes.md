@@ -44,11 +44,13 @@ After a try-on the text model gets a small version of the picture and the names,
 
 Style Me gives up to 6 looks at a time instead of 3, and **More looks** adds others behind them. The app remembers the last 40 looks, also after a restart, tells the AI not to repeat them and which pieces were shown often, and filters out repeats itself: a look counts as new with another top, bottom or dress, or in a small closet with at least one other piece. The AI sees up to 150 items instead of 60, in a new order each time, under short ids that keep the request small.
 
+For every top the AI also says whether it is tucked in, tucked in at the front or worn untucked, based on its fit and length. That goes into the note of the try-on, so the picture follows it, and can be changed there.
+
 **Style this** on the page of an item opens Style Me with looks around that piece: it is pinned, looks without it are left out, and tapping it again shows the same looks instead of paying for new ones. The page also shows the outfits that were already tried on with the item.
 
 ## Suggest tab
 
-The AI reads the list of what you own (texts, no photos) and suggests 4 to 6 types of clothing to buy, each with the pieces it goes with. "Search shops" opens a Google Shopping search.
+The AI reads the list of what you own (texts, no photos) and suggests 4 to 6 types of clothing to buy, each with the pieces it goes with. New ideas are added behind the earlier ones, which stay on the list, also after a restart, until **Not for me** removes them. The AI is told what is on the list or was removed, so it comes up with something else. "Search shops" opens a Google Shopping search.
 
 ## AI usage and cost
 

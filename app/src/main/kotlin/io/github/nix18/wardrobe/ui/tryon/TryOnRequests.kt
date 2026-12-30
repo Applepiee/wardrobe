@@ -12,14 +12,23 @@ import kotlinx.coroutines.flow.asStateFlow
  */
 @Singleton
 class TryOnRequests @Inject constructor() {
-    private val _prefillGarments = MutableStateFlow<List<WornGarment>>(emptyList())
-    val prefillGarments: StateFlow<List<WornGarment>> = _prefillGarments.asStateFlow()
+    private val _prefill = MutableStateFlow<TryOnPrefill?>(null)
+    val prefill: StateFlow<TryOnPrefill?> = _prefill.asStateFlow()
 
-    fun prefillGarments(items: List<WornGarment>) {
-        _prefillGarments.value = items.distinctBy { it.key }
+    fun prefillGarments(items: List<WornGarment>, wearNote: String = "") {
+        _prefill.value = TryOnPrefill(items.distinctBy { it.key }, wearNote).takeIf { items.isNotEmpty() }
     }
 
     fun consumePrefill() {
-        _prefillGarments.value = emptyList()
+        _prefill.value = null
     }
 }
+
+/** [wearNote] says how the pieces are worn, such as which shirt is tucked in */
+data class TryOnPrefill(val items: List<WornGarment>, val wearNote: String = "")
+
+/** Swaps what the last look said about wearing it for the words of the next one, and keeps what the user wrote */
+internal fun replaceWearNote(note: String, last: String, next: String): String =
+    listOf(if (last.isEmpty()) note else note.replace(last, " "), next).map { it.trim() }.filter { it.isNotEmpty() }.joinToString(" ").take(MAX_NOTE)
+
+internal const val MAX_NOTE = 300

@@ -21,7 +21,26 @@ data class ClosetStylistItem(
     val occasions: List<String> = emptyList(),
     val description: String = "",
     val favorite: Boolean = false,
+    /** Fit and length, such as loose and cropped */
+    val cut: List<String> = emptyList(),
 )
+
+/** How a top is worn at the waist */
+enum class Tuck {
+    IN, HALF, OUT;
+
+    companion object {
+        fun parse(raw: String?): Tuck? {
+            val text = raw?.trim()?.lowercase().orEmpty()
+            return when {
+                listOf("half", "front", "french").any { it in text } -> HALF
+                listOf("out", "untuck", "not", "no", "false").any { text.startsWith(it) } -> OUT
+                listOf("in", "tuck", "full", "yes", "true").any { text.startsWith(it) } -> IN
+                else -> null
+            }
+        }
+    }
+}
 
 /**
  * AI 穿搭灵感师推荐的一套完整穿搭组合。
@@ -32,6 +51,8 @@ data class AiOutfitProposal(
     val vibe: String,
     val reason: String,
     val garmentIds: List<String>,
+    /** For each top how it is worn */
+    val tuck: Map<String, Tuck> = emptyMap(),
 )
 
 object OutfitInspirationStylist {
@@ -110,15 +131,17 @@ Rules:
 4. Give $LOOKS_PER_ROUND genuinely different outfits: vary silhouette, color mood, formality and layering. Never use the same TOP + BOTTOM pair or the same DRESS twice, and use a piece that isn't pinned in at most 2 outfits. Only when the closet is too small for that, give fewer.
 5. Use the whole closet, not just the safest pieces. `seen=N` tells how often the user was already shown a piece: build most outfits around pieces without it.
 6. Never repeat an outfit from the "Already shown" list, and don't just swap its shoes, bag or accessories: at least the TOP, the BOTTOM or the DRESS must be different.
-7. Write `title`, `vibe`, and `reason` in ${languageOf(languageTag)}, with warm, encouraging fashion-journal phrasing.
-8. Output ONLY a valid JSON object matching this exact schema:
+7. Say for EVERY piece with slot=TOP in `tuck` how it is worn at the waist: "in" (tucked in), "half" (only the front tucked in) or "out" (untucked). Decide per outfit from cut, length, fabric, the bottoms and the occasion: fine shirts and slim tops with high-waisted or tailored bottoms usually go in; cropped, boxy or chunky tops, sweatshirts and hoodies usually stay out. Two layered TOPs each get their own. Mention why in a few words in `reason`.
+8. Write `title`, `vibe`, and `reason` in ${languageOf(languageTag)}, with warm, encouraging fashion-journal phrasing.
+9. Output ONLY a valid JSON object matching this exact schema:
 {
   "outfits": [
     {
       "title": "Short poetic outfit title (max 16 chars/words)",
       "vibe": "2-4 word color/style mood tag",
       "reason": "1-2 warm sentences explaining color harmony, proportions, and why this suits the occasion",
-      "garment_ids": ["id1", "id2", "id3"]
+      "garment_ids": ["id1", "id2", "id3"],
+      "tuck": {"id1": "in"}
     }
   ]
 }
@@ -132,6 +155,7 @@ Rules:
             if (item.colors.isNotEmpty()) add("color=${item.colors.joinToString("/")}")
             if (item.seasons.isNotEmpty()) add("season=${item.seasons.joinToString("/")}")
             if (item.styles.isNotEmpty()) add("style=${item.styles.joinToString("/")}")
+            if (item.cut.isNotEmpty()) add("cut=${item.cut.joinToString("/")}")
             if (item.materials.isNotEmpty()) add("mat=${item.materials.joinToString("/")}")
             if (item.occasions.isNotEmpty()) add("occ=${item.occasions.joinToString("/")}")
             if (item.favorite) add("fav=yes")
@@ -227,11 +251,22 @@ Return JSON with $LOOKS_PER_ROUND outfit proposals now.
                 vibe = vibe.trim(),
                 reason = reason.trim(),
                 garmentIds = filteredIds,
+                tuck = parseTuck(obj["tuck"]).filterKeys { it in idSet },
             )
             if (proposals.size >= LOOKS_PER_ROUND) break
         }
         return proposals
     }
+
+    /** `{"g1": "in"}`, or a list of objects with an id */
+    private fun parseTuck(element: JsonElement?): Map<String, Tuck> = when (element) {
+        is JsonObject -> element.mapNotNull { (id, value) -> Tuck.parse((value as? JsonPrimitive)?.contentOrNull)?.let { id.trim() to it } }
+        is JsonArray -> element.filterIsInstance<JsonObject>().mapNotNull { item ->
+            val id = item.str("id") ?: item.str("garment_id") ?: return@mapNotNull null
+            Tuck.parse(item.str("tuck") ?: item.str("value"))?.let { id.trim() to it }
+        }
+        else -> emptyList()
+    }.toMap()
 
     private fun JsonObject.str(key: String): String? =
         (this[key] as? JsonPrimitive)?.contentOrNull?.takeIf { it.isNotBlank() }

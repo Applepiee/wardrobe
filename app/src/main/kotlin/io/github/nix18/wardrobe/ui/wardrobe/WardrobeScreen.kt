@@ -158,8 +158,8 @@ fun WardrobeScreen(
             onToggleStylistGarment = viewModel::toggleStylistGarment,
             onSelectAllStylistGarments = viewModel::selectAllStylistGarments,
             onTogglePinStylistGarment = viewModel::togglePinStylistGarment,
-            onSendToTryOn = { items ->
-                viewModel.prefillTryOn(items)
+            onSendToTryOn = { items, wearNote ->
+                viewModel.prefillTryOn(items, wearNote)
                 onOpenTryOn()
             },
         ),
@@ -190,7 +190,7 @@ internal class WardrobeActions(
     val onToggleStylistGarment: (String) -> Unit = {},
     val onSelectAllStylistGarments: () -> Unit = {},
     val onTogglePinStylistGarment: (String) -> Unit = {},
-    val onSendToTryOn: (List<WornGarment>) -> Unit = {},
+    val onSendToTryOn: (List<WornGarment>, String) -> Unit = { _, _ -> },
 )
 
 @Composable
@@ -410,9 +410,9 @@ internal fun WardrobeContent(
                 showOutfitDeck = false
                 actions.onOpenPiece(id, partId)
             },
-            onSendToTryOn = { items ->
+            onSendToTryOn = { items, wearNote ->
                 showOutfitDeck = false
-                actions.onSendToTryOn(items)
+                actions.onSendToTryOn(items, wearNote)
             },
         )
     }

@@ -51,6 +51,7 @@ import io.github.nix18.wardrobe.R
 import io.github.nix18.wardrobe.core.ai.AiFeature
 import io.github.nix18.wardrobe.core.ai.AiOutfitProposal
 import io.github.nix18.wardrobe.core.ai.ShoppingSuggestion
+import io.github.nix18.wardrobe.core.ai.Tuck
 import io.github.nix18.wardrobe.core.domain.PhotoColors
 import io.github.nix18.wardrobe.core.model.AiProviderConfig
 import io.github.nix18.wardrobe.core.model.ApiFormat
@@ -824,12 +825,12 @@ class ScreenshotTest {
     private fun StyleMe(error: String? = null) {
         val pieces = listOf("jeans" to TryOnSlot.BOTTOM, "shirt" to TryOnSlot.TOP, "sneaker" to TryOnSlot.SHOES)
             .associate { (key, slot) -> key to StylistDeckPiece(key, WornGarment(key), key, null, example(key), "thumbs/$key.jpg", null, slot, emptyList()) }
-        val looks = List(12) { AiOutfitProposal("Easy city blues", "Fresh and calm", "The pale shirt lifts the dark denim, and the canvas shoes keep it relaxed.", listOf("shirt", "jeans", "sneaker")) }
+        val looks = List(12) { AiOutfitProposal("Easy city blues", "Fresh and calm", "The pale shirt lifts the dark denim, and the canvas shoes keep it relaxed.", listOf("shirt", "jeans", "sneaker"), mapOf("shirt" to if (error == null) Tuck.IN else Tuck.HALF)) }
         Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).verticalScroll(rememberScrollState()).padding(16.dp)) {
             AiStylistDeckBody(
                 aiConfigured = true, stylistState = AiStylistUiState(proposals = looks, activeIndex = 6, error = error), pieceByKey = pieces, taxonomy = taxonomy,
                 onWishChange = {}, onGenerate = {}, onSelectProposal = {}, onToggleGarment = {}, onSelectAllGarments = {}, onTogglePin = {},
-                onOpenAiSettings = {}, onSwitchToFlip = {}, onOpenPiece = { _, _ -> }, onSendToTryOn = {},
+                onOpenAiSettings = {}, onSwitchToFlip = {}, onOpenPiece = { _, _ -> }, onSendToTryOn = { _, _ -> },
             )
         }
     }
@@ -842,10 +843,10 @@ class ScreenshotTest {
             ShoppingSuggestion("Navy unstructured blazer", "Blazer", listOf("navy"), "Relaxed fit, patch pockets, hip length",
                 "You have casual tops and jeans but no smart layer. This turns them into an outfit for work or dinner.", "navy unstructured blazer", listOf("jeans", "tee", "shirt")),
             ShoppingSuggestion("White leather sneakers", "Shoes", listOf("white"), "Low, plain, rubber sole", "Lighter than your canvas pair and works with the dress too.", "white leather sneakers", listOf("jeans", "shirt")),
-        )
+        ).mapIndexed { i, idea -> if (i == 0) idea.copy(at = now - 86_400_000) else idea.copy(wish = "Something for the office", at = now) }
         Scaffold(contentWindowInsets = WindowInsets(0, 0, 0, 0), bottomBar = { BottomBar(TopLevelDestination.SHOPPING, onSelect = {}, onAdd = {}) }) { padding ->
             Box(Modifier.padding(padding)) {
-                ShoppingContent(ShoppingUiState(if (filled) ShoppingState(wish = "Something for the office", suggestions = suggestions, at = now) else ShoppingState(), owned))
+                ShoppingContent(ShoppingUiState(if (filled) ShoppingState(wish = "Something for the office", suggestions = suggestions) else ShoppingState(), owned))
             }
         }
     }

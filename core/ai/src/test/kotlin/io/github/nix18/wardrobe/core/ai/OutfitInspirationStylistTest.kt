@@ -90,6 +90,21 @@ class OutfitInspirationStylistTest {
     }
 
     @Test
+    fun `each look says how its tops are worn`() {
+        fun tuck(json: String) = OutfitInspirationStylist.parseProposals(
+            Json.parseToJsonElement("""{"outfits":[{"title":"A","garment_ids":["g1","g2"],"tuck":$json}]}""").jsonObject, setOf("g1", "g2", "g3"),
+        ).single().tuck
+        assertEquals(mapOf("g1" to Tuck.IN), tuck("""{"g1":"in","g3":"out","g2":"whatever"}"""))
+        assertEquals(mapOf("g1" to Tuck.HALF, "g2" to Tuck.OUT), tuck("""[{"id":"g1","tuck":"French tuck"},{"id":"g2","tuck":"Untucked"}]"""))
+        assertEquals(emptyMap(), tuck("null"))
+        assertEquals(listOf(Tuck.IN, Tuck.IN, Tuck.OUT, Tuck.OUT, Tuck.HALF), listOf("Tucked in", "true", "not tucked", "false", "front").map(Tuck::parse))
+
+        val line = OutfitInspirationStylist.catalogLines(listOf(ClosetStylistItem("g1", "Shirt", "TOP", cut = listOf("loose", "cropped"))))
+        assertTrue("cut=loose/cropped" in line)
+        assertTrue("`tuck`" in OutfitInspirationStylist.buildSystemPrompt("en"))
+    }
+
+    @Test
     fun `looks without the pinned piece are left out`() {
         fun look(vararg ids: String) = AiOutfitProposal("", "", "", ids.toList())
         val looks = listOf(look("tee", "jeans"), look("shirt", "jeans", "boots"), look("shirt", "skirt"))

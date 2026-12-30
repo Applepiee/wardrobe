@@ -267,6 +267,9 @@ class TryOnViewModel @Inject constructor(
     /** 等衣物列表加载后要预选的衣物（[WornGarment.type] 为空时穿上这张照片的所有类别） */
     private var pendingGarments: List<WornGarment> = listOfNotNull(route.garmentId?.let { WornGarment(it, partId = route.partId) })
 
+    /** What the last look from Style Me wrote into the note; has to be set before [init] listens for the next one */
+    private var lastWearNote = ""
+
     private val _state = MutableStateFlow(TryOnUiState())
     val state: StateFlow<TryOnUiState> = _state.asStateFlow()
 
@@ -364,11 +367,9 @@ class TryOnViewModel @Inject constructor(
         }
         route.outfitId?.let { id -> viewModelScope.launch { prefillFrom(id) } }
         viewModelScope.launch {
-            requests.prefillGarments.collect { items ->
-                if (items.isNotEmpty()) {
-                    pendingGarments = items.take(TryOnUiState.MAX_WORN)
-                    _state.update { it.copy(selection = emptyMap()) }
-                    applyPendingGarments()
+            requests.prefill.collect { prefill ->
+                if (prefill != null) {
+                    wearLook(prefill.items, prefill.wearNote)
                     requests.consumePrefill()
                 }
             }
@@ -379,7 +380,7 @@ class TryOnViewModel @Inject constructor(
 
     fun selectSlot(slot: TryOnSlot) = _state.update { it.copy(slot = slot) }
 
-    fun setNote(note: String) = _state.update { it.copy(note = note.take(200)) }
+    fun setNote(note: String) = _state.update { it.copy(note = note.take(MAX_NOTE)) }
 
     fun setHistoryQuery(query: String) = _state.update {
         it.copy(historyQuery = query.take(80), historyPage = 0)
@@ -510,11 +511,9 @@ class TryOnViewModel @Inject constructor(
     }
 
     /** 将用户在灵感搭配中勾选的衣服组合（保留逐件 WornGarment 身份）一键换到模特身上 */
-    fun applyInspiredGarments(items: List<WornGarment>) {
+    fun applyInspiredGarments(items: List<WornGarment>, wearNote: String = "") {
         if (items.isEmpty()) return
-        pendingGarments = items.take(TryOnUiState.MAX_WORN)
-        _state.update { it.copy(selection = emptyMap()) }
-        applyPendingGarments()
+        wearLook(items, wearNote)
         _messages.trySend(R.string.v2_tryon_outfit_applied)
     }
 
@@ -586,6 +585,13 @@ class TryOnViewModel @Inject constructor(
         val outfit = outfits.get(outfitId) ?: return
         _state.update { it.copy(selectedModelId = outfit.bodyProfileId ?: it.selectedModelId, note = outfit.note, poseId = outfit.poseId, backgroundId = outfit.backgroundId) }
         pendingGarments = outfit.worn
+        applyPendingGarments()
+    }
+
+    private fun wearLook(items: List<WornGarment>, wearNote: String) {
+        pendingGarments = items.take(TryOnUiState.MAX_WORN)
+        _state.update { it.copy(selection = emptyMap(), note = replaceWearNote(it.note, lastWearNote, wearNote)) }
+        lastWearNote = wearNote
         applyPendingGarments()
     }
 

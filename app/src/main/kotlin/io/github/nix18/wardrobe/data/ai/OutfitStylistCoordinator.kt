@@ -105,6 +105,7 @@ fun List<Garment>.toStylistItems(taxonomy: TaxonomySnapshot): List<ClosetStylist
             occasions = mergedTag(TagDimension.OCCASION),
             description = part.description.ifBlank { g.tags.description.ifBlank { g.notes } },
             favorite = g.favorite,
+            cut = mergedTag(TagDimension.FIT) + mergedTag(TagDimension.LENGTH),
         )
     }
 }

@@ -247,9 +247,9 @@ fun GarmentDetailScreen(
                 showLooks = false
                 if (id != garment?.id) onOpenPiece(id, partId)
             },
-            onSendToTryOn = { items ->
+            onSendToTryOn = { items, wearNote ->
                 showLooks = false
-                viewModel.prefillTryOn(items)
+                viewModel.prefillTryOn(items, wearNote)
                 onOpenPreparedTryOn()
             },
         )

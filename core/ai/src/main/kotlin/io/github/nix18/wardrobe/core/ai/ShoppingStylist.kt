@@ -19,6 +19,9 @@ data class ShoppingSuggestion(
     val search: String = "",
     /** Ids of owned items ([ClosetStylistItem.id]) */
     val pairsWith: List<String> = emptyList(),
+    /** What the user was looking for, and when; the app fills these in */
+    val wish: String = "",
+    val at: Long = 0,
 )
 
 /** Prompt and parser of the shopping suggestions */

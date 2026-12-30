@@ -283,7 +283,7 @@ internal class TryOnActions(
     val onToggleStylistGarment: (String) -> Unit = {},
     val onSelectAllStylistGarments: () -> Unit = {},
     val onTogglePinStylistGarment: (String) -> Unit = {},
-    val onApplyInspiredGarments: (List<WornGarment>) -> Unit = {},
+    val onApplyInspiredGarments: (List<WornGarment>, String) -> Unit = { _, _ -> },
     val onSelectPose: (String?) -> Unit = {},
     val onBackground: () -> Unit = {},
     val onPreviewPose: (PoseGuide) -> Unit = {},
@@ -803,9 +803,9 @@ internal fun TryOnContent(
                 showStylistDeck = false
                 actions.onOpenPiece(id, partId)
             },
-            onSendToTryOn = { items ->
+            onSendToTryOn = { items, wearNote ->
                 showStylistDeck = false
-                actions.onApplyInspiredGarments(items)
+                actions.onApplyInspiredGarments(items, wearNote)
             },
         )
     }

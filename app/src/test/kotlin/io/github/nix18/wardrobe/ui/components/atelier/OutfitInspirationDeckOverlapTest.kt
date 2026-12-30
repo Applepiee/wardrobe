@@ -90,7 +90,7 @@ class OutfitInspirationDeckOverlapTest {
                     stylistState = AiStylistUiState(),
                     onDismiss = {},
                     onOpenPiece = { _, _ -> },
-                    onSendToTryOn = {},
+                    onSendToTryOn = { _, _ -> },
                 )
             }
         }

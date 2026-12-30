@@ -68,6 +68,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.nix18.wardrobe.R
+import io.github.nix18.wardrobe.core.ai.Tuck
 import io.github.nix18.wardrobe.core.model.TryOnSlot
 import io.github.nix18.wardrobe.core.model.WornGarment
 import io.github.nix18.wardrobe.data.ai.AiStylistUiState
@@ -206,7 +207,7 @@ fun OutfitDeckSheet(
     onOpenAiSettings: () -> Unit = {},
     onDismiss: () -> Unit,
     onOpenPiece: (garmentId: String, partId: String?) -> Unit,
-    onSendToTryOn: (List<WornGarment>) -> Unit,
+    onSendToTryOn: (List<WornGarment>, wearNote: String) -> Unit,
 ) {
     val pieceByKey = remember(pieces) { pieces.associateBy { it.key } }
     var mode by rememberSaveable { mutableStateOf(OutfitDeckMode.AI_STYLIST) }
@@ -329,7 +330,7 @@ internal fun AiStylistDeckBody(
     onOpenAiSettings: () -> Unit,
     onSwitchToFlip: () -> Unit,
     onOpenPiece: (garmentId: String, partId: String?) -> Unit,
-    onSendToTryOn: (List<WornGarment>) -> Unit,
+    onSendToTryOn: (List<WornGarment>, wearNote: String) -> Unit,
 ) {
     val extra = MaterialTheme.extraColors
     val haptic = LocalHapticFeedback.current
@@ -590,6 +591,8 @@ internal fun AiStylistDeckBody(
         val resolvedItems = activeProposal.garmentIds.mapNotNull { pieceByKey[it] }
         val checkedSet = stylistState.activeCheckedIds.toSet()
         val selectedWornList = resolvedItems.filter { it.key in checkedSet }.map { it.worn }
+        val wearNote = resolvedItems.filter { it.key in checkedSet }
+            .mapNotNull { piece -> activeProposal.tuck[piece.key]?.let { stringResource(it.noteRes, piece.name.take(40)) } }.joinToString(" ")
 
         Surface(
             modifier = Modifier
@@ -686,6 +689,7 @@ internal fun AiStylistDeckBody(
                             categoryLabel = catName,
                             checked = checked,
                             pinned = pinned,
+                            tuck = activeProposal.tuck[item.key],
                             onToggleCheck = {
                                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                 onToggleGarment(item.key)
@@ -705,7 +709,7 @@ internal fun AiStylistDeckBody(
         Button(
             onClick = {
                 if (selectedWornList.isNotEmpty()) {
-                    onSendToTryOn(selectedWornList)
+                    onSendToTryOn(selectedWornList, wearNote)
                 }
             },
             enabled = selectedWornList.isNotEmpty(),
@@ -732,12 +736,28 @@ internal fun AiStylistDeckBody(
     }
 }
 
+private val Tuck.labelRes: Int
+    get() = when (this) {
+        Tuck.IN -> R.string.tuck_in
+        Tuck.HALF -> R.string.tuck_half
+        Tuck.OUT -> R.string.tuck_out
+    }
+
+/** For the note of the try-on, which the image model follows */
+private val Tuck.noteRes: Int
+    get() = when (this) {
+        Tuck.IN -> R.string.tuck_in_note
+        Tuck.HALF -> R.string.tuck_half_note
+        Tuck.OUT -> R.string.tuck_out_note
+    }
+
 @Composable
 private fun AiStylistGarmentCard(
     piece: StylistDeckPiece,
     categoryLabel: String,
     checked: Boolean,
     pinned: Boolean,
+    tuck: Tuck?,
     onToggleCheck: () -> Unit,
     onTogglePin: () -> Unit,
     onOpenDetail: () -> Unit,
@@ -774,6 +794,24 @@ private fun AiStylistGarmentCard(
                     .fillMaxSize()
                     .alpha(if (checked) 1f else 0.48f),
             )
+
+            if (tuck != null) {
+                Surface(
+                    shape = CircleShape,
+                    color = MaterialTheme.colorScheme.primaryContainer,
+                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                    modifier = Modifier.align(Alignment.BottomCenter).padding(4.dp),
+                ) {
+                    Text(
+                        text = stringResource(tuck.labelRes),
+                        fontSize = 10.sp,
+                        lineHeight = 13.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
+                    )
+                }
+            }
 
             Surface(
                 shape = CircleShape,
@@ -870,7 +908,7 @@ private fun AiStylistGarmentCard(
 private fun CardFlipDeckBody(
     pieces: List<StylistDeckPiece>,
     onOpenPiece: (garmentId: String, partId: String?) -> Unit,
-    onSendToTryOn: (List<WornGarment>) -> Unit,
+    onSendToTryOn: (List<WornGarment>, wearNote: String) -> Unit,
 ) {
     val extra = MaterialTheme.extraColors
     val haptic = LocalHapticFeedback.current
@@ -1107,7 +1145,7 @@ private fun CardFlipDeckBody(
         Button(
             onClick = {
                 if (chosenFlipWorn.isNotEmpty()) {
-                    onSendToTryOn(chosenFlipWorn)
+                    onSendToTryOn(chosenFlipWorn, "")
                 }
             },
             enabled = chosenFlipWorn.isNotEmpty(),

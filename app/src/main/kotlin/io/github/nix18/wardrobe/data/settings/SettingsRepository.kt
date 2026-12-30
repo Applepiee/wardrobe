@@ -113,7 +113,13 @@ data class AppSettings(
 
 /** The last answer of the shopping tab */
 @Serializable
-data class SavedShopping(val wish: String = "", val at: Long = 0, val suggestions: List<ShoppingSuggestion> = emptyList())
+data class SavedShopping(
+    val wish: String = "",
+    val at: Long = 0,
+    val suggestions: List<ShoppingSuggestion> = emptyList(),
+    /** Titles the user removed, which shouldn't be suggested again */
+    val removed: List<String> = emptyList(),
+)
 
 /** 一项参与同步的设置：[key] 为偏好键名，[updatedAt] 为用户最后一次修改它的时间 */
 data class SyncedSetting(val key: String, val updatedAt: Long, val value: JsonElement)
