@@ -6,6 +6,7 @@ import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onRoot
@@ -34,7 +35,14 @@ class AppStartTest {
     fun opensEveryPage() {
         shoot("app-start")
         listOf("Agree and continue", "Agree", "Accept").firstOrNull { shown(it) }?.let { tap(it) }
-        listOf("Search" to null, "Try on" to null, "Suggest" to "What to buy next", "Profile" to null).forEach { (tab, title) ->
+        // Search is no tab: it opens from the wardrobe page and goes back there
+        compose.waitUntil(15_000) { described("Search") }
+        compose.onAllNodesWithContentDescription("Search").onFirst().performClick()
+        waitFor("Find duplicates by photo")
+        shoot("app-search")
+        compose.onAllNodesWithContentDescription("Back").onFirst().performClick()
+        compose.waitUntil(15_000) { described("Search") }
+        listOf("Outfits" to "No outfits yet", "Try on" to null, "Suggest" to "What to buy next", "Profile" to null).forEach { (tab, title) ->
             tap(tab)
             title?.let { waitFor(it) }
             shoot("app-" + tab.lowercase().replace(' ', '-'))
@@ -44,6 +52,8 @@ class AppStartTest {
         waitFor("This month")
         shoot("app-usage")
     }
+
+    private fun described(text: String) = compose.onAllNodesWithContentDescription(text).fetchSemanticsNodes().isNotEmpty()
 
     private fun shown(text: String) = compose.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty()
 

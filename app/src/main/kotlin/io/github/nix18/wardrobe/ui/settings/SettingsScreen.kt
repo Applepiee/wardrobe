@@ -103,7 +103,6 @@ import io.github.nix18.wardrobe.ui.navigation.SyncSettingsRoute
 import io.github.nix18.wardrobe.ui.navigation.TaskCenterRoute
 import io.github.nix18.wardrobe.ui.navigation.TaxonomyRoute
 import io.github.nix18.wardrobe.ui.theme.extraColors
-import io.github.nix18.wardrobe.ui.tryon.TryOnRequests
 import io.github.nix18.wardrobe.ui.wardrobe.WardrobeRequests
 import javax.inject.Inject
 import kotlinx.coroutines.flow.SharingStarted
@@ -159,7 +158,6 @@ class SettingsViewModel @Inject constructor(
     garments: GarmentRepository,
     outfits: OutfitRepository,
     private val wardrobeRequests: WardrobeRequests,
-    private val tryOnRequests: TryOnRequests,
     private val updateManager: AppUpdateManager,
 ) : ViewModel() {
 
@@ -233,7 +231,6 @@ class SettingsViewModel @Inject constructor(
     fun showWardrobe(favoritesOnly: Boolean) = wardrobeRequests.show(favoritesOnly)
 
     /** 让试穿页滚到试穿记录（随后切到试穿页） */
-    fun showTryOnHistory() = tryOnRequests.showHistory()
 }
 
 @Composable
@@ -241,7 +238,7 @@ fun SettingsScreen(
     onNavigate: (Any) -> Unit,
     onOpenDrawer: () -> Unit,
     onOpenDedupe: () -> Unit,
-    onOpenTryOn: () -> Unit,
+    onOpenOutfits: () -> Unit,
     onOpenWardrobe: () -> Unit,
     viewModel: SettingsViewModel = hiltViewModel(),
 ) {
@@ -271,10 +268,7 @@ fun SettingsScreen(
                 viewModel.showWardrobe(favoritesOnly)
                 onOpenWardrobe()
             },
-            onOpenTryOnHistory = {
-                viewModel.showTryOnHistory()
-                onOpenTryOn()
-            },
+            onOpenOutfits = onOpenOutfits,
             onTheme = { themeDialog = true },
             onDynamicColor = viewModel::setDynamicColor,
             onLanguage = { languageDialog = true },
@@ -329,8 +323,7 @@ internal class MeActions(
     val onOpenDedupe: () -> Unit = {},
     /** 打开衣柜页；参数为是否只看收藏 */
     val onOpenWardrobe: (Boolean) -> Unit = {},
-    /** 打开试穿页并滚到试穿记录 */
-    val onOpenTryOnHistory: () -> Unit = {},
+    val onOpenOutfits: () -> Unit = {},
     val onTheme: () -> Unit = {},
     val onDynamicColor: (Boolean) -> Unit = {},
     val onLanguage: () -> Unit = {},
@@ -611,7 +604,7 @@ private fun OverviewCard(state: SettingsOverview, actions: MeActions) {
             Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 8.dp)) {
                 Stat(state.garmentCount, stringResource(R.string.me_stat_garments), { actions.onOpenWardrobe(false) }, Modifier.weight(1f))
                 Stat(state.favoriteCount, stringResource(R.string.me_stat_favorites), { actions.onOpenWardrobe(true) }, Modifier.weight(1f))
-                Stat(state.outfitCount, stringResource(R.string.me_stat_outfits), actions.onOpenTryOnHistory, Modifier.weight(1f))
+                Stat(state.outfitCount, stringResource(R.string.nav_outfits), actions.onOpenOutfits, Modifier.weight(1f))
                 Stat(state.bodyCount, stringResource(R.string.me_stat_models), { actions.onNavigate(BodyProfilesRoute) }, Modifier.weight(1f))
             }
             if (state.recent.isNotEmpty()) {
@@ -696,12 +689,12 @@ private fun Shortcuts(state: SettingsOverview, actions: MeActions) {
                 modifier = Modifier.weight(1f),
             )
             Shortcut(
-                icon = R.drawable.ic_sparkle,
+                icon = R.drawable.ic_outfit,
                 badgeBg = MaterialTheme.colorScheme.tertiaryContainer,
                 badgeFg = MaterialTheme.colorScheme.onTertiaryContainer,
-                title = stringResource(R.string.tryon_history),
+                title = stringResource(R.string.nav_outfits),
                 subtitle = if (state.outfitCount > 0) stringResource(R.string.me_quick_outfits, state.outfitCount) else stringResource(R.string.me_quick_outfits_none),
-                onClick = actions.onOpenTryOnHistory,
+                onClick = actions.onOpenOutfits,
                 modifier = Modifier.weight(1f),
             )
             Shortcut(

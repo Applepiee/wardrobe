@@ -23,7 +23,7 @@
     <string name="tasks_analysis_empty_title">No tagging tasks</string>
     <string name="tasks_analysis_empty_message">When you add garments, AI recognizes categories, colors, and styles in the background. Successful tasks are removed.</string>
     <string name="tasks_images_empty_title">No image generation tasks</string>
-    <string name="tasks_images_empty_message">Try-ons, models and thumbnails that are being generated appear here. Finished ones move to Try-on history, Models or your wardrobe.</string>
+    <string name="tasks_images_empty_message">Try-ons, models and thumbnails that are being generated appear here. Finished ones move to Outfits, Models or your wardrobe.</string>
     <string name="tasks_analysis_footer">Successful tasks leave the list automatically. If canceled, garments stay unrecognized and can be recognized later from the edit screen.</string>
     <string name="tasks_images_footer">Try-ons, models and backgrounds run one after another; thumbnails run next to them. Finished tasks leave the list. Pending tasks are held in memory, so submit them again if Android closes the app.</string>
     <string name="tasks_stalled">Recognition paused after an AI service error. Check your settings and restart recognition for the queued garments.</string>

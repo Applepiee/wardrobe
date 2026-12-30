@@ -2,7 +2,6 @@
 <resources>
     <string name="me_stat_garments">Kleidungsstücke</string>
     <string name="me_stat_favorites">Favoriten</string>
-    <string name="me_stat_outfits">Virtuelle Anprobe</string>
     <string name="me_stat_models">Modelle</string>
     <string name="me_sync_off">Cloud Sync ist ausgeschaltet</string>
     <string name="me_quick_tasks_running">Aufgaben: %1$d</string>

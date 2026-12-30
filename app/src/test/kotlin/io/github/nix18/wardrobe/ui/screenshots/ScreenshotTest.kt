@@ -54,7 +54,11 @@ import io.github.nix18.wardrobe.core.domain.PhotoColors
 import io.github.nix18.wardrobe.core.model.AiProviderConfig
 import io.github.nix18.wardrobe.core.model.ApiFormat
 import io.github.nix18.wardrobe.core.model.ColorAdjust
+import io.github.nix18.wardrobe.core.model.Occasion
+import io.github.nix18.wardrobe.core.model.OutfitTags
+import io.github.nix18.wardrobe.core.model.Weather
 import io.github.nix18.wardrobe.core.model.WornGarment
+import io.github.nix18.wardrobe.data.ai.OutfitTaggerState
 import io.github.nix18.wardrobe.data.ai.ShoppingState
 import io.github.nix18.wardrobe.data.ai.StylistDeckPiece
 import io.github.nix18.wardrobe.data.catalog.CatalogJob
@@ -69,8 +73,14 @@ import io.github.nix18.wardrobe.ui.garment.PhotoColorPage
 import io.github.nix18.wardrobe.ui.garment.PhotoStrip
 import io.github.nix18.wardrobe.ui.garment.Preview
 import io.github.nix18.wardrobe.ui.garment.photoActions
+import io.github.nix18.wardrobe.ui.outfits.OutfitFilter
+import io.github.nix18.wardrobe.ui.outfits.OutfitsActions
+import io.github.nix18.wardrobe.ui.outfits.OutfitsContent
+import io.github.nix18.wardrobe.ui.outfits.OutfitsUiState
 import io.github.nix18.wardrobe.ui.shopping.ShoppingContent
 import io.github.nix18.wardrobe.ui.shopping.ShoppingUiState
+import io.github.nix18.wardrobe.ui.tryon.OutfitDetailUiState
+import io.github.nix18.wardrobe.ui.tryon.OutfitTagsCard
 import io.github.nix18.wardrobe.ui.usage.CheaperModel
 import io.github.nix18.wardrobe.ui.usage.UsageActions
 import io.github.nix18.wardrobe.ui.usage.UsageContent
@@ -548,9 +558,9 @@ class ScreenshotTest {
                     selected = 0,
                     onSelect = {},
                     includeStatusBarPadding = false,
+                    onBack = {},
                 )
             },
-            bottomBar = { BottomBar(TopLevelDestination.SEARCH, onSelect = {}, onAdd = {}) },
         ) { padding ->
             Box(Modifier.padding(padding)) {
                 TagSearchBody(
@@ -568,6 +578,46 @@ class ScreenshotTest {
                     actions = SearchActions(),
                 )
             }
+        }
+    }
+
+    private val describedOutfits = listOf(
+        outfit("o1", "thumbs/look1.jpg").copy(name = "Shirt + Jeans", tags = OutfitTags("Light blue shirt with dark jeans",
+            "A light blue shirt worn open over a white tee with dark straight jeans and canvas shoes. Relaxed and tidy.",
+            listOf("everyday", "date"), listOf("warm", "cool"), listOf("casual", "minimalist"))),
+        outfit("o2", "thumbs/look2.jpg").copy(name = "Coat", tags = OutfitTags("Camel coat over knit", "A long camel coat over a cream knit.",
+            listOf("work", "formal"), listOf("cold"), listOf("classic"))),
+        outfit("o3", "thumbs/look3.jpg").copy(name = "Grey hoodie + Shorts"),
+    )
+
+    @Test
+    fun outfits() = shoot("outfits", ThemeMode.LIGHT) {
+        Scaffold(bottomBar = { BottomBar(TopLevelDestination.OUTFITS, onSelect = {}, onAdd = {}) }) { padding ->
+            Box(Modifier.padding(padding)) { OutfitsContent(OutfitsUiState(false, describedOutfits), OutfitsActions()) }
+        }
+    }
+
+    @Test
+    fun outfitsFiltered() = shoot("outfits-filtered", ThemeMode.DARK) {
+        OutfitsContent(
+            OutfitsUiState(false, describedOutfits, OutfitFilter(occasion = Occasion.WORK, weather = Weather.COLD), OutfitTaggerState(running = setOf("o3"))),
+            OutfitsActions(),
+        )
+    }
+
+    @Test
+    fun outfitsNoMatch() = shoot("outfits-none", ThemeMode.LIGHT) {
+        OutfitsContent(OutfitsUiState(false, describedOutfits, OutfitFilter("raincoat"), OutfitTaggerState(failed = mapOf("o3" to "No connection"))), OutfitsActions())
+    }
+
+    @Test
+    fun outfitsEmpty() = shoot("outfits-empty", ThemeMode.LIGHT) { OutfitsContent(OutfitsUiState(false), OutfitsActions()) }
+
+    @Test
+    fun outfitTags() = shoot("outfit-tags", ThemeMode.LIGHT) {
+        Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface)) {
+            OutfitTagsCard(OutfitDetailUiState(false, describedOutfits.first()), {}, {})
+            OutfitTagsCard(OutfitDetailUiState(false, describedOutfits.last(), describing = true), {}, {})
         }
     }
 
@@ -799,7 +849,7 @@ class ScreenshotTest {
     fun photoColorsAfter() = shoot("photo-colors-after", ThemeMode.LIGHT) { ColorEditor(ColorAdjust(-0.45f, 0.1f)) }
 
     @Test
-    fun photoColorsDark() = shoot("photo-colors-dark", ThemeMode.DARK) { ColorEditor(ColorAdjust(-0.45f, 0.1f, 0.2f)) }
+    fun photoColorsDark() = shoot("photo-colors-dark", ThemeMode.DARK) { ColorEditor(ColorAdjust(-0.45f, 0.1f, 0f, saturation = 0.4f, brightness = -0.3f)) }
 
     @Test
     fun photoStrip() = shoot("photo-strip", ThemeMode.LIGHT) {

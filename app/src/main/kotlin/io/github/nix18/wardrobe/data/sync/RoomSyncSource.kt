@@ -127,6 +127,8 @@ class RoomSyncSource @Inject constructor(
             val needsSnapshots = oldSelections?.any { (it as? JsonObject)?.containsKey("snapshot") == false } == true
             val savedSelection = if (needsSnapshots) outfitDao.get(incoming.id)?.garmentSelection.orEmpty().associateBy { it.key } else emptyMap()
             incoming.copy(
+                // Missing when the other device never described the outfit or can't: that never overrules a description
+                tags = incoming.tags ?: outfitDao.get(incoming.id)?.tags,
                 backgroundId = if (incoming.id in legacyOutfits) local?.backgroundId else incoming.backgroundId,
                 garmentSelection = if (incoming.id in legacySelections && local?.garmentIds == incoming.garmentIds && local.garmentParts == incoming.garmentParts)
                     local.garmentSelection else incoming.garmentSelection.map { selection ->

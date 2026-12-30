@@ -209,6 +209,7 @@ data class TryOnUiState(
             val haystack = buildString {
                 append(outfit.name).append(' ')
                 append(outfit.note).append(' ')
+                outfit.tags?.let { append(it.searchText).append(' ') }
                 outfit.bodyProfileId?.let { modelNames[it] }?.let { append(it).append(' ') }
                 outfit.poseId?.let { poseNames[it] }?.let { append(it).append(' ') }
                 outfit.backgroundId?.let { bgNames[it] }?.let { append(it).append(' ') }
@@ -270,9 +271,7 @@ class TryOnViewModel @Inject constructor(
     val state: StateFlow<TryOnUiState> = _state.asStateFlow()
 
     /** 其他页面要求滚到试穿记录 */
-    val showHistory: StateFlow<Boolean> = requests.showHistory
 
-    fun historyShown() = requests.consume()
 
     /** 一次性提示（字符串资源 id） */
     private val _messages = Channel<Int>(Channel.BUFFERED)

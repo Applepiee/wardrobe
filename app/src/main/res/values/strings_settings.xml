@@ -2,7 +2,6 @@
 <resources>
     <string name="me_stat_garments">Garments</string>
     <string name="me_stat_favorites">Favorites</string>
-    <string name="me_stat_outfits">Try-ons</string>
     <string name="me_stat_models">Models</string>
     <string name="me_sync_off">Cloud sync off</string>
     <string name="me_quick_tasks_running">%1$d tidying</string>

@@ -20,6 +20,7 @@ import io.github.nix18.wardrobe.core.model.referenceDescription
 import io.github.nix18.wardrobe.data.ai.AiService
 import io.github.nix18.wardrobe.data.ai.CloseUpReader
 import io.github.nix18.wardrobe.data.ai.MAX_CLOSE_UPS
+import io.github.nix18.wardrobe.data.ai.OutfitTagger
 import io.github.nix18.wardrobe.data.ai.closeUpInfo
 import io.github.nix18.wardrobe.data.image.ImageStore
 import io.github.nix18.wardrobe.data.pose.PoseRenderer
@@ -92,6 +93,7 @@ class TryOnGenerator @Inject constructor(
     private val backgrounds: BackgroundRepository,
     private val runner: ImageTaskRunner,
     private val closeUps: CloseUpReader,
+    private val tagger: OutfitTagger,
 ) {
     /** 排队中、进行中与失败的任务（按提交顺序）；全部成功的任务完成后移出列表 */
     private val _jobs = MutableStateFlow<List<TryOnJob>>(emptyList())
@@ -157,6 +159,7 @@ class TryOnGenerator @Inject constructor(
                     }).also { replace(it) }
                 }
                 val outfitId = runner.run(job.id, onStart = { update(job.id) { it.copy(queued = false, step = StepState.Running) } }) { run(frozen) }
+                tagger.onOutfitReady(outfitId)
                 // Finished tasks leave the list; the try-on page shows the result
                 val finished = _jobs.value.firstOrNull { it.id == job.id }
                 if (finished != null) {

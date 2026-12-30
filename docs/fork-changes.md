@@ -16,7 +16,7 @@ After an item is recognized, the app draws a shop-style picture of it for the wa
 
 ## Correcting the colors of a photo
 
-**Fix colors** on an item's page, or a tap on a photo while editing, opens an editor for white balance and hue: automatic, by tapping something white or grey, or with sliders. The correction is one color matrix (`PhotoColors`), so the preview is exactly what gets saved.
+**Fix colors** on an item's page, or a tap on a photo while editing, opens an editor for white balance (automatic, by tapping something white or grey, or with sliders), brightness, saturation and hue. The correction is one color matrix (`PhotoColors`), so the preview is exactly what gets saved.
 
 The photo as it was taken is never changed. The corrected version is a separate file, every correction starts from the original again, and "Go back to the original photo" uses that file. Backups and sync include both. Correcting the cover photo removes its catalog thumbnail, which was drawn in the old colors; with automatic thumbnails on, a new one is drawn.
 
@@ -33,6 +33,12 @@ Every piece of clothing has one-tap buttons for its fit (tight, slim, regular, l
 ## No cat
 
 The animated cat companion and its speech bubbles are gone.
+
+## Outfits tab
+
+**Outfits** takes the place of Search in the bottom bar. It lists every outfit made in the try-on, with filters for weather (hot, warm, cool, cold, rain) and occasion (everyday, work, formal, date, party, sport, home, vacation) and a search through titles, descriptions, styles and pieces. Search for single items opens with the magnifying glass at the top of the wardrobe page.
+
+After a try-on the text model gets a small version of the picture and the names, fabric, thickness, sleeve length and season of the pieces, and writes a title, a description, the occasions and the weather (`OutfitTagger`). This follows the setting for automatic recognition. Older outfits are described with one tap on **Describe**. On an outfit's page every occasion and weather is a button, so a wrong tag is one tap away from being right; a new description is only made on request.
 
 ## Suggest tab
 

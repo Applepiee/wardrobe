@@ -5,6 +5,7 @@ import android.graphics.BitmapFactory
 import androidx.annotation.StringRes
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
@@ -85,7 +86,7 @@ data class PhotoToColor(
 )
 
 /**
- * Full-screen editor for the white balance and hue of one photo. It never writes anything itself:
+ * Full-screen editor for the colors of one photo. It never writes anything itself:
  * [onApply] gets the settings and whether the other photos of the item should get them too.
  */
 @Composable
@@ -148,7 +149,7 @@ internal fun PhotoColorPage(
                     onTap = { x, y ->
                         if (picking) {
                             val found = preview.bitmap.averageAround(x, y).let { (r, g, b) -> PhotoColors.neutralize(r, g, b) }
-                            if (found != null) adjust = found.copy(hue = adjust.hue)
+                            if (found != null) adjust = adjust.copy(warmth = found.warmth, tint = found.tint)
                             message = if (found == null) R.string.photo_colors_pick_failed else null
                         }
                     },
@@ -156,7 +157,7 @@ internal fun PhotoColorPage(
                 )
                 Column(
                     Modifier.fillMaxWidth().heightIn(max = 400.dp).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
                     Text(
                         stringResource(message ?: if (picking) R.string.photo_colors_pick_hint else R.string.photo_colors_compare),
@@ -176,7 +177,7 @@ internal fun PhotoColorPage(
                                         found.isSlight -> R.string.photo_colors_auto_good
                                         else -> null
                                     }
-                                    if (found != null) adjust = ColorAdjust(hue = adjust.hue).let { if (found.isSlight) it else found.copy(hue = it.hue) }
+                                    if (found != null) adjust = if (found.isSlight) adjust.copy(warmth = 0f, tint = 0f) else adjust.copy(warmth = found.warmth, tint = found.tint)
                                 }
                             },
                             leading = { AppIcon(R.drawable.ic_sparkle, null, size = 15.dp) },
@@ -194,14 +195,10 @@ internal fun PhotoColorPage(
                             leading = { AppIcon(R.drawable.ic_refresh, null, size = 15.dp) },
                         )
                     }
-                    ColorSlider(
-                        R.string.photo_colors_warmth, WARMTH_TRACK, adjust.warmth, "%+d".format((adjust.warmth * 100).roundToInt()),
-                        R.string.photo_colors_cooler, R.string.photo_colors_warmer,
-                    ) { adjust = adjust.copy(warmth = it); message = null }
-                    ColorSlider(
-                        R.string.photo_colors_tint, TINT_TRACK, adjust.tint, "%+d".format((adjust.tint * 100).roundToInt()),
-                        R.string.photo_colors_greener, R.string.photo_colors_pinker,
-                    ) { adjust = adjust.copy(tint = it); message = null }
+                    ColorSlider(R.string.photo_colors_warmth, WARMTH_TRACK, adjust.warmth) { adjust = adjust.copy(warmth = it); message = null }
+                    ColorSlider(R.string.photo_colors_tint, TINT_TRACK, adjust.tint) { adjust = adjust.copy(tint = it); message = null }
+                    ColorSlider(R.string.photo_colors_brightness, BRIGHTNESS_TRACK, adjust.brightness) { adjust = adjust.copy(brightness = it); message = null }
+                    ColorSlider(R.string.photo_colors_saturation, SATURATION_TRACK, adjust.saturation) { adjust = adjust.copy(saturation = it); message = null }
                     ColorSlider(
                         R.string.photo_colors_hue, HUE_TRACK, adjust.hue, "%+d°".format((adjust.hue * PhotoColors.HUE_DEGREES).roundToInt()),
                     ) { adjust = adjust.copy(hue = it); message = null }
@@ -263,37 +260,35 @@ private fun ColorSlider(
     @StringRes label: Int,
     track: List<Color>,
     value: Float,
-    shown: String,
-    @StringRes low: Int? = null,
-    @StringRes high: Int? = null,
+    shown: String = "%+d".format((value * 100).roundToInt()),
     onChange: (Float) -> Unit,
 ) {
     val name = stringResource(label)
-    val muted = MaterialTheme.colorScheme.onSurfaceVariant
     Column(Modifier.fillMaxWidth()) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             Text(name, style = MaterialTheme.typography.labelLarge)
-            Text(if (value == 0f) "0" else shown, style = MaterialTheme.typography.labelMedium, color = muted)
+            Text(if (value == 0f) "0" else shown, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         Slider(
             value = value,
             // Easy to put back in the middle
             onValueChange = { onChange(if (it in -SNAP..SNAP) 0f else it) },
             valueRange = -1f..1f,
-            track = { Box(Modifier.fillMaxWidth().height(10.dp).clip(CircleShape).background(Brush.horizontalGradient(track))) },
-            modifier = Modifier.height(36.dp).semantics { contentDescription = name },
+            track = {
+                Box(
+                    Modifier.fillMaxWidth().height(10.dp).clip(CircleShape).background(Brush.horizontalGradient(track))
+                        .border(0.5.dp, MaterialTheme.colorScheme.outlineVariant, CircleShape),
+                )
+            },
+            modifier = Modifier.height(32.dp).semantics { contentDescription = name },
         )
-        if (low != null && high != null) {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Text(stringResource(low), style = MaterialTheme.typography.labelSmall, color = muted)
-                Text(stringResource(high), style = MaterialTheme.typography.labelSmall, color = muted)
-            }
-        }
     }
 }
 
 private val WARMTH_TRACK = listOf(Color(0xFF6F9FE0), Color(0xFFD9D6D2), Color(0xFFEDB04A))
 private val TINT_TRACK = listOf(Color(0xFF6DB87A), Color(0xFFD9D6D2), Color(0xFFD877B4))
+private val BRIGHTNESS_TRACK = listOf(Color(0xFF383435), Color(0xFF9C9795), Color(0xFFF6F3EE))
+private val SATURATION_TRACK = listOf(Color(0xFFA8A3A1), Color(0xFFC98A90), Color(0xFFE22D48))
 private val HUE_TRACK = listOf(Color(0xFFD98AC4), Color(0xFFE28A7D), Color(0xFFE0BE6A), Color(0xFF8CC08A), Color(0xFF7FB2DC))
 
 private const val SNAP = 0.02f

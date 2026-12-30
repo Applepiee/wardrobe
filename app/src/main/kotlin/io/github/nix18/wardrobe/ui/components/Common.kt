@@ -205,6 +205,7 @@ private fun defaultIllustrationFor(@DrawableRes icon: Int): Int? = when (icon) {
     -> R.drawable.ill_empty_wardrobe
     R.drawable.ic_pose,
     R.drawable.ic_mannequin,
+    R.drawable.ic_outfit,
     R.drawable.ic_history,
     -> R.drawable.ill_camellia_mannequin
     R.drawable.ic_checklist,

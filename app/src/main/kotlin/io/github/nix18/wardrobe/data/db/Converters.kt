@@ -3,6 +3,7 @@ package io.github.nix18.wardrobe.data.db
 import androidx.room.TypeConverter
 import io.github.nix18.wardrobe.core.model.ColorAdjust
 import io.github.nix18.wardrobe.core.model.GarmentTags
+import io.github.nix18.wardrobe.core.model.OutfitTags
 import io.github.nix18.wardrobe.core.model.GarmentType
 import io.github.nix18.wardrobe.core.model.LegacyChinese
 import io.github.nix18.wardrobe.core.model.ModelLook
@@ -59,6 +60,13 @@ class Converters {
     @TypeConverter
     fun toTags(value: String): GarmentTags =
         runCatching { LegacyChinese.tags(AppJson.decodeFromString(GarmentTags.serializer(), value)) }.getOrDefault(GarmentTags())
+
+    @TypeConverter
+    fun fromOutfitTags(value: OutfitTags?): String? = value?.let { AppJson.encodeToString(OutfitTags.serializer(), it) }
+
+    @TypeConverter
+    fun toOutfitTags(value: String?): OutfitTags? =
+        value?.let { runCatching { AppJson.decodeFromString(OutfitTags.serializer(), it) }.getOrNull() }
 
     @TypeConverter
     fun fromColorAdjust(value: ColorAdjust?): String? = value?.let { AppJson.encodeToString(ColorAdjust.serializer(), it) }

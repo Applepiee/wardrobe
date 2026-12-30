@@ -8,8 +8,11 @@ import androidx.test.core.app.ApplicationProvider
 import io.github.nix18.wardrobe.core.model.ColorAdjust
 import io.github.nix18.wardrobe.core.model.Garment
 import io.github.nix18.wardrobe.core.model.GarmentImage
+import io.github.nix18.wardrobe.core.model.Outfit
+import io.github.nix18.wardrobe.core.model.OutfitTags
 import io.github.nix18.wardrobe.data.ai.AiUsageRepository
 import io.github.nix18.wardrobe.data.db.AppDatabase
+import io.github.nix18.wardrobe.data.db.toDomain
 import io.github.nix18.wardrobe.data.db.toEntity
 import io.github.nix18.wardrobe.data.image.ImageStore
 import io.github.nix18.wardrobe.data.repo.AiProviderRepository
@@ -191,6 +194,15 @@ class BackupManagerMissingBlobTest {
             assertEquals(ColorAdjust(warmth = -0.4f), kept.adjust)
             assertEquals(true, kept.closeUp)
             assertEquals("ribbed", kept.texture)
+
+            // 7. The same goes for the description and tags of an outfit
+            val tags = OutfitTags("Blue on blue", "A denim look.", listOf("everyday"), listOf("cool"))
+            db.outfitDao().upsert(Outfit("o1", "Shirt + Jeans", tags = tags, createdAt = now, updatedAt = now).toEntity())
+            val outfit = source.exportRecords().first { it.id == "o1" }
+            source.applyRecords(listOf(outfit.copy(updatedAt = now + 1, payload = JsonObject((outfit.payload as JsonObject) - "tags"))))
+            assertEquals(tags, db.outfitDao().get("o1")!!.toDomain().tags)
+            source.applyRecords(listOf(outfit.copy(updatedAt = now + 2)))
+            assertEquals(tags, db.outfitDao().get("o1")!!.toDomain().tags)
             assertTrue(images.file(originalPath).delete())
         } finally {
             scope.cancel()

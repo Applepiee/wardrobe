@@ -13,6 +13,8 @@ import io.github.nix18.wardrobe.core.model.ApiFormat
 import io.github.nix18.wardrobe.core.model.BodyProfile
 import io.github.nix18.wardrobe.core.model.ColorAdjust
 import io.github.nix18.wardrobe.core.model.GarmentType
+import io.github.nix18.wardrobe.core.model.Occasion
+import io.github.nix18.wardrobe.core.model.OutfitTags
 import io.github.nix18.wardrobe.core.model.TagDimension
 import io.github.nix18.wardrobe.core.model.TryOnPart
 import io.github.nix18.wardrobe.core.model.TryOnSpec
@@ -21,6 +23,7 @@ import io.github.nix18.wardrobe.data.ai.AiLogBuffer
 import io.github.nix18.wardrobe.data.ai.AiService
 import io.github.nix18.wardrobe.data.ai.AiUsageRepository
 import io.github.nix18.wardrobe.data.ai.CloseUpReader
+import io.github.nix18.wardrobe.data.ai.OutfitTagger
 import io.github.nix18.wardrobe.data.background.BackgroundRepository
 import io.github.nix18.wardrobe.data.catalog.CatalogGenerator
 import io.github.nix18.wardrobe.data.db.AppDatabase
@@ -99,9 +102,10 @@ class ReferencePhotoTest {
     private val runner = ImageTaskRunner()
     private val closeUps = CloseUpReader(ai, garments)
     private val catalog = CatalogGenerator(scope, ai, images, garments, settings, runner, closeUps)
+    private val tagger = OutfitTagger(scope, ai, outfits, garments, settings)
     private val tryOns = TryOnGenerator(
         scope, ai, images, bodies, outfits, garments, taxonomy,
-        PoseRepository(db.poseTemplateDao(), images), BackgroundRepository(db.backgroundDao(), images), runner, closeUps,
+        PoseRepository(db.poseTemplateDao(), images), BackgroundRepository(db.backgroundDao(), images), runner, closeUps, tagger,
     )
 
     @Before
@@ -185,15 +189,40 @@ class ReferencePhotoTest {
         }
 
         val model = savedModel()
+        garments.updateTagsForTest(shirt.id)
         server.enqueue(drawnPicture())
+        server.enqueue(answer("""{"title": "Red waffle shirt", "description": "A red shirt.", "occasions": ["Everyday", "gala"], "weather": ["cool"], "styles": ["casual"]}"""))
         assertNotNull(tryOns.start(model.id, listOf(WornGarment(shirt.id)), note = ""))
-        outfits.outfits.firstWhere { it.isNotEmpty() }
+        val outfit = outfits.outfits.firstWhere { list -> list.any { it.tags != null } }.single()
         val tryOn = server.next()
         assertEquals(listOf("green", "red", "blue"), tryOn.pictureColors(), "model, shirt, close-up")
         assertTrue("Image 3: close-up of the fabric of “Red shirt”" in tryOn.text())
         assertTrue("exactly 1 separate item" in tryOn.text(), "the close-up is no second garment")
-        assertEquals(3, server.requestCount, "the close-up was only looked at once")
+
+        // The finished outfit is described from its picture, together with what the wardrobe knows about the pieces
+        assertEquals(OutfitTags("Red waffle shirt", "A red shirt.", listOf("everyday"), listOf("cool"), listOf("casual")), outfit.tags)
+        assertEquals("Red waffle shirt", outfit.displayName)
+        val described = server.next().body!!.utf8()
+        assertTrue("- Red shirt; material: wool" in described, described.take(1500))
+        assertEquals(4, server.requestCount, "the close-up was only looked at once")
+
+        // What the user taps stays until they ask for a new description
+        outfits.update(outfit.id) { it.copy(tags = it.tags!!.toggle(Occasion.WORK)) }
+        tagger.onOutfitReady("gone")
+        assertEquals(listOf("everyday", "work"), outfits.get(outfit.id)!!.tags!!.occasions)
+        server.enqueue(answer("""{"title": "Red shirt", "description": "Red.", "occasions": ["home"], "weather": []}"""))
+        tagger.describe(listOf(outfit.id))
+        assertEquals(listOf("home"), outfits.outfits.firstWhere { it.single().tags?.title == "Red shirt" }.single().tags!!.occasions)
+
+        // A failure is shown and changes nothing
+        server.enqueue(answer("{}"))
+        tagger.describe(listOf(outfit.id))
+        assertTrue(tagger.state.firstWhere { it.running.isEmpty() && it.failed.isNotEmpty() }.failed.keys == setOf(outfit.id))
+        assertTrue(outfits.get(outfit.id)!!.tags!!.title == "Red shirt")
     }
+
+    private suspend fun GarmentRepository.updateTagsForTest(id: String) =
+        save(GarmentDraft.from(get(id)!!).let { it.copy(tags = it.tags.with(TagDimension.MATERIAL, listOf("wool"))) })
 
     /** No text service: both photos still go along. A photo the user says is no close-up stays home. */
     @Test

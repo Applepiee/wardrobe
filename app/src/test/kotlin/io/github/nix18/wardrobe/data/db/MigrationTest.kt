@@ -8,6 +8,7 @@ import androidx.test.core.app.ApplicationProvider
 import io.github.nix18.wardrobe.core.model.AiTask
 import io.github.nix18.wardrobe.core.model.ColorAdjust
 import io.github.nix18.wardrobe.core.model.GarmentType
+import io.github.nix18.wardrobe.core.model.OutfitTags
 import io.github.nix18.wardrobe.core.model.WornGarment
 import io.github.nix18.wardrobe.core.model.ModelLook
 import kotlinx.coroutines.flow.first
@@ -224,10 +225,31 @@ class MigrationTest {
             assertEquals(edited, dao.imagesOf("g1").single().toDomain())
             assertTrue(room.imageReferenceDao().all().containsAll(listOf("images/a.jpg", "images/b.jpg")), "the original counts as used")
 
+            assertEquals(ColorAdjust(0.1f), Converters().toColorAdjust("""{"warmth":0.1,"tint":0.0,"hue":0.0}"""), "saved before there was saturation and brightness")
+
             // The user's own word is not overruled by a later look at the photo
             assertEquals(1, dao.setCloseUp("i", true, "ribbed", 5))
             assertEquals(0, dao.setCloseUp("i", false, "", 6))
             assertEquals(true to "ribbed", dao.imagesOf("g1").single().toDomain().let { it.closeUp to it.texture })
+        } finally { room.close() }
+    }
+
+    @Test
+    fun migrates14To15AndOutfitsStartWithoutTags() = runTest {
+        val name = "migration-14.db"
+        val file = context.getDatabasePath(name).apply { parentFile?.mkdirs(); delete() }
+        SQLiteDatabase.openOrCreateDatabase(file, null).use { db ->
+            create(db, version = 14)
+            db.execSQL("INSERT INTO outfits (id,name,garmentIds,garmentParts,note,frontImage,generatedBy,createdAt,updatedAt) VALUES ('o','Shirt + Jeans','[\"g1\"]','{}','','images/o.jpg','AI',1,1)")
+        }
+        val room = Room.databaseBuilder(context, AppDatabase::class.java, name).addMigrations(*Migrations.ALL).build()
+        try {
+            val old = room.outfitDao().get("o")!!.toDomain()
+            assertEquals("Shirt + Jeans", old.displayName)
+            assertNull(old.tags)
+            val described = old.copy(tags = OutfitTags("Blue on blue", "A denim look.", listOf("everyday"), listOf("cool"), listOf("casual")))
+            room.outfitDao().upsert(described.toEntity())
+            assertEquals(described, room.outfitDao().get("o")!!.toDomain())
         } finally { room.close() }
     }
 

@@ -141,6 +141,7 @@ fun SearchScreen(
     onOpenAiSettings: () -> Unit,
     initialTab: Int = 0,
     onOpenPiece: (String, String) -> Unit = { id, _ -> onOpenGarment(id) },
+    onBack: () -> Unit = {},
 ) {
     var tab by rememberSaveable { mutableIntStateOf(initialTab) }
     Scaffold(
@@ -149,6 +150,7 @@ fun SearchScreen(
             AtelierSearchTopBar(
                 selected = tab,
                 onSelect = { tab = it },
+                onBack = onBack,
             )
         },
     ) { padding ->
@@ -176,6 +178,7 @@ internal fun AtelierSearchTopBar(
     selected: Int,
     onSelect: (Int) -> Unit,
     includeStatusBarPadding: Boolean = true,
+    onBack: (() -> Unit)? = null,
 ) {
     AtelierBackdrop(Modifier.fillMaxWidth()) {
         Row(
@@ -185,6 +188,9 @@ internal fun AtelierSearchTopBar(
                 .padding(horizontal = 10.dp, vertical = 7.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
+            if (onBack != null) {
+                IconButton(onClick = onBack) { AppIcon(R.drawable.ic_chevron_left, stringResource(R.string.action_back)) }
+            }
             Box(
                 modifier = Modifier.weight(1f),
                 contentAlignment = Alignment.Center,
@@ -194,6 +200,8 @@ internal fun AtelierSearchTopBar(
                     onSelect = onSelect,
                 )
             }
+            // Keeps the switch in the middle
+            if (onBack != null) Spacer(Modifier.width(48.dp))
         }
     }
 }

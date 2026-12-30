@@ -2,7 +2,6 @@
 <resources>
     <string name="me_stat_garments">衣類</string>
     <string name="me_stat_favorites">お気に入り</string>
-    <string name="me_stat_outfits">バーチャル試着</string>
     <string name="me_stat_models">モデル</string>
     <string name="me_sync_off">クラウド同期がオフ</string>
     <string name="me_quick_tasks_running">タスク: %1$d</string>

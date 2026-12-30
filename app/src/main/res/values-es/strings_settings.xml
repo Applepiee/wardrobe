@@ -2,7 +2,6 @@
 <resources>
     <string name="me_stat_garments">Prendas</string>
     <string name="me_stat_favorites">Favoritos</string>
-    <string name="me_stat_outfits">Prueba virtual</string>
     <string name="me_stat_models">Modelos</string>
     <string name="me_sync_off">La sincronización de la nube está apagada</string>
     <string name="me_quick_tasks_running">Tareas: %1$d</string>

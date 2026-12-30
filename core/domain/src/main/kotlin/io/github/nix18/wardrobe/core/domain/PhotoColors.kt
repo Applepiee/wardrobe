@@ -10,7 +10,7 @@ import kotlin.math.ln
 import kotlin.math.sin
 
 /**
- * White balance and hue of a photo as one color matrix, so the live preview and the saved picture are exactly the same.
+ * White balance, brightness, saturation and hue of a photo as one color matrix, so the live preview and the saved picture are exactly the same.
  *
  * White balance multiplies the red, green and blue light. The gains are set up so that a grey keeps its brightness.
  * Pictures store light with a power curve ([GAMMA]), under which a gain on the light is again a gain on the stored value.
@@ -26,16 +26,19 @@ object PhotoColors {
     private const val WARMTH = 0.7f
     private const val TINT = 0.35f
 
+    /** One and a half stops, like the exposure of a camera: black stays black and colors keep their hue */
+    private const val BRIGHTNESS = 1.04f
+
     private const val RED = 0.2126f
     private const val GREEN = 0.7152f
     private const val BLUE = 0.0722f
 
     /** 4×5 matrix in the layout of Android's ColorMatrix */
     fun matrix(adjust: ColorAdjust): FloatArray {
-        val gains = gains(adjust).map { exp(it / GAMMA) }
-        val hue = hueMatrix(adjust.hue * HUE_DEGREES)
+        val gains = gains(adjust).map { exp((it + BRIGHTNESS * adjust.brightness) / GAMMA) }
+        val colors = saturate(hueMatrix(adjust.hue * HUE_DEGREES), 1f + adjust.saturation)
         return FloatArray(20).also { m ->
-            for (row in 0..2) for (column in 0..2) m[row * 5 + column] = hue[row * 3 + column] * gains[column]
+            for (row in 0..2) for (column in 0..2) m[row * 5 + column] = colors[row * 3 + column] * gains[column]
             m[18] = 1f
         }
     }
@@ -119,6 +122,12 @@ object PhotoColors {
             0.213f - c * 0.213f + s * 0.143f, 0.715f + c * 0.285f + s * 0.140f, 0.072f - c * 0.072f - s * 0.283f,
             0.213f - c * 0.213f - s * 0.787f, 0.715f - c * 0.715f + s * 0.715f, 0.072f + c * 0.928f + s * 0.072f,
         )
+    }
+
+    /** Moves the result of a 3×3 matrix away from its own grey ([strength] above 1) or towards it (below 1) */
+    private fun saturate(m: FloatArray, strength: Float): FloatArray {
+        val grey = FloatArray(3) { column -> 0.213f * m[column] + 0.715f * m[3 + column] + 0.072f * m[6 + column] }
+        return FloatArray(9) { i -> grey[i % 3] + strength * (m[i] - grey[i % 3]) }
     }
 
     private const val DARK = 40

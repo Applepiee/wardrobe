@@ -1,0 +1,47 @@
+package io.github.nix18.wardrobe.core.model
+
+import kotlinx.serialization.Serializable
+
+/** What an outfit looks like and when to wear it. Written by AI after a try-on; the user can change the occasions and the weather. */
+@Serializable
+data class OutfitTags(
+    val title: String = "",
+    val description: String = "",
+    /** Keys of [Occasion]; plain text, so that a value of a newer version does no harm */
+    val occasions: List<String> = emptyList(),
+    /** Keys of [Weather] */
+    val weather: List<String> = emptyList(),
+    val styles: List<String> = emptyList(),
+) {
+    /** Everything a search looks through */
+    val searchText: String get() = (listOf(title, description) + styles + occasions + weather).joinToString(" ")
+
+    fun fits(occasion: Occasion): Boolean = occasion.key in occasions
+    fun fits(weather: Weather): Boolean = weather.key in this.weather
+
+    fun toggle(occasion: Occasion): OutfitTags =
+        copy(occasions = Occasion.entries.filter { (it == occasion) != fits(it) }.map { it.key })
+
+    fun toggle(weather: Weather): OutfitTags =
+        copy(weather = Weather.entries.filter { (it == weather) != fits(it) }.map { it.key })
+}
+
+/** The occasions outfits are sorted by; [meaning] explains them to the AI */
+enum class Occasion(val key: String, val label: String, val meaning: String) {
+    EVERYDAY("everyday", "Everyday", "errands, school, seeing friends"),
+    WORK("work", "Work", "office, business casual"),
+    FORMAL("formal", "Formal", "wedding, ceremony, job interview"),
+    DATE("date", "Date", "dinner, a night out for two"),
+    PARTY("party", "Party", "party, club, concert"),
+    SPORT("sport", "Sport", "gym, running, hiking"),
+    HOME("home", "Home", "relaxing at home"),
+    VACATION("vacation", "Vacation", "holiday, beach, sightseeing"),
+}
+
+enum class Weather(val key: String, val label: String, val meaning: String) {
+    HOT("hot", "Hot", "25 °C and more"),
+    WARM("warm", "Warm", "18 to 25 °C"),
+    COOL("cool", "Cool", "10 to 18 °C"),
+    COLD("cold", "Cold", "below 10 °C"),
+    RAIN("rain", "Rain", "wet weather: only when the outer layer and the shoes can take it"),
+}

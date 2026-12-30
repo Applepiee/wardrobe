@@ -43,6 +43,7 @@ import io.github.nix18.wardrobe.ui.components.atelier.LocalBreezePhysics
 import io.github.nix18.wardrobe.ui.components.atelier.rememberMotionAllowed
 import io.github.nix18.wardrobe.ui.garment.GarmentDetailScreen
 import io.github.nix18.wardrobe.ui.garment.GarmentEditScreen
+import io.github.nix18.wardrobe.ui.outfits.OutfitsScreen
 import io.github.nix18.wardrobe.ui.search.SearchScreen
 import io.github.nix18.wardrobe.ui.settings.AboutScreen
 import io.github.nix18.wardrobe.ui.settings.AiLogScreen
@@ -142,7 +143,7 @@ fun AppNavHost(
                     onOpenGarment = openGarment,
                     onOpenPiece = { id, partId -> navController.navigate(GarmentDetailRoute(id, partId)) },
                     onAddWithImages = { uris -> navController.navigate(GarmentEditRoute(imageUris = uris)) },
-                    onOpenSearch = { onNavigateTopLevel(TopLevelDestination.SEARCH) },
+                    onOpenSearch = { navController.navigate(SearchRoute()) { launchSingleTop = true } },
                     onOpenAiSettings = openAiSettings,
                     onOpenTasks = { openTasks(TaskCenterTab.ANALYSIS) },
                     onOpenDrawer = onOpenDrawer,
@@ -150,15 +151,11 @@ fun AppNavHost(
                 )
             }
         }
-        composable<SearchRoute> { entry ->
-            TopLevelPage(entry.id, TopLevelDestination.SEARCH, tabSlideSpecs, liveTopLevelState, bottomBar) {
-                SearchScreen(
-                    initialTab = entry.toRoute<SearchRoute>().tab,
-                    onOpenPiece = { id, partId -> navController.navigate(GarmentDetailRoute(id, partId)) },
-                    onOpenGarment = openGarment,
-                    onCreateFromImage = { uri, handoffKey ->
-                        navController.navigate(GarmentEditRoute(imageUris = listOf(uri), handoffKey = handoffKey))
-                    },
+        composable<OutfitsRoute> { entry ->
+            TopLevelPage(entry.id, TopLevelDestination.OUTFITS, tabSlideSpecs, liveTopLevelState, bottomBar) {
+                OutfitsScreen(
+                    onOpenOutfit = { id -> navController.navigate(OutfitDetailRoute(id)) },
+                    onOpenTryOn = { onNavigateTopLevel(TopLevelDestination.TRY_ON) },
                     onOpenAiSettings = openAiSettings,
                 )
             }
@@ -191,13 +188,27 @@ fun AppNavHost(
                     onNavigate = { route -> navController.navigate(route) },
                     onOpenDrawer = onOpenDrawer,
                     onOpenDedupe = onOpenDedupe,
-                    onOpenTryOn = { onNavigateTopLevel(TopLevelDestination.TRY_ON) },
+                    onOpenOutfits = { onNavigateTopLevel(TopLevelDestination.OUTFITS) },
                     onOpenWardrobe = { onNavigateTopLevel(TopLevelDestination.WARDROBE) },
                 )
             }
         }
 
         // ---- 二级与更深层页面（进入轻盈托入，退出如微风吹走书页）
+        composable<SearchRoute> { entry ->
+            BreezeSubPageShell {
+                SearchScreen(
+                    initialTab = entry.toRoute<SearchRoute>().tab,
+                    onBack = back,
+                    onOpenPiece = { id, partId -> navController.navigate(GarmentDetailRoute(id, partId)) },
+                    onOpenGarment = openGarment,
+                    onCreateFromImage = { uri, handoffKey ->
+                        navController.navigate(GarmentEditRoute(imageUris = listOf(uri), handoffKey = handoffKey))
+                    },
+                    onOpenAiSettings = openAiSettings,
+                )
+            }
+        }
         composable<GarmentDetailRoute> { entry ->
             val partId = entry.toRoute<GarmentDetailRoute>().partId
             BreezeSubPageShell {

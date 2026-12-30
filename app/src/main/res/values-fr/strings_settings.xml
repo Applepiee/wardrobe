@@ -2,7 +2,6 @@
 <resources>
     <string name="me_stat_garments">Vêtements</string>
     <string name="me_stat_favorites">Favoris</string>
-    <string name="me_stat_outfits">Essayage virtuel</string>
     <string name="me_stat_models">Mannequins</string>
     <string name="me_sync_off">La synchronisation Cloud est désactivée</string>
     <string name="me_quick_tasks_running">Tâches : %1$d</string>

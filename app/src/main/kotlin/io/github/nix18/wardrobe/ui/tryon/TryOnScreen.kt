@@ -69,10 +69,8 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -108,9 +106,11 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.nix18.wardrobe.R
 import io.github.nix18.wardrobe.core.model.LookOverride
+import io.github.nix18.wardrobe.core.model.Occasion
 import io.github.nix18.wardrobe.core.model.Outfit
 import io.github.nix18.wardrobe.core.model.PoseGuide
 import io.github.nix18.wardrobe.core.model.TryOnSlot
+import io.github.nix18.wardrobe.core.model.Weather
 import io.github.nix18.wardrobe.core.model.WornGarment
 import io.github.nix18.wardrobe.data.ai.AiStylistUiState
 import io.github.nix18.wardrobe.data.ai.StylistDeckPiece
@@ -166,7 +166,6 @@ fun TryOnScreen(
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val stylistState by viewModel.stylistState.collectAsStateWithLifecycle()
-    val showHistory by viewModel.showHistory.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
     val context = LocalContext.current
     val languageTag = LocalConfiguration.current.locales[0]?.toLanguageTag().orEmpty().ifBlank { "en" }
@@ -255,11 +254,9 @@ fun TryOnScreen(
             onCancelJob = viewModel::cancelJob,
             onDismissJob = viewModel::dismissJob,
             onRetryJob = viewModel::retryJob,
-            onHistoryShown = viewModel::historyShown,
             onHistoryQuery = viewModel::setHistoryQuery,
             onHistoryPage = viewModel::setHistoryPage,
         ),
-        scrollToHistory = showHistory,
         dispatchedEvent = dispatchedEvent,
         dispatchToken = dispatchToken,
     )
@@ -297,18 +294,15 @@ internal class TryOnActions(
     val onCancelJob: (String) -> Unit = {},
     val onDismissJob: (String) -> Unit = {},
     val onRetryJob: (String) -> Unit = {},
-    val onHistoryShown: () -> Unit = {},
     val onHistoryQuery: (String) -> Unit = {},
     val onHistoryPage: (Int) -> Unit = {},
 )
 
-/** [scrollToHistory] 为 true 时滚到试穿记录，完成后调用 [TryOnActions.onHistoryShown] */
 @Composable
 internal fun TryOnContent(
     state: TryOnUiState,
     snackbar: SnackbarHostState,
     actions: TryOnActions,
-    scrollToHistory: Boolean = false,
     stylistState: AiStylistUiState = AiStylistUiState(),
     dispatchedEvent: TryOnDispatchedEvent? = null,
     dispatchToken: Int = 0,
@@ -365,19 +359,6 @@ internal fun TryOnContent(
     val pagedHistoryRows = remember(pagedHistory) { pagedHistory.chunked(HISTORY_COLUMNS) }
     val showHistoryPager = state.history.isNotEmpty() && pagedHistory.isNotEmpty() && historyPageCount > 1
 
-    // 试穿记录在列表最后：表头（含搜索框）之后是当前页记录行（空记录或无匹配时为 1 行卡片）+ 可选分页条
-    val bodyItemCount = if (state.history.isEmpty() || pagedHistory.isEmpty()) 1 else pagedHistoryRows.size
-    val pagerItemCount = if (showHistoryPager) 1 else 0
-    val historyItems by rememberUpdatedState(1 + bodyItemCount + pagerItemCount)
-    LaunchedEffect(scrollToHistory, state.ready) {
-        if (!scrollToHistory || !state.ready) return@LaunchedEffect
-        // 等数据都读出再滚：服务商、衣物陆续读出时上方会插入卡片（没有图像服务的提示），先算好的位置会落到别的卡片上
-        // （发布 v1.0.11 时模拟器冒烟测试停在了“生成视角”卡片）。再等一帧，让排版跟上这次的数据，按最新的排版找试穿记录
-        withFrameNanos { }
-        val header = snapshotFlow { listState.layoutInfo.totalItemsCount - historyItems }.first { it > 0 }
-        listState.animateScrollToItem(header)
-        actions.onHistoryShown()
-    }
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         topBar = {
@@ -1215,7 +1196,7 @@ private enum class FittingCardOrnament(val pivot: TransformOrigin) {
  * - 接入微风 + 重力传感器 + 手指点按钟摆轻颤物理效果，绕顶部挂点自然摆动。
  */
 @Composable
-private fun HistoryTile(
+internal fun HistoryTile(
     outfit: Outfit,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
@@ -1277,7 +1258,7 @@ private fun HistoryTile(
                 }
             }
             Text(
-                outfit.name,
+                outfit.displayName,
                 fontSize = 13.8.sp,
                 lineHeight = 19.sp,
                 fontWeight = FontWeight.SemiBold,
@@ -1285,6 +1266,18 @@ private fun HistoryTile(
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.padding(start = 10.dp, end = 10.dp, top = 8.dp),
             )
+            val suits = outfit.tags?.let { tags -> Occasion.entries.filter(tags::fits).map { it.label } + Weather.entries.filter(tags::fits).map { it.label } }
+            if (!suits.isNullOrEmpty()) {
+                Text(
+                    suits.joinToString(" · "),
+                    fontSize = 11.5.sp,
+                    lineHeight = 16.sp,
+                    color = extra.brand,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(start = 10.dp, end = 10.dp, top = 3.dp),
+                )
+            }
             // 缝纫虚线分割线 + 复古日期戳与单品计数章
             Canvas(
                 Modifier

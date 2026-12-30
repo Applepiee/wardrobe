@@ -1,5 +1,6 @@
 package io.github.nix18.wardrobe.data.ai
 
+import io.github.nix18.wardrobe.core.model.OutfitTags
 import io.github.nix18.wardrobe.data.settings.SettingsRepository
 import io.github.nix18.wardrobe.core.ai.image.ImageService
 import io.github.nix18.wardrobe.core.ai.image.ImageQuality
@@ -130,6 +131,12 @@ class AiService @Inject constructor(
         return service().lookAtPhoto(provider, whole, photo, name)
     }
 
+    suspend fun describeOutfit(pictureFile: String, pieces: List<String>): OutfitTags {
+        val provider = providerFor(AiTask.ANALYZE)
+        log.log("Describing an outfit → ${provider.name} / ${provider.model}")
+        return service().describeOutfit(provider, imageStore.readForAi(pictureFile, OUTFIT_SIDE), pieces)
+    }
+
     suspend fun compare(a: CompareSubject, b: CompareSubject): ComparisonVerdict {
         val provider = providerFor(AiTask.COMPARE)
         log.log("Comparing → ${provider.name} / ${provider.model}")
@@ -194,6 +201,7 @@ class AiService @Inject constructor(
 
     private companion object {
         const val LOOK_COVER_SIDE = 512
+        const val OUTFIT_SIDE = 768
         const val LOOK_PHOTO_SIDE = 1024
     }
 }

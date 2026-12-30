@@ -12,6 +12,7 @@ import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
@@ -32,8 +33,10 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -68,8 +71,12 @@ import androidx.navigation.toRoute
 import dagger.hilt.android.lifecycle.HiltViewModel
 import io.github.nix18.wardrobe.R
 import io.github.nix18.wardrobe.core.model.NormalizedRect
+import io.github.nix18.wardrobe.core.model.Occasion
 import io.github.nix18.wardrobe.core.model.Outfit
+import io.github.nix18.wardrobe.core.model.OutfitTags
 import io.github.nix18.wardrobe.core.model.TryOnView
+import io.github.nix18.wardrobe.core.model.Weather
+import io.github.nix18.wardrobe.data.ai.OutfitTagger
 import io.github.nix18.wardrobe.data.background.BackgroundRepository
 import io.github.nix18.wardrobe.data.image.ImageStore
 import io.github.nix18.wardrobe.data.pose.PoseRepository
@@ -88,6 +95,7 @@ import io.github.nix18.wardrobe.ui.components.LoadingBox
 import io.github.nix18.wardrobe.ui.components.LocalImage
 import io.github.nix18.wardrobe.ui.components.SheetAction
 import io.github.nix18.wardrobe.ui.components.SubPageTopBar
+import io.github.nix18.wardrobe.ui.components.TagPill
 import io.github.nix18.wardrobe.ui.components.TextTabs
 import io.github.nix18.wardrobe.ui.components.atelier.atelierFrame
 import io.github.nix18.wardrobe.ui.components.formatDateTime
@@ -113,6 +121,8 @@ data class OutfitDetailUiState(
     /** 生成时使用的动作名称；默认姿势或模板已删除时为 null */
     val poseName: String? = null,
     val backgroundName: String? = null,
+    val describing: Boolean = false,
+    val describeError: String? = null,
 )
 
 @HiltViewModel
@@ -125,6 +135,7 @@ class OutfitDetailViewModel @Inject constructor(
     private val poses: PoseRepository,
     private val backgrounds: BackgroundRepository,
     private val taxonomy: TaxonomyRepository,
+    private val tagger: OutfitTagger,
 ) : ViewModel() {
     private val id = savedStateHandle.toRoute<OutfitDetailRoute>().id
     private val _state = MutableStateFlow(OutfitDetailUiState())
@@ -151,9 +162,19 @@ class OutfitDetailViewModel @Inject constructor(
                         worn.sourceFile ?: original?.imageFor(part)?.fileName, worn.garmentId, part.bbox, catalog.name(part.categoryId)) }
                 }.distinctBy { it.id }
                 val poseName = poses.guide(outfit?.poseId)?.name
-                _state.update { OutfitDetailUiState(false, outfit, modelName, garments, poseName, backgrounds.get(outfit?.backgroundId)?.name) }
+                val backgroundName = backgrounds.get(outfit?.backgroundId)?.name
+                _state.update { it.copy(loading = false, outfit = outfit, modelName = modelName, garments = garments, poseName = poseName, backgroundName = backgroundName) }
             }
         }
+        viewModelScope.launch {
+            tagger.state.collect { t -> _state.update { it.copy(describing = id in t.running, describeError = t.failed[id]) } }
+        }
+    }
+
+    fun describe() = tagger.describe(listOf(id))
+
+    fun changeTags(transform: (OutfitTags) -> OutfitTags) {
+        viewModelScope.launch { outfits.update(id) { it.copy(tags = transform(it.tags ?: OutfitTags())) } }
     }
 
     /** 已生成视角的可分享地址 */
@@ -211,7 +232,7 @@ fun OutfitDetailScreen(
     Scaffold(
         containerColor = MaterialTheme.colorScheme.surface,
         topBar = {
-            SubPageTopBar(outfit?.name ?: stringResource(R.string.outfit_title), onBack, containerColor = MaterialTheme.colorScheme.surface) {
+            SubPageTopBar(outfit?.displayName ?: stringResource(R.string.outfit_title), onBack, containerColor = MaterialTheme.colorScheme.surface) {
                 if (outfit != null) {
                     IconButton(onClick = {
                         scope.launch {
@@ -262,6 +283,7 @@ fun OutfitDetailScreen(
                         AiLabelledImage(file, Modifier.fillMaxSize())
                     }
                 }
+                OutfitTagsCard(state, onDescribe = viewModel::describe, onChange = viewModel::changeTags)
                 OutfitInfo(state, onOpenPiece)
                 Button(
                     onClick = { onTryAgain(outfit.id) },
@@ -309,6 +331,42 @@ fun OutfitDetailScreen(
         )
     }
     zoomed?.let { file -> ZoomDialog(file, onDismiss = { zoomed = null }) }
+}
+
+/** What the outfit is and when to wear it; a tap on an occasion or weather adds or removes it */
+@Composable
+internal fun OutfitTagsCard(state: OutfitDetailUiState, onDescribe: () -> Unit, onChange: ((OutfitTags) -> OutfitTags) -> Unit) {
+    val outfit = state.outfit ?: return
+    val tags = outfit.tags
+    val muted = MaterialTheme.colorScheme.onSurfaceVariant
+    Column(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(tags?.title?.ifBlank { null } ?: stringResource(R.string.outfits_about), style = MaterialTheme.typography.titleMedium)
+        Text(
+            tags?.description?.ifBlank { null } ?: stringResource(R.string.outfits_not_described),
+            style = MaterialTheme.typography.bodyMedium,
+            color = if (tags?.description.isNullOrBlank()) muted else MaterialTheme.colorScheme.onSurface,
+        )
+        if (!tags?.styles.isNullOrEmpty()) Text(tags.styles.joinToString(" · "), style = MaterialTheme.typography.bodySmall, color = muted)
+        if (outfit.frontImage != null) {
+            OutlinedButton(onClick = onDescribe, enabled = !state.describing) {
+                if (state.describing) CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp) else AppIcon(R.drawable.ic_sparkle, null, size = 16.dp)
+                Spacer(Modifier.width(8.dp))
+                Text(stringResource(if (tags == null) R.string.outfits_describe else R.string.outfits_describe_again))
+            }
+        }
+        if (!state.describing) state.describeError?.let {
+            Text(stringResource(R.string.outfits_describe_failed, it), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+        }
+        Text(stringResource(R.string.outfits_occasion), style = MaterialTheme.typography.titleSmall)
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Occasion.entries.forEach { o -> TagPill(o.label, selected = tags?.fits(o) == true, onClick = { onChange { it.toggle(o) } }) }
+        }
+        Text(stringResource(R.string.outfits_weather), style = MaterialTheme.typography.titleSmall)
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Weather.entries.forEach { w -> TagPill(w.label, selected = tags?.fits(w) == true, onClick = { onChange { it.toggle(w) } }) }
+        }
+        Text(stringResource(R.string.outfits_tap_hint), style = MaterialTheme.typography.bodySmall, color = muted)
+    }
 }
 
 @Composable

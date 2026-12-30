@@ -12,6 +12,7 @@ import io.github.nix18.wardrobe.core.model.ApiFormat
 import io.github.nix18.wardrobe.core.model.AuthStyle
 import io.github.nix18.wardrobe.core.model.BodyGender
 import io.github.nix18.wardrobe.core.model.ColorAdjust
+import io.github.nix18.wardrobe.core.model.OutfitTags
 import io.github.nix18.wardrobe.core.model.GarmentTags
 import io.github.nix18.wardrobe.core.model.GarmentType
 import io.github.nix18.wardrobe.core.model.ModelFamily
@@ -224,6 +225,8 @@ data class OutfitEntity(
     val createdAt: Long,
     val updatedAt: Long,
     val deletedAt: Long?,
+    /** Added in database version 15 */
+    val tags: OutfitTags? = null,
 )
 
 /** 用户从照片生成的动作模板；骨骼以 JSON 保存（数据库版本 6 加入） */

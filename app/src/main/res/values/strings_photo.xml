@@ -6,11 +6,9 @@
     <string name="photo_colors_pick">Pick white</string>
     <string name="photo_colors_reset">Reset</string>
     <string name="photo_colors_warmth">Warmth</string>
-    <string name="photo_colors_cooler">Cooler</string>
-    <string name="photo_colors_warmer">Warmer</string>
     <string name="photo_colors_tint">Tint</string>
-    <string name="photo_colors_greener">Greener</string>
-    <string name="photo_colors_pinker">Pinker</string>
+    <string name="photo_colors_brightness">Brightness</string>
+    <string name="photo_colors_saturation">Saturation</string>
     <string name="photo_colors_hue">Hue</string>
     <string name="photo_colors_hue_hint">Shifts all colors. Only needed when the white balance is right but the item still has the wrong color.</string>
     <string name="photo_colors_compare">Your original photo is always kept. Touch and hold the picture to see it.</string>
@@ -28,7 +26,7 @@
     <string name="photo_close_up">Close-up</string>
     <string name="photo_close_up_seen">What AI sees in the close-up: %1$s</string>
     <string name="photo_action_colors">Fix colors</string>
-    <string name="photo_action_colors_hint">White balance and hue</string>
+    <string name="photo_action_colors_hint">White balance, brightness, saturation and hue</string>
     <string name="photo_action_cover">Use as cover</string>
     <string name="photo_action_close_up">This is a close-up</string>
     <string name="photo_action_close_up_hint">AI uses it for the fabric when it draws this item</string>

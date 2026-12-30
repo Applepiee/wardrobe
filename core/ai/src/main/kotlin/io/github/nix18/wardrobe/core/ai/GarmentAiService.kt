@@ -9,8 +9,11 @@ import io.github.nix18.wardrobe.core.model.AiProviderConfig
 import io.github.nix18.wardrobe.core.model.AiTask
 import io.github.nix18.wardrobe.core.model.ComparisonVerdict
 import io.github.nix18.wardrobe.core.model.GarmentAnalysis
+import io.github.nix18.wardrobe.core.model.Occasion
+import io.github.nix18.wardrobe.core.model.OutfitTags
 import io.github.nix18.wardrobe.core.model.QueryInterpretation
 import io.github.nix18.wardrobe.core.model.TagDimension
+import io.github.nix18.wardrobe.core.model.Weather
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
@@ -101,6 +104,39 @@ class GarmentAiService(
             ?: throw AiException(AiException.Kind.PARSE, "The model didn't say what the photo shows")
         val texture = json["texture"].asStringOrNull().orEmpty().replace(Regex("\\s+"), " ").trim()
         return PhotoLook(closeUp, if (closeUp) texture.take(MAX_TEXTURE) else "")
+    }
+
+    /** Describes a finished outfit and says when to wear it; [pieces] adds what the picture doesn't show, such as the fabric */
+    suspend fun describeOutfit(config: AiProviderConfig, picture: ImagePayload, pieces: List<String>): OutfitTags {
+        val request = ChatRequest(
+            system = "You are a stylist who sorts the outfits in someone's wardrobe app. Output only one json object.",
+            messages = listOf(
+                ChatMessage(
+                    ChatMessage.Role.USER,
+                    listOfNotNull(
+                        ContentPart.Text("One outfit, worn by a model. Its pieces:\n" + pieces.joinToString("\n") { "- $it" }),
+                        ContentPart.Image(picture.bytes, picture.mimeType).takeIf { config.supportsVision },
+                        ContentPart.Text(OUTFIT_REQUEST),
+                    ),
+                ),
+            ),
+            jsonMode = true,
+        )
+        val json = completeJson(config, request, AiFeature.TAGGING)
+        fun words(key: String) = json[key].asStringList().map { it.trim().lowercase() }
+        val occasions = words("occasions")
+        val weather = words("weather")
+        val tags = OutfitTags(
+            title = json["title"].asStringOrNull().orEmpty().trim().trimEnd('.').take(60),
+            description = json["description"].asStringOrNull().orEmpty().replace(Regex("\\s+"), " ").trim().take(400),
+            occasions = Occasion.entries.map { it.key }.filter { it in occasions },
+            weather = Weather.entries.map { it.key }.filter { it in weather },
+            styles = json["styles"].asStringList().map { it.trim() }.filter { it.isNotEmpty() }.distinct().take(4),
+        )
+        if (tags.description.isEmpty() && tags.occasions.isEmpty() && tags.weather.isEmpty()) {
+            throw AiException(AiException.Kind.PARSE, "The model didn't describe the outfit")
+        }
+        return tags
     }
 
     suspend fun compare(config: AiProviderConfig, a: CompareSubject, b: CompareSubject): ComparisonVerdict {
@@ -251,6 +287,15 @@ class GarmentAiService(
 
     companion object {
         private const val MAX_TEXTURE = 400
+
+        private val OUTFIT_REQUEST = """Describe the outfit, not the person, the pose or the background. Answer in English.
+- title: 2 to 5 words that tell this outfit from others in the same wardrobe, for example "Navy blazer with white jeans".
+- description: 1 or 2 sentences, at most 40 words: the pieces, their colours and the overall look.
+- occasions: every one it really suits, usually 1 to 3, from: ${Occasion.entries.joinToString("; ") { "${it.key} (${it.meaning})" }}
+- weather: every one it is comfortable in without adding or taking off a piece, usually 1 or 2, from: ${Weather.entries.joinToString("; ") { "${it.key} (${it.meaning})" }}. Judge by layers, fabric thickness, sleeve and leg length, and shoes.
+- styles: 1 to 3 style words, for example "minimalist".
+Use only the listed words for occasions and weather.
+Return json: {"title": "...", "description": "...", "occasions": ["..."], "weather": ["..."], "styles": ["..."]}"""
 
         private const val LOOK_REQUEST = """What is photo B?
 - close_up: true when B was taken from nearby to show the fabric, texture, print or a small detail, so that most of the item is outside the picture. false when B shows the whole item or most of it, for example its back, or somebody wearing it.

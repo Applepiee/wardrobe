@@ -20,6 +20,9 @@ import kotlinx.serialization.Serializable
  */
 @Serializable data class TryOnRoute(val garmentId: String? = null, val outfitId: String? = null, val partId: String? = null)
 
+/** All outfits made in the try-on */
+@Serializable data object OutfitsRoute
+
 /** What to buy: AI suggestions based on the closet */
 @Serializable data object ShoppingRoute
 

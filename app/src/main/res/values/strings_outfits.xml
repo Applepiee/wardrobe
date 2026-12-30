@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="nav_outfits">Outfits</string>
+    <string name="outfits_title">Outfits</string>
+    <string name="outfits_empty_title">No outfits yet</string>
+    <string name="outfits_empty_message">Every outfit you make in Try on is kept here. AI describes it and notes the occasions and the weather it suits.</string>
+    <string name="outfits_open_try_on">Make an outfit</string>
+    <string name="outfits_search">Search, for example navy blazer</string>
+    <string name="outfits_clear">Clear search</string>
+    <string name="outfits_weather">Weather</string>
+    <string name="outfits_occasion">Occasion</string>
+    <string name="outfits_none">No outfit matches this.</string>
+    <string name="outfits_show_all">Show all</string>
+    <string name="outfits_describe">Describe</string>
+    <string name="outfits_describe_again">Describe again</string>
+    <string name="outfits_describe_failed">Couldn’t describe an outfit: %1$s</string>
+    <string name="outfits_need_ai">Set up an AI service that can read pictures to get descriptions and tags.</string>
+    <string name="outfits_about">About this outfit</string>
+    <string name="outfits_not_described">AI can describe this outfit and note when to wear it.</string>
+    <string name="outfits_tap_hint">Tap to add or remove.</string>
+    <plurals name="outfits_open">
+        <item quantity="one">1 outfit has no description and tags yet.</item>
+        <item quantity="other">%1$d outfits have no description and tags yet.</item>
+    </plurals>
+    <plurals name="outfits_describing">
+        <item quantity="one">Describing 1 outfit…</item>
+        <item quantity="other">Describing %1$d outfits…</item>
+    </plurals>
+    <plurals name="outfits_found">
+        <item quantity="one">1 outfit</item>
+        <item quantity="other">%1$d outfits</item>
+    </plurals>
+</resources>

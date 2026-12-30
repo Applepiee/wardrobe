@@ -66,6 +66,35 @@ class PhotoColorsTest {
     }
 
     @Test
+    fun saturationMakesColorsStrongerOrGreyAndLeavesGreyAlone() {
+        val (r, g, b) = apply(ColorAdjust(saturation = 0.5f), 150, 100, 90)
+        assertTrue(r - b > 80, "stronger than the 60 before: $r,$g,$b")
+        assertGrey(apply(ColorAdjust(saturation = -1f), 150, 100, 90))
+        listOf(-1f, -0.4f, 0.6f, 1f).forEach { s ->
+            assertGrey(apply(ColorAdjust(saturation = s), 150, 150, 150))
+            assertTrue(abs(apply(ColorAdjust(saturation = s), 150, 150, 150)[0] - 150) <= 1, "and as bright as before")
+        }
+    }
+
+    @Test
+    fun brightnessWorksLikeTheExposureOfACamera() {
+        val before = listOf(120, 80, 40)
+        val lighter = apply(ColorAdjust(brightness = 0.5f), 120, 80, 40)
+        val darker = apply(ColorAdjust(brightness = -0.5f), 120, 80, 40)
+        for (i in 0..2) assertTrue(lighter[i] > before[i] && darker[i] < before[i])
+        assertTrue(abs(lighter[0] / lighter[1].toFloat() - 1.5f) < 0.05f, "the color itself stays: $lighter")
+        assertEquals(listOf(0, 0, 0), apply(ColorAdjust(brightness = 1f), 0, 0, 0))
+        assertGrey(apply(ColorAdjust(brightness = 1f), 100, 100, 100))
+    }
+
+    @Test
+    fun everythingTogetherStillTurnsTheTappedWhiteIntoGrey() {
+        val white = assertNotNull(PhotoColors.neutralize(200, 180, 140))
+        assertGrey(apply(white.copy(hue = 0.3f, saturation = 0.5f, brightness = 0.2f), 200, 180, 140), tolerance = 3)
+        assertTrue(!ColorAdjust(saturation = 0.1f).isNeutral && !ColorAdjust(brightness = 0.1f).isNeutral)
+    }
+
+    @Test
     fun autoFindsTheColorOfTheLight() {
         // A red shirt on a grey floor, everything under a yellow lamp
         val floor = List(4000) { i -> (110 + i % 90).let { rgb((it * 1.18f).roundToInt(), it, (it * 0.76f).roundToInt()) } }

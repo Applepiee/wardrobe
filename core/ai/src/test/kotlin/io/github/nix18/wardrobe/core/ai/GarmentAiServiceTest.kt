@@ -11,6 +11,7 @@ import io.github.nix18.wardrobe.core.model.AiProviderConfig
 import io.github.nix18.wardrobe.core.model.AiTask
 import io.github.nix18.wardrobe.core.model.ApiFormat
 import io.github.nix18.wardrobe.core.model.ModelFamily
+import io.github.nix18.wardrobe.core.model.OutfitTags
 import io.github.nix18.wardrobe.core.model.PromptTemplate
 import io.github.nix18.wardrobe.core.model.TagDimension
 import kotlinx.coroutines.test.runTest
@@ -84,6 +85,25 @@ class GarmentAiServiceTest {
 
         assertFailsWith<AiException> { service().lookAtPhoto(config(vision = false), image, image, "Coat") }
         assertEquals(2, server.requestCount)
+    }
+
+    @Test
+    fun describeOutfit_keepsOnlyKnownOccasionsAndWeather() = runTest {
+        server.enqueue(reply("""{"title": "Camel coat over cream knit.", "description": "A long\n camel coat.", "occasions": ["Formal", "work", "opera"], "weather": "cold", "styles": ["classic", "classic"]}"""))
+        val tags = service().describeOutfit(config(), image, listOf("Camel coat; material: wool", "Cream knit"))
+        assertEquals(OutfitTags("Camel coat over cream knit", "A long camel coat.", listOf("work", "formal"), listOf("cold"), listOf("classic")), tags)
+        val sent = server.takeRequest().body!!.utf8()
+        assertTrue("- Camel coat; material: wool" in sent)
+        assertTrue("vacation (holiday, beach, sightseeing)" in sent && "hot (25" in sent)
+        assertEquals(1, Regex("data:image/").findAll(sent).count())
+
+        // A service that can't see pictures works from the names of the pieces
+        server.enqueue(reply("""{"title": "Coat", "occasions": ["work"]}"""))
+        assertEquals(listOf("work"), service().describeOutfit(config(vision = false), image, listOf("Coat")).occasions)
+        assertTrue("data:image/" !in server.takeRequest().body!!.utf8())
+
+        server.enqueue(reply("""{"title": "Coat"}"""))
+        assertFailsWith<AiException> { service().describeOutfit(config(), image, listOf("Coat")) }
     }
 
     @Test

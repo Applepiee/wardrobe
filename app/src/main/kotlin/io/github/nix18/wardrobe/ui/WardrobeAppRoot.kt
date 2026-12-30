@@ -95,6 +95,7 @@ import io.github.nix18.wardrobe.ui.navigation.AiProvidersRoute
 import io.github.nix18.wardrobe.ui.navigation.AppNavHost
 import io.github.nix18.wardrobe.ui.navigation.BodyProfilesRoute
 import io.github.nix18.wardrobe.ui.navigation.GarmentEditRoute
+import io.github.nix18.wardrobe.ui.navigation.OutfitsRoute
 import io.github.nix18.wardrobe.ui.navigation.SearchRoute
 import io.github.nix18.wardrobe.ui.navigation.SettingsRoute
 import io.github.nix18.wardrobe.ui.navigation.SyncSettingsRoute
@@ -118,7 +119,7 @@ enum class TopLevelDestination(
     @DrawableRes val icon: Int,
 ) {
     WARDROBE(WardrobeRoute, { it.hasRoute<WardrobeRoute>() }, R.string.nav_wardrobe, R.drawable.ic_hanger),
-    SEARCH(SearchRoute(), { it.hasRoute<SearchRoute>() }, R.string.nav_search, R.drawable.ic_search),
+    OUTFITS(OutfitsRoute, { it.hasRoute<OutfitsRoute>() }, R.string.nav_outfits, R.drawable.ic_outfit),
     TRY_ON(TryOnRoute(), { it.hasRoute<TryOnRoute>() }, R.string.nav_try_on, R.drawable.ic_sparkle),
     SHOPPING(ShoppingRoute, { it.hasRoute<ShoppingRoute>() }, R.string.nav_shopping, R.drawable.ic_shopping_bag),
     SETTINGS(SettingsRoute, { it.hasRoute<SettingsRoute>() }, R.string.nav_me, R.drawable.ic_person),
@@ -163,10 +164,7 @@ fun WardrobeAppRoot(viewModel: MainViewModel) {
         // 左侧抽屉（衣柜页与“我的”页左上角的菜单），盖住底栏；只在打开后允许手势关闭
         val drawerState = rememberDrawerState(DrawerValue.Closed)
         val openDedupe: () -> Unit = {
-            navController.navigate(SearchRoute(tab = 1)) {
-                popUpTo(navController.graph.findStartDestination().id) { saveState = true }
-                launchSingleTop = true
-            }
+            navController.navigate(SearchRoute(tab = 1)) { launchSingleTop = true }
         }
         val onDrawerItem: (DrawerEntry) -> Unit = { entry ->
             scope.launch { drawerState.close() }

@@ -98,7 +98,7 @@ data class GarmentImage(
     val files: List<String> get() = listOfNotNull(fileName, originalFile)
 }
 
-/** White balance and hue correction of a photo. Every value runs from -1 to 1, and 0 leaves the photo as it is. */
+/** Color correction of a photo: white balance, brightness, saturation and hue. Every value runs from -1 to 1, and 0 leaves the photo as it is. */
 @Serializable
 data class ColorAdjust(
     /** Cooler (bluer) to warmer (yellower) */
@@ -107,8 +107,12 @@ data class ColorAdjust(
     val tint: Float = 0f,
     /** Turns all colors around the color wheel */
     val hue: Float = 0f,
+    /** Grey to vivid */
+    val saturation: Float = 0f,
+    /** Darker to lighter */
+    val brightness: Float = 0f,
 ) {
-    val isNeutral: Boolean get() = warmth == 0f && tint == 0f && hue == 0f
+    val isNeutral: Boolean get() = listOf(warmth, tint, hue, saturation, brightness).all { it == 0f }
 }
 
 /**
@@ -153,10 +157,14 @@ data class Outfit(
     val garmentParts: Map<String, List<GarmentType>> = emptyMap(),
     /** 精确选件，保留跨照片的叠穿顺序；空列表表示沿用旧版 garmentParts。 */
     val garmentSelection: List<WornGarment> = emptyList(),
+    /** Description, occasions and weather; null until somebody described it */
+    val tags: OutfitTags? = null,
     val createdAt: Long,
     override val updatedAt: Long,
     override val deletedAt: Long? = null,
 ) : SyncEntity {
+    val displayName: String get() = tags?.title?.ifBlank { null } ?: name
+
     /** 试穿时穿上的衣物（按记录的顺序） */
     val worn: List<WornGarment>
         get() = garmentSelection.ifEmpty {
