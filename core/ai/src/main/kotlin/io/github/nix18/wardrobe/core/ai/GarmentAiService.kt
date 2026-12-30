@@ -111,26 +111,29 @@ class GarmentAiService(
     }
 
     /**
-     * Describes a finished outfit, says when to wear it, rates it and names what would improve it.
-     * [pieces] adds what the picture doesn't show, such as the fabric; what is [owned] isn't worth buying.
+     * Describes a finished outfit, says when to wear it, rates it and names what would improve it, from the [wardrobe] first.
+     * [pieces] adds what the picture doesn't show, such as the fabric.
      * A service that can't see pictures gives no score: the names of the clothes don't tell how they look together.
      */
     suspend fun describeOutfit(
         config: AiProviderConfig,
         picture: ImagePayload,
-        pieces: List<String>,
+        pieces: List<OutfitPiece>,
         wearer: BodyGender = BodyGender.NEUTRAL,
-        owned: List<String> = emptyList(),
+        wardrobe: List<ClosetStylistItem> = emptyList(),
     ): OutfitTags {
+        val worn = pieces.mapNotNullTo(HashSet()) { it.key }
+        val spare = wardrobe.filter { it.id !in worn }
+        val offered = OutfitInspirationStylist.selectCatalogForPrompt(spare, "", limit = MAX_WARDROBE).withIndex().associate { (i, item) -> "g${i + 1}" to item }
         val request = ChatRequest(
             system = "You are a stylist who sorts the outfits in someone's wardrobe app. Output only one json object.",
             messages = listOf(
                 ChatMessage(
                     ChatMessage.Role.USER,
                     listOfNotNull(
-                        ContentPart.Text("One outfit, worn by a model. Its pieces:\n" + pieces.joinToString("\n") { "- $it" }),
+                        ContentPart.Text("One outfit, worn by a model. Its pieces:\n" + pieces.withIndex().joinToString("\n") { (i, piece) -> "${i + 1}. ${piece.text}" }),
                         ContentPart.Image(picture.bytes, picture.mimeType).takeIf { config.supportsVision },
-                        ContentPart.Text(if (config.supportsVision) ratedOutfitRequest(wearer, owned) else OUTFIT_REQUEST),
+                        ContentPart.Text(if (config.supportsVision) ratedOutfitRequest(wearer, offered) else OUTFIT_REQUEST),
                     ),
                 ),
             ),
@@ -146,7 +149,7 @@ class GarmentAiService(
             occasions = Occasion.entries.map { it.key }.filter { it in occasions },
             weather = Weather.entries.map { it.key }.filter { it in weather },
             styles = json["styles"].asStringList().map { it.trim() }.filter { it.isNotEmpty() }.distinct().take(4),
-        ).let { if (config.supportsVision) it.ratedLike(ratingIn(json, wearer)) else it }
+        ).let { if (config.supportsVision) it.ratedLike(ratingIn(json, wearer, pieces, wardrobe, offered)) else it }
         if (tags.description.isEmpty() && tags.occasions.isEmpty() && tags.weather.isEmpty()) {
             throw AiException(AiException.Kind.PARSE, "The model didn't describe the outfit")
         }
@@ -154,18 +157,29 @@ class GarmentAiService(
     }
 
     /** The score with its reason and tips; tips without a score are worth nothing */
-    private fun ratingIn(json: JsonObject, wearer: BodyGender): OutfitTags {
+    private fun ratingIn(json: JsonObject, wearer: BodyGender, pieces: List<OutfitPiece>, wardrobe: List<ClosetStylistItem>, offered: Map<String, ClosetStylistItem>): OutfitTags {
         // Some models write "82/100"
         val score = json["score"].asIntOrNull() ?: json["score"].asStringOrNull()?.let { Regex("\\d+").find(it) }?.value?.toIntOrNull() ?: return OutfitTags()
         fun JsonObject.line(key: String, max: Int) = this[key].asStringOrNull().orEmpty().replace(Regex("\\s+"), " ").trim().take(max)
+        fun entries(key: String) = (json[key] as? JsonArray).orEmpty().filterIsInstance<JsonObject>()
+        fun JsonObject.replaced() = this["replaces"].asIntOrNull()?.let { pieces.getOrNull(it - 1)?.key }
+        val worn = pieces.mapNotNullTo(HashSet()) { it.key }
+        val (wornItems, spare) = wardrobe.partition { it.id in worn }
+        val wear = entries("wear").mapNotNull { tip ->
+            offered[tip.line("id", 12)]?.let { BuyTip(it.name, tip.line("reason", 240), owned = it.id, replaces = tip.replaced()) }
+        }
+        val buy = entries("buy").mapNotNull { tip ->
+            val title = tip.line("title", 80).trimEnd('.').ifEmpty { return@mapNotNull null }
+            if (OwnedClothes.find(title, wornItems) != null) return@mapNotNull null
+            val owned = OwnedClothes.find(title, spare)
+            if (owned != null) BuyTip(owned.name, tip.line("reason", 240), owned = owned.id, replaces = tip.replaced())
+            else BuyTip(title, tip.line("reason", 240), WearerPrompts.search(tip.line("search", 80).ifEmpty { title }, wearer), replaces = tip.replaced())
+        }.distinctBy { it.title.lowercase() }
+        val (have, need) = (wear + buy).partition { it.owned != null }
         return OutfitTags(
             score = score.coerceIn(0, 100),
             verdict = json.line("verdict", 300),
-            buys = (json["buy"] as? JsonArray).orEmpty().mapNotNull { element ->
-                val tip = element as? JsonObject ?: return@mapNotNull null
-                val title = tip.line("title", 80).trimEnd('.').ifEmpty { return@mapNotNull null }
-                BuyTip(title, tip.line("reason", 240), WearerPrompts.search(tip.line("search", 80).ifEmpty { title }, wearer))
-            }.distinctBy { it.title.lowercase() }.take(MAX_BUY_TIPS),
+            buys = have.distinctBy { it.owned }.take(MAX_WEAR_TIPS) + need.take(MAX_BUY_TIPS),
         )
     }
 
@@ -398,15 +412,25 @@ Use only the listed words for occasions and weather.
 Return json: {"title": "...", "description": "...", "occasions": ["..."], "weather": ["..."], "styles": ["..."]}"""
 
         /** Without steps to hold on to, models give nearly everything an 85 */
-        private fun ratedOutfitRequest(wearer: BodyGender, owned: List<String>): String = OUTFIT_REQUEST.substringBefore("Return json:") + """
+        private fun ratedOutfitRequest(wearer: BodyGender, offered: Map<String, ClosetStylistItem>): String = OUTFIT_REQUEST.substringBefore("Return json:") + """
 Then rate the outfit as it looks in the picture, like an honest and critical stylist:
 - verdict: 1 or 2 sentences, at most 35 words: what works, and what keeps the score down.
 - score: a whole number from 0 to 100. 90 and more: outstanding, rare. 75 to 89: works really well. 60 to 74: fine, but plain or with one weak spot. 40 to 59: something clearly clashes or doesn't fit. Below 40: doesn't work. Use the whole range; most everyday outfits land between 50 and 85. Weigh how the colours go together, the fit and the proportions, whether the pieces share a style and a level of formality, and the finish such as shoes and layers. The person, the pose, the background and drawing mistakes in the picture don't count.
-- buy: 1 to 3 things to buy that would lift this very outfit the most, the most useful first; an empty list when nothing would clearly improve it. For each a title with colour and material; a reason of at most 25 words that says what it changes here and which piece it replaces, if any; and the words to search for in a shop. Types of clothing, shoes or accessories only, no brands, shops or prices. ${WearerPrompts.shopping(wearer)}
-${if (owned.isEmpty()) "" else "Already owned, so not worth buying: ${owned.take(MAX_OWNED).joinToString("; ")}\n"}Return json: {"title": "...", "description": "...", "occasions": ["..."], "weather": ["..."], "styles": ["..."], "verdict": "...", "score": 0, "buy": [{"title": "...", "reason": "...", "search": "..."}]}"""
+- wear: up to 2 pieces from the wardrobe below that would lift this very outfit, the best first. Look here before you think of buying. An empty list when nothing there helps. For each the id from the list; the number of the piece it replaces, or 0 when it is added; and a reason of at most 25 words that says what it changes here.
+- buy: up to 3 things to buy that would lift this very outfit and that the wardrobe doesn't have, the most useful first; an empty list when nothing would clearly improve it. Before you name something, look for the same kind of thing in a similar colour in the wardrobe; when it is there, it belongs under wear. The pieces of the outfit are worn even when the picture hides them, such as a belt under a shirt, so never name them again. For each a title with colour and material; the number of the piece it replaces, or 0; a reason of at most 25 words; and the words to search for in a shop. Types of clothing, shoes or accessories only, no brands, shops or prices. ${WearerPrompts.shopping(wearer)}
+The wardrobe, without what is worn here:
+${if (offered.isEmpty()) "(nothing else)" else offered.entries.joinToString("\n") { (id, item) -> "$id: ${lineOf(item)}" }}
+Return json: {"title": "...", "description": "...", "occasions": ["..."], "weather": ["..."], "styles": ["..."], "verdict": "...", "score": 0, "wear": [{"id": "g1", "replaces": 0, "reason": "..."}], "buy": [{"title": "...", "replaces": 0, "reason": "...", "search": "..."}]}"""
 
+        /** What tells two belts apart, and no more: the whole wardrobe goes along with every new outfit */
+        private fun lineOf(item: ClosetStylistItem): String {
+            val facts = (item.categories + item.colors + item.materials).distinct().filter { !item.name.contains(it, ignoreCase = true) }
+            return item.name.ifBlank { "Unnamed item" } + if (facts.isEmpty()) "" else facts.joinToString(", ", " (", ")")
+        }
+
+        private const val MAX_WEAR_TIPS = 2
         private const val MAX_BUY_TIPS = 3
-        private const val MAX_OWNED = 150
+        private const val MAX_WARDROBE = 250
 
         private const val LOOK_REQUEST = """What is photo B?
 - close_up: true when B was taken from nearby to show the fabric, texture, print or a small detail, so that most of the item is outside the picture. false when B shows the whole item or most of it, for example its back, or somebody wearing it.

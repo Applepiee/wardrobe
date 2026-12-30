@@ -45,4 +45,5 @@
     <string name="score_off">Something doesn’t match</string>
     <string name="score_bad">Doesn’t work</string>
     <string name="outfits_good">Score 75+</string>
+    <string name="score_wear">Better with this from your wardrobe</string>
 </resources>

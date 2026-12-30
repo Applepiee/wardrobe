@@ -68,6 +68,7 @@ import io.github.nix18.wardrobe.core.model.WornGarment
 import io.github.nix18.wardrobe.data.ai.AiStylistUiState
 import io.github.nix18.wardrobe.data.ai.DailyState
 import io.github.nix18.wardrobe.data.ai.OutfitTaggerState
+import io.github.nix18.wardrobe.data.ai.OutfitTip
 import io.github.nix18.wardrobe.data.ai.ShoppingState
 import io.github.nix18.wardrobe.data.ai.StylistDeckPiece
 import io.github.nix18.wardrobe.data.catalog.CatalogJob
@@ -747,8 +748,9 @@ class ScreenshotTest {
     private fun ScoredOutfit(outfit: Outfit) {
         Surface(Modifier.fillMaxSize()) {
             Column {
-                val tags = outfit.tags!!
-                OutfitScoreCard(tags.score, tags.verdict, tags.buys, rating = false, onRate = {}, onSearchShops = {})
+                val sneakers = stylistPieces.getValue("sneaker")
+                val tips = outfit.tags!!.buys.let { (belt, shoes) -> listOf(OutfitTip(shoes, sneakers, listOf("shirt", "jeans", "sneaker").map(stylistPieces::getValue)), OutfitTip(belt)) }
+                OutfitScoreCard(OutfitDetailUiState(false, outfit, tips = tips), onRate = {}, onSearchShops = {})
                 OutfitTagsCard(OutfitDetailUiState(false, outfit), {}, {})
             }
         }
@@ -980,7 +982,8 @@ class ScreenshotTest {
         ).mapIndexed { i, idea -> if (i == 0) idea.copy(at = now - 86_400_000) else idea.copy(wish = "Something for the office", at = now) }
         Scaffold(contentWindowInsets = WindowInsets(0, 0, 0, 0), bottomBar = { BottomBar(TopLevelDestination.SHOPPING, onSelect = {}, onAdd = {}) }) { padding ->
             Box(Modifier.padding(padding)) {
-                ShoppingContent(ShoppingUiState(if (filled) ShoppingState(wish = "Something for the office", suggestions = suggestions) else ShoppingState(), owned, wearer = if (filled) BodyGender.MALE else BodyGender.NEUTRAL))
+                ShoppingContent(ShoppingUiState(if (filled) ShoppingState(wish = "Something for the office", suggestions = suggestions) else ShoppingState(), owned, wearer = if (filled) BodyGender.MALE else BodyGender.NEUTRAL,
+                    have = owned.filterKeys { it == "shirt" }.mapKeys { suggestions[0].title }))
             }
         }
     }

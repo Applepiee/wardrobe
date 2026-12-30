@@ -87,7 +87,7 @@ abstract class WithCloset {
     protected val runner = ImageTaskRunner()
     protected val closeUps = CloseUpReader(ai, garments)
     protected val catalog = CatalogGenerator(scope, ai, images, garments, settings, runner, closeUps)
-    protected val tagger = OutfitTagger(scope, ai, outfits, garments, settings)
+    protected val tagger = OutfitTagger(scope, ai, outfits, garments, taxonomy, settings)
     protected val poses = PoseRepository(db.poseTemplateDao(), images)
     protected val backgrounds = BackgroundRepository(db.backgroundDao(), images)
     protected val tryOns = TryOnGenerator(scope, ai, images, bodies, outfits, garments, store, taxonomy, poses, backgrounds, runner, closeUps, tagger)

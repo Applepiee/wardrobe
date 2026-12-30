@@ -2,6 +2,7 @@ package io.github.nix18.wardrobe.data.ai
 
 import io.github.nix18.wardrobe.core.ai.OutfitImprovement
 import io.github.nix18.wardrobe.core.ai.OutfitInspirationStylist
+import io.github.nix18.wardrobe.core.ai.OutfitPiece
 import io.github.nix18.wardrobe.core.ai.RatedLook
 import io.github.nix18.wardrobe.core.ai.SavedLook
 import io.github.nix18.wardrobe.core.model.OutfitTags
@@ -136,11 +137,11 @@ class AiService @Inject constructor(
         return service().lookAtPhoto(provider, whole, photo, name)
     }
 
-    /** [modelId] is who wears it, and [owned] are the names of the clothes in the wardrobe */
-    suspend fun describeOutfit(pictureFile: String, pieces: List<String>, modelId: String?, owned: List<String>): OutfitTags {
+    /** [modelId] is who wears it */
+    suspend fun describeOutfit(pictureFile: String, pieces: List<OutfitPiece>, modelId: String?, wardrobe: List<ClosetStylistItem>): OutfitTags {
         val provider = providerFor(AiTask.ANALYZE)
         log.log("Describing an outfit → ${provider.name} / ${provider.model}")
-        return service().describeOutfit(provider, imageStore.readForAi(pictureFile, OUTFIT_SIDE), pieces, wearer.of(modelId), owned)
+        return service().describeOutfit(provider, imageStore.readForAi(pictureFile, OUTFIT_SIDE), pieces, wearer.of(modelId), wardrobe)
     }
 
     suspend fun compare(a: CompareSubject, b: CompareSubject): ComparisonVerdict {

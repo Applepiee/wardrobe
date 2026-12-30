@@ -16,7 +16,7 @@ data class OutfitTags(
     val score: Int? = null,
     /** Why it got that score */
     val verdict: String = "",
-    /** What to buy to make it better, the most useful first */
+    /** What would make it better, the most useful first */
     val buys: List<BuyTip> = emptyList(),
 ) {
     /** Everything a search looks through */
@@ -38,9 +38,18 @@ data class OutfitTags(
     fun ratedLike(other: OutfitTags): OutfitTags = copy(score = other.score, verdict = other.verdict, buys = other.buys)
 }
 
-/** Something to buy that would improve one outfit; [search] is what to type into a shop's search box */
+/** Something that would improve one outfit: a piece the user has, or something to buy */
 @Serializable
-data class BuyTip(val title: String, val reason: String = "", val search: String = "")
+data class BuyTip(
+    val title: String,
+    val reason: String = "",
+    /** What to type into a shop's search box */
+    val search: String = "",
+    /** The [WornGarment.key] of the piece in the wardrobe; null for something to buy */
+    val owned: String? = null,
+    /** The [WornGarment.key] of the worn piece it takes the place of; null when it is added */
+    val replaces: String? = null,
+)
 
 /** The occasions outfits are sorted by; [meaning] explains them to the AI */
 enum class Occasion(val key: String, val label: String, val meaning: String) {

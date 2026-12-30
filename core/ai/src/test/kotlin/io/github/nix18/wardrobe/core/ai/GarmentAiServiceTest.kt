@@ -11,6 +11,7 @@ import io.github.nix18.wardrobe.core.model.AiProviderConfig
 import io.github.nix18.wardrobe.core.model.AiTask
 import io.github.nix18.wardrobe.core.model.ApiFormat
 import io.github.nix18.wardrobe.core.model.BodyGender
+import io.github.nix18.wardrobe.core.model.BuyTip
 import io.github.nix18.wardrobe.core.model.ModelFamily
 import io.github.nix18.wardrobe.core.model.OutfitTags
 import io.github.nix18.wardrobe.core.model.PromptTemplate
@@ -91,39 +92,69 @@ class GarmentAiServiceTest {
     @Test
     fun describeOutfit_keepsOnlyKnownOccasionsAndWeather() = runTest {
         server.enqueue(reply("""{"title": "Camel coat over cream knit.", "description": "A long\n camel coat.", "occasions": ["Formal", "work", "opera"], "weather": "cold", "styles": ["classic", "classic"]}"""))
-        val tags = service().describeOutfit(config(), image, listOf("Camel coat; material: wool", "Cream knit"))
+        val tags = service().describeOutfit(config(), image, listOf(OutfitPiece("Camel coat; material: wool"), OutfitPiece("Cream knit")))
         assertEquals(OutfitTags("Camel coat over cream knit", "A long camel coat.", listOf("work", "formal"), listOf("cold"), listOf("classic")), tags)
         val sent = server.takeRequest().body!!.utf8()
-        assertTrue("- Camel coat; material: wool" in sent)
+        assertTrue("1. Camel coat; material: wool" in sent)
         assertTrue("vacation (holiday, beach, sightseeing)" in sent && "hot (25" in sent)
         assertEquals(1, Regex("data:image/").findAll(sent).count())
 
         // A service that can't see pictures works from the names of the pieces
         server.enqueue(reply("""{"title": "Coat", "occasions": ["work"]}"""))
-        assertEquals(listOf("work"), service().describeOutfit(config(vision = false), image, listOf("Coat")).occasions)
+        assertEquals(listOf("work"), service().describeOutfit(config(vision = false), image, coat).occasions)
         server.takeRequest().body!!.utf8().let { assertTrue("data:image/" !in it && "rate the outfit" !in it) }
 
         server.enqueue(reply("""{"title": "Coat"}"""))
-        assertFailsWith<AiException> { service().describeOutfit(config(), image, listOf("Coat")) }
+        assertFailsWith<AiException> { service().describeOutfit(config(), image, coat) }
+    }
+
+    private val coat = listOf(OutfitPiece("Coat"))
+
+    @Test
+    fun describeOutfit_looksInTheWardrobeBeforeTheShops() = runTest {
+        fun item(id: String, name: String, category: String, color: String) = ClosetStylistItem(id, name, "ACCESSORY", listOf(category), listOf(color), materials = listOf("Leather"))
+        val wardrobe = listOf(
+            item("coat", "Coat", "Outerwear", "Black"), item("worn", "Brown belt", "Belts", "Brown"),
+            item("black", "Black belt", "Belts", "Black"), item("bag", "Weekender", "Bags", "Tan"),
+        )
+        server.enqueue(
+            reply(
+                """{"title": "Coat", "description": "A coat.", "score": 70,
+                "wear": [{"id": "g2", "replaces": 0, "reason": "Adds warmth"}, {"id": "g9"}],
+                "buy": [{"title": "Black leather belt", "replaces": 2, "reason": "Sharper"}, {"title": "Brown leather belt"}, {"title": "Leather gloves", "replaces": 7}]}""",
+            ),
+        )
+        val tags = service().describeOutfit(config(), image, listOf(OutfitPiece("Coat", "coat"), OutfitPiece("Brown belt", "worn")), BodyGender.MALE, wardrobe)
+        // The belt the user has isn't sent to a shop, and the one that is worn already isn't mentioned again
+        assertEquals(
+            listOf(
+                BuyTip("Weekender", "Adds warmth", owned = "bag"),
+                BuyTip("Black belt", "Sharper", owned = "black", replaces = "worn"),
+                BuyTip("Leather gloves", search = "men's Leather gloves"),
+            ),
+            tags.buys,
+        )
+        val sent = server.takeRequest().body!!.utf8()
+        assertTrue("g1: Black belt (Belts, Leather)" in sent && "g2: Weekender (Bags, Tan, Leather)" in sent && "g3:" !in sent, sent)
     }
 
     @Test
     fun describeOutfit_ratesWhatItSees() = runTest {
         fun answer(rating: String) = reply("""{"title": "Coat", "description": "A coat.", $rating}""")
         server.enqueue(answer(""""score": "82/100", "verdict": "Good\n colors.", "buy": [{"title": "Leather gloves", "search": "women's gloves"}, {"title": "Wool scarf"}, {"title": "Hat"}, {"title": "Boots"}]"""))
-        val tags = service().describeOutfit(config(), image, listOf("Coat"), BodyGender.FEMALE, listOf("Coat", "Jeans"))
+        val tags = service().describeOutfit(config(), image, coat, BodyGender.FEMALE)
         assertEquals(82, tags.score)
         assertEquals("Good colors.", tags.verdict)
         assertEquals(listOf("women's gloves", "women's Wool scarf", "women's Hat"), tags.buys.map { it.search })
-        assertTrue("not worth buying: Coat; Jeans" in server.takeRequest().body!!.utf8())
+        assertTrue("(nothing else)" in server.takeRequest().body!!.utf8())
 
         server.enqueue(answer(""""score": 140"""))
-        assertEquals(100, service().describeOutfit(config(), image, listOf("Coat")).score)
+        assertEquals(100, service().describeOutfit(config(), image, coat).score)
         // Tips without a score, or a score from a service that saw nothing, are left out
         server.enqueue(answer(""""buy": [{"title": "Hat"}]"""))
-        assertEquals(OutfitTags("Coat", "A coat."), service().describeOutfit(config(), image, listOf("Coat")))
+        assertEquals(OutfitTags("Coat", "A coat."), service().describeOutfit(config(), image, coat))
         server.enqueue(answer(""""score": 90"""))
-        assertEquals(null, service().describeOutfit(config(vision = false), image, listOf("Coat")).score)
+        assertEquals(null, service().describeOutfit(config(vision = false), image, coat).score)
     }
 
     @Test

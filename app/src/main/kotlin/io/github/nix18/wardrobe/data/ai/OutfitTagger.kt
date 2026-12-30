@@ -1,11 +1,14 @@
 package io.github.nix18.wardrobe.data.ai
 
 import android.util.Log
+import io.github.nix18.wardrobe.core.ai.OutfitPiece
 import io.github.nix18.wardrobe.core.model.Garment
 import io.github.nix18.wardrobe.core.model.Outfit
 import io.github.nix18.wardrobe.core.model.TagDimension
 import io.github.nix18.wardrobe.data.repo.GarmentRepository
 import io.github.nix18.wardrobe.data.repo.OutfitRepository
+import io.github.nix18.wardrobe.data.repo.PieceFinder
+import io.github.nix18.wardrobe.data.repo.TaxonomyRepository
 import io.github.nix18.wardrobe.data.settings.SettingsRepository
 import io.github.nix18.wardrobe.data.tryon.toUserMessage
 import io.github.nix18.wardrobe.di.ApplicationScope
@@ -31,6 +34,7 @@ class OutfitTagger @Inject constructor(
     private val ai: AiService,
     private val outfits: OutfitRepository,
     private val garments: GarmentRepository,
+    private val taxonomy: TaxonomyRepository,
     private val settings: SettingsRepository,
 ) {
     private val _state = MutableStateFlow(OutfitTaggerState())
@@ -70,7 +74,8 @@ class OutfitTagger @Inject constructor(
     private suspend fun describe(id: String, again: Boolean) {
         val before = outfits.get(id) ?: return
         val picture = before.frontImage ?: return
-        val answer = ai.describeOutfit(picture, piecesOf(before), before.bodyProfileId, ownedNames())
+        val wardrobe = garments.getAll().toStylistItems(taxonomy.current())
+        val answer = ai.describeOutfit(picture, piecesOf(before, PieceFinder(wardrobe.map { it.id })), before.bodyProfileId, wardrobe)
         val old = before.tags.takeUnless { again }
         if (old != null && answer.score == null) error("The AI gave no score. Rating an outfit needs an AI service that can read pictures")
         val tags = old?.ratedLike(answer) ?: answer
@@ -79,19 +84,16 @@ class OutfitTagger @Inject constructor(
     }
 
     /** The pieces in words: a picture doesn't show how warm the fabric is */
-    private suspend fun piecesOf(outfit: Outfit): List<String> {
+    private suspend fun piecesOf(outfit: Outfit, finder: PieceFinder): List<OutfitPiece> {
         val records = garments.getMany(outfit.garmentIds).associateBy { it.id }
         return outfit.worn.mapNotNull { worn ->
             val garment = records[worn.garmentId]
             val name = worn.snapshot?.name?.ifBlank { null } ?: garment?.displayName ?: return@mapNotNull null
             // The tags of an outfit photo are about all of its pieces
             val facts = garment?.takeIf { it.hasOneFit }?.let(::factsOf).orEmpty().ifEmpty { listOfNotNull(worn.snapshot?.description?.ifBlank { null }) }
-            (listOf(name) + facts).joinToString("; ")
+            OutfitPiece((listOf(name) + facts).joinToString("; "), finder.find(worn.key))
         }
     }
-
-    private suspend fun ownedNames(): List<String> =
-        garments.getAll().flatMap { g -> g.tryOn.identifiedParts.map { it.name.ifBlank { g.displayName } }.ifEmpty { listOf(g.displayName) } }.distinct()
 
     private fun factsOf(garment: Garment): List<String> =
         listOf(TagDimension.MATERIAL, TagDimension.THICKNESS, TagDimension.SLEEVE, TagDimension.SEASON).mapNotNull { dimension ->

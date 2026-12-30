@@ -60,7 +60,7 @@ Output only json: {"upgrades": [{"outfit": "o1", "use": "n1", "instead_of": ["p3
     }
 
     /** Null when nothing of the outfit would be left */
-    internal fun swap(pieces: List<String>, new: String, insteadOf: Set<String>, slotOf: (String) -> String?): List<String>? {
+    fun swap(pieces: List<String>, new: String, insteadOf: Set<String>, slotOf: (String) -> String?): List<String>? {
         val slot = slotOf(new) ?: return null
         val gone = pieces.filterTo(HashSet()) {
             val old = slotOf(it)

@@ -2,6 +2,7 @@ package io.github.nix18.wardrobe.ui.outfits
 
 import androidx.annotation.StringRes
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -21,6 +22,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -29,9 +31,15 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.nix18.wardrobe.R
-import io.github.nix18.wardrobe.core.model.BuyTip
+import io.github.nix18.wardrobe.data.ai.OutfitTip
+import io.github.nix18.wardrobe.data.tryon.TryOnSetup
 import io.github.nix18.wardrobe.ui.components.AppIcon
+import io.github.nix18.wardrobe.ui.components.GarmentPartImage
+import io.github.nix18.wardrobe.ui.looks.LocalLookTools
+import io.github.nix18.wardrobe.ui.looks.QueueButton
+import io.github.nix18.wardrobe.ui.looks.QueueRequest
 import io.github.nix18.wardrobe.ui.theme.extraColors
+import io.github.nix18.wardrobe.ui.tryon.OutfitDetailUiState
 
 /** The score on the picture of an outfit, in the corner where neither the face nor the clothes are */
 @Composable
@@ -47,9 +55,12 @@ internal fun ScoreBadge(score: Int, modifier: Modifier = Modifier) {
     }
 }
 
-/** What the AI thinks of the finished outfit, and what to buy to make it better */
+/** What the AI thinks of the finished outfit, and what would make it better: first from the wardrobe, then from a shop */
 @Composable
-internal fun OutfitScoreCard(score: Int?, verdict: String, buys: List<BuyTip>, rating: Boolean, onRate: () -> Unit, onSearchShops: (String) -> Unit) {
+internal fun OutfitScoreCard(state: OutfitDetailUiState, onRate: () -> Unit, onSearchShops: (String) -> Unit) {
+    val outfit = state.outfit ?: return
+    val tags = outfit.tags ?: return
+    val score = tags.score
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
     Surface(
         shape = RoundedCornerShape(18.dp),
@@ -61,8 +72,8 @@ internal fun OutfitScoreCard(score: Int?, verdict: String, buys: List<BuyTip>, r
             if (score == null) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     Text(stringResource(R.string.score_none), style = MaterialTheme.typography.bodyMedium, color = muted, modifier = Modifier.weight(1f))
-                    OutlinedButton(onClick = onRate, enabled = !rating) {
-                        if (rating) CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp) else AppIcon(R.drawable.ic_sparkle, null, size = 16.dp)
+                    OutlinedButton(onClick = onRate, enabled = !state.describing) {
+                        if (state.describing) CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp) else AppIcon(R.drawable.ic_sparkle, null, size = 16.dp)
                         Spacer(Modifier.width(8.dp))
                         Text(stringResource(R.string.score_rate))
                     }
@@ -73,12 +84,18 @@ internal fun OutfitScoreCard(score: Int?, verdict: String, buys: List<BuyTip>, r
                 ScoreRing(score)
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                     Text(stringResource(scoreLabel(score)), style = MaterialTheme.typography.titleMedium)
-                    if (verdict.isNotBlank()) Text(verdict, style = MaterialTheme.typography.bodyMedium, color = muted)
+                    if (tags.verdict.isNotBlank()) Text(tags.verdict, style = MaterialTheme.typography.bodyMedium, color = muted)
                 }
             }
-            if (buys.isNotEmpty()) {
+            val (have, need) = state.tips.partition { it.piece != null }
+            if (have.isNotEmpty()) {
+                Text(stringResource(R.string.score_wear), style = MaterialTheme.typography.titleSmall)
+                // Made like this one, so that the two can be compared
+                have.forEach { WardrobeTip(it, TryOnSetup(outfit.bodyProfileId, outfit.poseId, outfit.backgroundId)) }
+            }
+            if (need.isNotEmpty()) {
                 Text(stringResource(R.string.score_buy), style = MaterialTheme.typography.titleSmall)
-                buys.forEach { tip ->
+                need.forEach { (tip) ->
                     Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
                         Text(tip.title, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold)
                         if (tip.reason.isNotBlank()) Text(tip.reason, style = MaterialTheme.typography.bodyMedium, color = muted)
@@ -89,6 +106,30 @@ internal fun OutfitScoreCard(score: Int?, verdict: String, buys: List<BuyTip>, r
                         }
                     }
                 }
+            }
+        }
+    }
+}
+
+/** A piece the user has, with a button that makes the outfit with it */
+@Composable
+private fun WardrobeTip(tip: OutfitTip, setup: TryOnSetup) {
+    val piece = tip.piece ?: return
+    val tools = LocalLookTools.current
+    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        GarmentPartImage(
+            piece.thumbName, piece.bbox, piece.name,
+            Modifier.size(72.dp).clip(MaterialTheme.shapes.medium).clickable { tools.onOpenPiece(piece.garmentId, piece.partId) },
+        )
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            Text(piece.name, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold)
+            if (tip.tip.reason.isNotBlank()) Text(tip.tip.reason, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (tip.look.isNotEmpty()) {
+                QueueButton(
+                    QueueRequest(tip.look.map { it.worn }, tip.look.joinToString(" + ") { it.name }, setup = setup),
+                    Modifier.padding(top = 4.dp),
+                    label = R.string.upgrade_make,
+                )
             }
         }
     }

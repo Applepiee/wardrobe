@@ -1,5 +1,6 @@
 package io.github.nix18.wardrobe.data.ai
 
+import io.github.nix18.wardrobe.core.ai.OwnedClothes
 import io.github.nix18.wardrobe.core.ai.ShoppingSuggestion
 import io.github.nix18.wardrobe.data.repo.GarmentRepository
 import io.github.nix18.wardrobe.data.repo.TaxonomyRepository
@@ -76,7 +77,8 @@ class ShoppingCoordinator @Inject constructor(
                 if (result.isEmpty()) error("The AI returned no suggestions. Try again")
                 val now = System.currentTimeMillis()
                 val known = _state.value.run { suggestions.map { it.title } + removed }.mapTo(HashSet()) { it.lowercase() }
-                val new = result.filter { it.title.lowercase() !in known }.map { it.copy(wish = before.wish.trim(), at = now) }
+                // The AI is told what is there, but it doesn't always look
+                val new = result.filter { it.title.lowercase() !in known && OwnedClothes.find(it.title, items) == null }.map { it.copy(wish = before.wish.trim(), at = now) }
                 if (new.isEmpty()) error("The AI had no new ideas. Try again, or say what you are looking for")
                 _state.update { it.copy(generating = false, suggestions = (it.suggestions + new).takeLast(MAX_IDEAS)) }
                 save()

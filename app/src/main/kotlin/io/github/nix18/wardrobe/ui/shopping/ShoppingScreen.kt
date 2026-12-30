@@ -55,6 +55,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import io.github.nix18.wardrobe.R
+import io.github.nix18.wardrobe.core.ai.OwnedClothes
 import io.github.nix18.wardrobe.core.ai.ShoppingSuggestion
 import io.github.nix18.wardrobe.core.model.BodyGender
 import io.github.nix18.wardrobe.data.ai.OutfitStylistCoordinator
@@ -62,7 +63,10 @@ import io.github.nix18.wardrobe.data.ai.ShoppingCoordinator
 import io.github.nix18.wardrobe.data.ai.ShoppingState
 import io.github.nix18.wardrobe.data.ai.StylistDeckPiece
 import io.github.nix18.wardrobe.data.ai.Wearer
+import io.github.nix18.wardrobe.data.ai.toStylistItems
 import io.github.nix18.wardrobe.data.repo.AiProviderRepository
+import io.github.nix18.wardrobe.data.repo.GarmentRepository
+import io.github.nix18.wardrobe.data.repo.TaxonomyRepository
 import io.github.nix18.wardrobe.ui.components.AppIcon
 import io.github.nix18.wardrobe.ui.components.AppTextField
 import io.github.nix18.wardrobe.ui.components.ConfirmDialog
@@ -78,6 +82,8 @@ import javax.inject.Inject
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
@@ -89,6 +95,8 @@ data class ShoppingUiState(
     val hasChatProvider: Boolean = true,
     /** Whose clothes are suggested */
     val wearer: BodyGender = BodyGender.NEUTRAL,
+    /** Ideas the user has something of, by title: bought since then, or suggested by mistake */
+    val have: Map<String, StylistDeckPiece> = emptyMap(),
 )
 
 @HiltViewModel
@@ -97,9 +105,17 @@ class ShoppingViewModel @Inject constructor(
     private val wearer: Wearer,
     stylist: OutfitStylistCoordinator,
     providers: AiProviderRepository,
+    garments: GarmentRepository,
+    taxonomy: TaxonomyRepository,
 ) : ViewModel() {
-    val state: StateFlow<ShoppingUiState> = combine(coordinator.state, stylist.deckPieces, providers.providers, wearer.gender) { shopping, pieces, list, gender ->
-        ShoppingUiState(shopping, pieces.associateBy { it.key }, list.any { !it.apiFormat.generatesImages }, gender)
+    private val have = combine(coordinator.state.map { it.suggestions }.distinctUntilChanged(), stylist.deckPieces) { ideas, pieces ->
+        val items = garments.getAll().toStylistItems(taxonomy.current())
+        val byKey = pieces.associateBy { it.key }
+        ideas.mapNotNull { idea -> OwnedClothes.find(idea.title, items)?.let { byKey[it.id] }?.let { idea.title to it } }.toMap()
+    }
+
+    val state: StateFlow<ShoppingUiState> = combine(coordinator.state, stylist.deckPieces, providers.providers, wearer.gender, have) { shopping, pieces, list, gender, have ->
+        ShoppingUiState(shopping, pieces.associateBy { it.key }, list.any { !it.apiFormat.generatesImages }, gender, have)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), ShoppingUiState(coordinator.state.value))
 
     fun setWish(wish: String) = coordinator.setWish(wish)
@@ -231,7 +247,7 @@ internal fun ShoppingContent(
                     }
                 }
                 items(ideas, key = { it.title }) { idea ->
-                    SuggestionCard(idea, idea.pairsWith.mapNotNull(state.owned::get), onOpenPiece, onSearchShops, onRemove = { onRemove(idea.title) }, Modifier.animateItem())
+                    SuggestionCard(idea, state.have[idea.title], idea.pairsWith.mapNotNull(state.owned::get), onOpenPiece, onSearchShops, onRemove = { onRemove(idea.title) }, Modifier.animateItem())
                 }
             }
             if (shopping.suggestions.isNotEmpty()) {
@@ -309,6 +325,7 @@ private fun WishCard(
 @Composable
 private fun SuggestionCard(
     suggestion: ShoppingSuggestion,
+    have: StylistDeckPiece?,
     pairsWith: List<StylistDeckPiece>,
     onOpenPiece: (String, String?) -> Unit,
     onSearchShops: (String) -> Unit,
@@ -321,6 +338,15 @@ private fun SuggestionCard(
             if (tags.isNotEmpty()) {
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     tags.forEach { TagPill(it, selected = false, onClick = null) }
+                }
+            }
+            if (have != null) {
+                Row(
+                    Modifier.clickable { onOpenPiece(have.garmentId, have.partId) },
+                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    GarmentPartImage(have.thumbName, have.bbox, have.name, Modifier.size(48.dp).clip(MaterialTheme.shapes.small))
+                    Text(stringResource(R.string.shopping_have, have.name), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.extraColors.brand)
                 }
             }
             if (suggestion.details.isNotBlank()) Text(suggestion.details, style = MaterialTheme.typography.bodyMedium)

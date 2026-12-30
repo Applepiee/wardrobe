@@ -164,6 +164,11 @@ class WhatToBuyTest {
         shop.ask()
         assertTrue("The clothes are for a woman" in body())
 
+        // Something the user has isn't suggested again
+        reply("Top 0", "Sun hat")
+        shop.ask()
+        assertTrue("Sun hat" in shop.titles() && "Top 0" !in shop.titles(), shop.titles().toString())
+
         // A whole round goes at once and doesn't come back
         val second = shop.state.value.suggestions[1].at
         shop.removeRound(second)

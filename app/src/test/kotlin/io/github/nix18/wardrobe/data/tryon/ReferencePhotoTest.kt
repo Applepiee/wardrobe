@@ -104,7 +104,7 @@ class ReferencePhotoTest {
     private val runner = ImageTaskRunner()
     private val closeUps = CloseUpReader(ai, garments)
     private val catalog = CatalogGenerator(scope, ai, images, garments, settings, runner, closeUps)
-    private val tagger = OutfitTagger(scope, ai, outfits, garments, settings)
+    private val tagger = OutfitTagger(scope, ai, outfits, garments, taxonomy, settings)
     private val tryOns = TryOnGenerator(
         scope, ai, images, bodies, outfits, garments, StoreRepository(db.storeItemDao(), images), taxonomy,
         PoseRepository(db.poseTemplateDao(), images), BackgroundRepository(db.backgroundDao(), images), runner, closeUps, tagger,
@@ -205,7 +205,7 @@ class ReferencePhotoTest {
         assertEquals(OutfitTags("Red waffle shirt", "A red shirt.", listOf("everyday"), listOf("cool"), listOf("casual")), outfit.tags)
         assertEquals("Red waffle shirt", outfit.displayName)
         val described = server.next().body!!.utf8()
-        assertTrue("- Red shirt; material: wool" in described, described.take(1500))
+        assertTrue("1. Red shirt; material: wool" in described, described.take(1500))
         assertEquals(4, server.requestCount, "the close-up was only looked at once")
 
         // What the user taps stays until they ask for a new description

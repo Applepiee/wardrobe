@@ -81,8 +81,11 @@ import io.github.nix18.wardrobe.core.model.TryOnView
 import io.github.nix18.wardrobe.core.model.Weather
 import io.github.nix18.wardrobe.data.ai.OutfitStylistCoordinator
 import io.github.nix18.wardrobe.data.ai.OutfitTagger
+import io.github.nix18.wardrobe.data.ai.OutfitTip
 import io.github.nix18.wardrobe.data.ai.OutfitUpgrader
 import io.github.nix18.wardrobe.data.ai.StylistDeckPiece
+import io.github.nix18.wardrobe.data.ai.tipsFor
+import io.github.nix18.wardrobe.data.ai.toStylistItems
 import io.github.nix18.wardrobe.data.background.BackgroundRepository
 import io.github.nix18.wardrobe.data.db.OutfitUpgrade
 import io.github.nix18.wardrobe.data.image.ImageStore
@@ -141,6 +144,8 @@ data class OutfitDetailUiState(
     /** A better version with something new, and its clothes */
     val upgrade: OutfitUpgrade? = null,
     val upgradePieces: List<StylistDeckPiece> = emptyList(),
+    /** What would improve the outfit, compared with today's wardrobe */
+    val tips: List<OutfitTip> = emptyList(),
 )
 
 @HiltViewModel
@@ -198,6 +203,14 @@ class OutfitDetailViewModel @Inject constructor(
                 val worn = upgrade?.pieces.orEmpty().mapNotNull { key -> pieces.firstOrNull { it.key == key } }
                 upgrade?.takeIf { worn.size == it.pieces.size } to worn
             }.collect { (upgrade, worn) -> _state.update { it.copy(upgrade = upgrade, upgradePieces = worn) } }
+        }
+    }
+
+    init {
+        viewModelScope.launch {
+            combine(outfits.observe(id), stylist.deckPieces) { outfit, pieces ->
+                if (outfit?.tags?.buys.isNullOrEmpty()) emptyList() else tipsFor(outfit, garmentRepository.getAll().toStylistItems(taxonomy.current()), pieces)
+            }.collect { tips -> _state.update { it.copy(tips = tips) } }
         }
     }
 
@@ -320,13 +333,8 @@ fun OutfitDetailScreen(
                     }
                 }
                 // Without tags the button below describes and rates it at once
-                outfit.tags?.takeIf { outfit.frontImage != null }?.let { tags ->
-                    OutfitScoreCard(
-                        tags.score, tags.verdict, tags.buys,
-                        rating = state.describing,
-                        onRate = viewModel::rate,
-                        onSearchShops = { query -> runCatching { uriHandler.openUri(shopSearchUrl(query)) } },
-                    )
+                if (outfit.tags != null && outfit.frontImage != null) {
+                    OutfitScoreCard(state, onRate = viewModel::rate, onSearchShops = { query -> runCatching { uriHandler.openUri(shopSearchUrl(query)) } })
                 }
                 OutfitUpgradeCard(state, onDismiss = viewModel::dismissUpgrade)
                 OutfitTagsCard(state, onDescribe = viewModel::describe, onChange = viewModel::changeTags)

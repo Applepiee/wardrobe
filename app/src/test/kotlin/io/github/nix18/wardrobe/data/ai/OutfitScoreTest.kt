@@ -3,6 +3,7 @@ package io.github.nix18.wardrobe.data.ai
 import android.app.Application
 import io.github.nix18.wardrobe.core.model.BodyGender
 import io.github.nix18.wardrobe.core.model.BuyTip
+import io.github.nix18.wardrobe.core.model.GarmentType
 import io.github.nix18.wardrobe.core.model.Occasion
 import io.github.nix18.wardrobe.core.model.OutfitTags
 import kotlin.test.Test
@@ -37,13 +38,29 @@ class OutfitScoreTest : WithCloset() {
         assertEquals(listOf(BuyTip("Brown suede belt", "Adds contrast", "men's brown suede belt")), tags.buys)
         val prompt = prompts.last { "Then rate the outfit" in it }
         assertTrue("The clothes are for a man" in prompt)
-        assertTrue("Already owned, so not worth buying: " in prompt && "Bottom 4" in prompt.substringAfter("Already owned"), prompt)
+        assertTrue("Bottom 4" in prompt.substringAfter("The wardrobe, without") && "Top 1" !in prompt.substringAfter("The wardrobe, without"), prompt)
+
+        // Tips are compared with today's wardrobe
+        suspend fun tips() = tipsFor(outfits.get(outfit.id)!!, garments.getAll().toStylistItems(taxonomy.current()), garments.getAll().flatMap { it.toStylistDeckPieces(taxonomy.current()) })
+        assertEquals(listOf(null), tips().map { it.piece })
+        addGarment("Brown belt", GarmentType.ACCESSORY)
+        addGarment("Black belt", GarmentType.ACCESSORY)
+        val belt = tips().single()
+        assertEquals("Brown belt", belt.piece?.name)
+        assertEquals(listOf("Top 1", "Bottom 1", "Brown belt"), belt.look.map { it.name })
+        // With another belt on, it takes its place; when the belt is on already, there is nothing to say
+        val withBlack = wornOf("Top 1", "Bottom 1", "Black belt")
+        val withBrown = wornOf("Top 1", "Bottom 1", "Brown belt")
+        outfits.update(outfit.id) { it.copy(garmentSelection = withBlack) }
+        assertEquals(listOf("Top 1", "Bottom 1", "Brown belt"), tips().single().look.map { it.name })
+        outfits.update(outfit.id) { it.copy(garmentSelection = withBrown) }
+        assertEquals(emptyList(), tips())
 
         // An outfit from before there were scores keeps its description and what the user changed
         outfits.update(outfit.id) { it.copy(tags = OutfitTags("Mine", "My words.", listOf(Occasion.WORK.key))) }
         tagger.complete(listOf(outfit.id))
         val rated = outfits.outfits.await { it.single().tags?.score != null }.single().tags!!
-        assertEquals(OutfitTags("Mine", "My words.", listOf("work"), score = 68, verdict = tags.verdict, buys = tags.buys), rated)
+        assertEquals(OutfitTags("Mine", "My words.", listOf("work"), score = 68, verdict = tags.verdict), rated, "the brown belt is worn now")
 
         // Without a score nothing changes, and the user hears why
         tagger.state.await { it.running.isEmpty() }

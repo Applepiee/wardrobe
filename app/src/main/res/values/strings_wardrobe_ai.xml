@@ -91,4 +91,5 @@
     <string name="shopping_clear">Clear</string>
     <string name="shopping_clear_title">Clear these ideas?</string>
     <string name="shopping_clear_message">They go off the list and won’t be suggested again.</string>
+    <string name="shopping_have">You already have this: %1$s</string>
 </resources>
