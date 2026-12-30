@@ -8,15 +8,19 @@ import androidx.test.core.app.ApplicationProvider
 import io.github.nix18.wardrobe.core.ai.ShoppingSuggestion
 import io.github.nix18.wardrobe.core.model.AiProviderConfig
 import io.github.nix18.wardrobe.core.model.ApiFormat
+import io.github.nix18.wardrobe.core.model.BodyGender
 import io.github.nix18.wardrobe.core.model.GarmentType
+import io.github.nix18.wardrobe.core.model.Outfit
 import io.github.nix18.wardrobe.core.model.TryOnPart
 import io.github.nix18.wardrobe.core.model.TryOnSpec
 import io.github.nix18.wardrobe.data.db.AppDatabase
 import io.github.nix18.wardrobe.data.image.ImageStore
 import io.github.nix18.wardrobe.data.repo.AiProviderRepository
+import io.github.nix18.wardrobe.data.repo.BodyProfileRepository
 import io.github.nix18.wardrobe.data.repo.DraftImage
 import io.github.nix18.wardrobe.data.repo.GarmentDraft
 import io.github.nix18.wardrobe.data.repo.GarmentRepository
+import io.github.nix18.wardrobe.data.repo.OutfitRepository
 import io.github.nix18.wardrobe.data.repo.PromptRepository
 import io.github.nix18.wardrobe.data.repo.TaxonomyRepository
 import io.github.nix18.wardrobe.data.security.SecretCipher
@@ -71,7 +75,10 @@ class WhatToBuyTest {
     private val usage = AiUsageRepository(db.aiUsageDao(), scope)
     private val index = VectorIndexManager(db.garmentDao(), db.vectorDao(), taxonomy, settings, providers, http, usage, scope)
     private val garments = GarmentRepository(db, db.garmentDao(), images, taxonomy, index)
-    private val ai = AiService(http, providers, PromptRepository(db.promptOverrideDao()), taxonomy, images, AiLogBuffer(), settings, usage)
+    private val outfits = OutfitRepository(db.outfitDao(), images)
+    private val bodies = BodyProfileRepository(db.bodyProfileDao(), images)
+    private val wearer = Wearer(settings, outfits, bodies)
+    private val ai = AiService(http, providers, PromptRepository(db.promptOverrideDao()), taxonomy, images, AiLogBuffer(), settings, usage, wearer)
     private fun shop() = ShoppingCoordinator(scope, ai, garments, taxonomy, settings)
 
     @Before
@@ -122,6 +129,46 @@ class WhatToBuyTest {
         reopened.ask()
         assertNull(reopened.state.value.error)
         assertEquals(5, reopened.titles().size)
+    }
+
+    @Test
+    fun ideasFitTheOneWhoWearsThem() = runBlocking {
+        fillCloset()
+        bodies.seedDefaultsIfEmpty()
+        // The settings of another test are still there
+        settings.saveShoppingResult(SavedShopping())
+        val shop = shop()
+        // The app comes with a woman as the default model, which says nothing about its user
+        assertEquals(BodyGender.NEUTRAL, wearer.current())
+        reply("Umbrella")
+        shop.ask()
+        assertTrue("don't assume a woman" in body())
+        assertEquals("Umbrella", shop.state.value.suggestions.single().search)
+
+        // Trying clothes on a man does
+        outfits.save(Outfit(id = "", name = "", bodyProfileId = "body-default-male", garmentIds = listOf("x"), frontImage = "a.jpg", createdAt = 5, updatedAt = 5))
+        assertEquals(BodyGender.MALE, wearer.current())
+        reply("Backpack", "Women's tote bag")
+        shop.ask()
+        body().let {
+            assertTrue("The clothes are for a man" in it && "No women's handbags" in it, it)
+        }
+        assertEquals(listOf("Umbrella", "men's Backpack", "Women's tote bag"), shop.state.value.suggestions.map { it.search })
+
+        // What the user says counts most, but an outfit is judged for the model who wears it
+        wearer.choose(BodyGender.FEMALE)
+        assertEquals(BodyGender.FEMALE, wearer.current())
+        assertEquals(BodyGender.MALE, wearer.of("body-default-male"))
+        assertEquals(BodyGender.FEMALE, wearer.of("deleted"))
+        reply("Belt")
+        shop.ask()
+        assertTrue("The clothes are for a woman" in body())
+
+        // A whole round goes at once and doesn't come back
+        val second = shop.state.value.suggestions[1].at
+        shop.removeRound(second)
+        assertTrue("Backpack" !in shop.titles() && "Umbrella" in shop.titles(), shop.titles().toString())
+        assertTrue("Backpack" in shop.state.value.removed)
     }
 
     private fun ShoppingCoordinator.titles() = state.value.suggestions.map { it.title }

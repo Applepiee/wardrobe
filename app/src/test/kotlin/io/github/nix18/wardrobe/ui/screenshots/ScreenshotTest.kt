@@ -56,6 +56,8 @@ import io.github.nix18.wardrobe.core.ai.Tuck
 import io.github.nix18.wardrobe.core.domain.PhotoColors
 import io.github.nix18.wardrobe.core.model.AiProviderConfig
 import io.github.nix18.wardrobe.core.model.ApiFormat
+import io.github.nix18.wardrobe.core.model.BodyGender
+import io.github.nix18.wardrobe.core.model.BuyTip
 import io.github.nix18.wardrobe.core.model.ColorAdjust
 import io.github.nix18.wardrobe.core.model.LookDetail
 import io.github.nix18.wardrobe.core.model.Occasion
@@ -88,6 +90,7 @@ import io.github.nix18.wardrobe.ui.garment.photoActions
 import io.github.nix18.wardrobe.ui.looks.LocalLookTools
 import io.github.nix18.wardrobe.ui.looks.LookTools
 import io.github.nix18.wardrobe.ui.outfits.OutfitFilter
+import io.github.nix18.wardrobe.ui.outfits.OutfitScoreCard
 import io.github.nix18.wardrobe.ui.outfits.OutfitsActions
 import io.github.nix18.wardrobe.ui.outfits.OutfitsContent
 import io.github.nix18.wardrobe.ui.outfits.OutfitsUiState
@@ -615,9 +618,12 @@ class ScreenshotTest {
     private val describedOutfits = listOf(
         outfit("o1", "thumbs/look1.jpg").copy(name = "Shirt + Jeans", tags = OutfitTags("Light blue shirt with dark jeans",
             "A light blue shirt worn open over a white tee with dark straight jeans and canvas shoes. Relaxed and tidy.",
-            listOf("everyday", "date"), listOf("warm", "cool"), listOf("casual", "minimalist"))),
+            listOf("everyday", "date"), listOf("warm", "cool"), listOf("casual", "minimalist"),
+            score = 82, verdict = "The blues work well together and the open shirt adds a layer. The worn canvas shoes make it a little less sharp than it could be.",
+            buys = listOf(BuyTip("Brown suede belt", "Breaks up the blue and gives the waist a clear line.", "men's brown suede belt"),
+                BuyTip("White leather sneakers", "Cleaner than the canvas pair, so that it also works for dinner.", "men's white leather sneakers")))),
         outfit("o2", "thumbs/look2.jpg").copy(name = "Coat", tags = OutfitTags("Camel coat over knit", "A long camel coat over a cream knit.",
-            listOf("work", "formal"), listOf("cold"), listOf("classic"))),
+            listOf("work", "formal"), listOf("cold"), listOf("classic"), score = 64)),
         outfit("o3", "thumbs/look3.jpg").copy(name = "Grey hoodie + Shorts"),
     )
 
@@ -728,6 +734,23 @@ class ScreenshotTest {
         Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface)) {
             OutfitTagsCard(OutfitDetailUiState(false, describedOutfits.first()), {}, {})
             OutfitTagsCard(OutfitDetailUiState(false, describedOutfits.last(), describing = true), {}, {})
+        }
+    }
+
+    @Test
+    fun outfitScore() = shoot("outfit-score", ThemeMode.LIGHT) { ScoredOutfit(describedOutfits.first()) }
+
+    @Test
+    fun outfitScoreMissing() = shoot("outfit-score-missing", ThemeMode.DARK) { ScoredOutfit(describedOutfits.first().let { it.copy(tags = it.tags!!.copy(score = null)) }) }
+
+    @Composable
+    private fun ScoredOutfit(outfit: Outfit) {
+        Surface(Modifier.fillMaxSize()) {
+            Column {
+                val tags = outfit.tags!!
+                OutfitScoreCard(tags.score, tags.verdict, tags.buys, rating = false, onRate = {}, onSearchShops = {})
+                OutfitTagsCard(OutfitDetailUiState(false, outfit), {}, {})
+            }
         }
     }
 
@@ -957,7 +980,7 @@ class ScreenshotTest {
         ).mapIndexed { i, idea -> if (i == 0) idea.copy(at = now - 86_400_000) else idea.copy(wish = "Something for the office", at = now) }
         Scaffold(contentWindowInsets = WindowInsets(0, 0, 0, 0), bottomBar = { BottomBar(TopLevelDestination.SHOPPING, onSelect = {}, onAdd = {}) }) { padding ->
             Box(Modifier.padding(padding)) {
-                ShoppingContent(ShoppingUiState(if (filled) ShoppingState(wish = "Something for the office", suggestions = suggestions) else ShoppingState(), owned))
+                ShoppingContent(ShoppingUiState(if (filled) ShoppingState(wish = "Something for the office", suggestions = suggestions) else ShoppingState(), owned, wearer = if (filled) BodyGender.MALE else BodyGender.NEUTRAL))
             }
         }
     }

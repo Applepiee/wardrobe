@@ -15,6 +15,7 @@ import androidx.datastore.preferences.preferencesDataStore
 import dagger.hilt.android.qualifiers.ApplicationContext
 import io.github.nix18.wardrobe.core.domain.DedupeSettings
 import io.github.nix18.wardrobe.core.model.AiTask
+import io.github.nix18.wardrobe.core.model.BodyGender
 import io.github.nix18.wardrobe.core.model.Ids
 import io.github.nix18.wardrobe.core.model.SyncConfig
 import io.github.nix18.wardrobe.data.AppJson
@@ -93,6 +94,8 @@ data class AppSettings(
     val catalogOfferClosed: Boolean = false,
     /** Chosen speed and quality per kind of image, by [presetKey]; tasks that are not listed use the recommended one */
     val imagePresets: Map<AiTask, ImagePreset> = emptyMap(),
+    /** Whose clothes the AI suggests; null until the user says so */
+    val clothesFor: BodyGender? = null,
     /** 自动检查更新频率（关闭 / 12h / 24h / 3d / 7d）；与设备相关，不同步 */
     val updateCheckInterval: UpdateCheckInterval = UpdateCheckInterval.OFF,
     /** 上次完成更新检查的时间戳（毫秒，0 表示尚未检查）；与设备相关，不同步 */
@@ -165,6 +168,7 @@ class SettingsRepository @Inject constructor(
         val AUTO_CATALOG = booleanPreferencesKey("auto_catalog")
         val CATALOG_OFFER_CLOSED = booleanPreferencesKey("catalog_offer_closed")
         val IMAGE_PRESETS = stringPreferencesKey("image_presets")
+        val CLOTHES_FOR = stringPreferencesKey("clothes_for")
 
         /** The last shopping suggestions, so they are still there after a restart */
         val SHOPPING = stringPreferencesKey("shopping_suggestions")
@@ -183,7 +187,7 @@ class SettingsRepository @Inject constructor(
     }
 
     /** 参与同步的设置项（同步记录 id 为偏好键名） */
-    private val syncedStringKeys = listOf(Keys.THEME, Keys.DEFAULT_PROVIDER, Keys.TASK_PROVIDERS, Keys.DEDUPE, Keys.EMBEDDING, Keys.DEFAULT_BODY, Keys.IMAGE_PRESETS)
+    private val syncedStringKeys = listOf(Keys.THEME, Keys.DEFAULT_PROVIDER, Keys.TASK_PROVIDERS, Keys.DEDUPE, Keys.EMBEDDING, Keys.DEFAULT_BODY, Keys.IMAGE_PRESETS, Keys.CLOTHES_FOR)
     private val syncedBooleanKeys = listOf(Keys.DYNAMIC_COLOR, Keys.AUTO_ANALYZE, Keys.CHECK_DUP_ON_ADD, Keys.AUTO_CATALOG)
 
     private val stampsSerializer = MapSerializer(String.serializer(), Long.serializer())
@@ -222,6 +226,7 @@ class SettingsRepository @Inject constructor(
             imagePresets = p[Keys.IMAGE_PRESETS]?.let { raw ->
                 decode(taskMapSerializer, raw, emptyMap()).mapNotNull { (k, v) -> runCatching { AiTask.valueOf(k) to ImagePreset.valueOf(v) }.getOrNull() }.toMap()
             }.orEmpty(),
+            clothesFor = p[Keys.CLOTHES_FOR]?.let { runCatching { BodyGender.valueOf(it) }.getOrNull() },
             updateCheckInterval = p[Keys.UPDATE_CHECK_INTERVAL]
                 ?.let { runCatching { UpdateCheckInterval.valueOf(it) }.getOrNull() }
                 ?: UpdateCheckInterval.OFF,
@@ -310,6 +315,8 @@ class SettingsRepository @Inject constructor(
         val current = prefs[Keys.IMAGE_PRESETS]?.let { decode(taskMapSerializer, it, emptyMap()) }.orEmpty()
         prefs[Keys.IMAGE_PRESETS] = AppJson.encodeToString(taskMapSerializer, current + (AppSettings.presetKey(task).name to preset.name))
     }
+
+    suspend fun setClothesFor(gender: BodyGender) = editSynced { it[Keys.CLOTHES_FOR] = gender.name }
 
     suspend fun shoppingResult(): SavedShopping? =
         store.data.first()[Keys.SHOPPING]?.let { raw -> runCatching { AppJson.decodeFromString(SavedShopping.serializer(), raw) }.getOrNull() }

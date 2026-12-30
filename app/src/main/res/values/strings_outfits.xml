@@ -3,7 +3,7 @@
     <string name="nav_outfits">Outfits</string>
     <string name="outfits_title">Outfits</string>
     <string name="outfits_empty_title">No outfits yet</string>
-    <string name="outfits_empty_message">Every outfit you make in Try on is kept here. AI describes it and notes the occasions and the weather it suits.</string>
+    <string name="outfits_empty_message">Every outfit you make in Try on is kept here. AI describes it, gives it a score and notes the occasions and the weather it suits.</string>
     <string name="outfits_open_try_on">Make an outfit</string>
     <string name="outfits_search">Search, for example navy blazer</string>
     <string name="outfits_clear">Clear search</string>
@@ -11,20 +11,20 @@
     <string name="outfits_occasion">Occasion</string>
     <string name="outfits_none">No outfit matches this.</string>
     <string name="outfits_show_all">Show all</string>
-    <string name="outfits_describe">Describe</string>
-    <string name="outfits_describe_again">Describe again</string>
-    <string name="outfits_describe_failed">Couldn’t describe an outfit: %1$s</string>
-    <string name="outfits_need_ai">Set up an AI service that can read pictures to get descriptions and tags.</string>
+    <string name="outfits_describe">Describe and rate</string>
+    <string name="outfits_describe_again">Describe and rate again</string>
+    <string name="outfits_describe_failed">Couldn’t rate an outfit: %1$s</string>
+    <string name="outfits_need_ai">Set up an AI service that can read pictures to get descriptions, scores and tags.</string>
     <string name="outfits_about">About this outfit</string>
-    <string name="outfits_not_described">AI can describe this outfit and note when to wear it.</string>
+    <string name="outfits_not_described">AI can describe this outfit, rate it and note when to wear it.</string>
     <string name="outfits_tap_hint">Tap to add or remove.</string>
     <plurals name="outfits_open">
-        <item quantity="one">1 outfit has no description and tags yet.</item>
-        <item quantity="other">%1$d outfits have no description and tags yet.</item>
+        <item quantity="one">1 outfit has no description or score yet.</item>
+        <item quantity="other">%1$d outfits have no description or score yet.</item>
     </plurals>
     <plurals name="outfits_describing">
-        <item quantity="one">Describing 1 outfit…</item>
-        <item quantity="other">Describing %1$d outfits…</item>
+        <item quantity="one">Looking at 1 outfit…</item>
+        <item quantity="other">Looking at %1$d outfits…</item>
     </plurals>
     <plurals name="outfits_found">
         <item quantity="one">1 outfit</item>
@@ -34,4 +34,15 @@
     <string name="detail_style_this">Style this</string>
     <string name="detail_style_which">Which piece should the looks be built around?</string>
     <string name="detail_outfits">Outfits with this piece</string>
+    <string name="score_spoken">Score %1$d out of 100</string>
+    <string name="score_of">of 100</string>
+    <string name="score_none">AI hasn’t rated this outfit yet.</string>
+    <string name="score_rate">Rate</string>
+    <string name="score_buy">What to buy to improve it</string>
+    <string name="score_outstanding">Outstanding</string>
+    <string name="score_great">Works really well</string>
+    <string name="score_fine">Fine, with room to improve</string>
+    <string name="score_off">Something doesn’t match</string>
+    <string name="score_bad">Doesn’t work</string>
+    <string name="outfits_good">Score 75+</string>
 </resources>

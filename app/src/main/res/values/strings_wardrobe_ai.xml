@@ -84,4 +84,11 @@
     <string name="tuck_in_note">%1$s: tucked in at the waist.</string>
     <string name="tuck_half_note">%1$s: only the front tucked in.</string>
     <string name="tuck_out_note">%1$s: untucked, hem over the waistband.</string>
+    <string name="shopping_for">Clothes for</string>
+    <string name="shopping_for_men">Men</string>
+    <string name="shopping_for_women">Women</string>
+    <string name="shopping_for_any">Anyone</string>
+    <string name="shopping_clear">Clear</string>
+    <string name="shopping_clear_title">Clear these ideas?</string>
+    <string name="shopping_clear_message">They go off the list and won’t be suggested again.</string>
 </resources>

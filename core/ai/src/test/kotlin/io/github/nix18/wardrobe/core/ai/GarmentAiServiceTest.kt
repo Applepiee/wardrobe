@@ -10,6 +10,7 @@ import io.github.nix18.wardrobe.core.ai.prompt.TemplateRenderer
 import io.github.nix18.wardrobe.core.model.AiProviderConfig
 import io.github.nix18.wardrobe.core.model.AiTask
 import io.github.nix18.wardrobe.core.model.ApiFormat
+import io.github.nix18.wardrobe.core.model.BodyGender
 import io.github.nix18.wardrobe.core.model.ModelFamily
 import io.github.nix18.wardrobe.core.model.OutfitTags
 import io.github.nix18.wardrobe.core.model.PromptTemplate
@@ -100,10 +101,29 @@ class GarmentAiServiceTest {
         // A service that can't see pictures works from the names of the pieces
         server.enqueue(reply("""{"title": "Coat", "occasions": ["work"]}"""))
         assertEquals(listOf("work"), service().describeOutfit(config(vision = false), image, listOf("Coat")).occasions)
-        assertTrue("data:image/" !in server.takeRequest().body!!.utf8())
+        server.takeRequest().body!!.utf8().let { assertTrue("data:image/" !in it && "rate the outfit" !in it) }
 
         server.enqueue(reply("""{"title": "Coat"}"""))
         assertFailsWith<AiException> { service().describeOutfit(config(), image, listOf("Coat")) }
+    }
+
+    @Test
+    fun describeOutfit_ratesWhatItSees() = runTest {
+        fun answer(rating: String) = reply("""{"title": "Coat", "description": "A coat.", $rating}""")
+        server.enqueue(answer(""""score": "82/100", "verdict": "Good\n colors.", "buy": [{"title": "Leather gloves", "search": "women's gloves"}, {"title": "Wool scarf"}, {"title": "Hat"}, {"title": "Boots"}]"""))
+        val tags = service().describeOutfit(config(), image, listOf("Coat"), BodyGender.FEMALE, listOf("Coat", "Jeans"))
+        assertEquals(82, tags.score)
+        assertEquals("Good colors.", tags.verdict)
+        assertEquals(listOf("women's gloves", "women's Wool scarf", "women's Hat"), tags.buys.map { it.search })
+        assertTrue("not worth buying: Coat; Jeans" in server.takeRequest().body!!.utf8())
+
+        server.enqueue(answer(""""score": 140"""))
+        assertEquals(100, service().describeOutfit(config(), image, listOf("Coat")).score)
+        // Tips without a score, or a score from a service that saw nothing, are left out
+        server.enqueue(answer(""""buy": [{"title": "Hat"}]"""))
+        assertEquals(OutfitTags("Coat", "A coat."), service().describeOutfit(config(), image, listOf("Coat")))
+        server.enqueue(answer(""""score": 90"""))
+        assertEquals(null, service().describeOutfit(config(vision = false), image, listOf("Coat")).score)
     }
 
     @Test

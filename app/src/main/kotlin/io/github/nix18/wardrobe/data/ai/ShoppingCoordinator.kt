@@ -89,8 +89,16 @@ class ShoppingCoordinator @Inject constructor(
     }
 
     /** Takes an idea off the list for good */
-    fun remove(title: String) {
-        _state.update { s -> s.copy(suggestions = s.suggestions.filter { it.title != title }, removed = (s.removed + title).distinct().takeLast(MAX_IDEAS)) }
+    fun remove(title: String) = remove { it.title == title }
+
+    /** The same for everything that was suggested at [at] */
+    fun removeRound(at: Long) = remove { it.at == at }
+
+    private fun remove(which: (ShoppingSuggestion) -> Boolean) {
+        _state.update { s ->
+            val (gone, kept) = s.suggestions.partition(which)
+            s.copy(suggestions = kept, removed = (s.removed + gone.map { it.title }).distinct().takeLast(MAX_IDEAS))
+        }
         scope.launch { save() }
     }
 

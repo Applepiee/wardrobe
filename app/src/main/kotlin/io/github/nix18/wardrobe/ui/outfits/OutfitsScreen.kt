@@ -88,8 +88,10 @@ data class OutfitFilter(
     val liked: Boolean = false,
     /** Only outfits that got a better version with something new */
     val better: Boolean = false,
+    /** Only outfits with a good score, the best first */
+    val good: Boolean = false,
 ) {
-    val active: Boolean get() = query.isNotBlank() || occasion != null || weather != null || liked || better
+    val active: Boolean get() = query.isNotBlank() || occasion != null || weather != null || liked || better || good
 }
 
 data class OutfitsUiState(
@@ -98,6 +100,8 @@ data class OutfitsUiState(
     val filter: OutfitFilter = OutfitFilter(),
     val tagger: OutfitTaggerState = OutfitTaggerState(),
     val hasChatProvider: Boolean = true,
+    /** Only a service that sees pictures can give a score */
+    val canRate: Boolean = true,
     val ratings: Ratings = emptyMap(),
     /** Better versions with something new, by outfit */
     val upgrades: Map<String, OutfitUpgrade> = emptyMap(),
@@ -107,14 +111,19 @@ data class OutfitsUiState(
 ) {
     val hasLiked: Boolean = all.any { ratings.of(it.pieceKeys) == true }
 
+    val hasGood: Boolean = all.any(::isGood)
+
     val shown: List<Outfit> = OutfitFinder.find(all, filter.query, filter.occasion, filter.weather)
-        .filter { (!filter.liked || ratings.of(it.pieceKeys) == true) && (!filter.better || it.id in upgrades) }
+        .filter { (!filter.liked || ratings.of(it.pieceKeys) == true) && (!filter.better || it.id in upgrades) && (!filter.good || isGood(it)) }
+        .let { list -> if (filter.good) list.sortedByDescending { it.tags?.score } else list }
 
     /** Today's ideas need clothes to choose from and an AI to choose */
     val showDaily: Boolean = !daily.loading && hasChatProvider && pieces.size >= 2 && !filter.active
 
-    /** Outfits with a picture that nobody described yet */
-    val open: List<String> = all.filter { it.tags == null && it.frontImage != null && it.id !in tagger.running }.map { it.id }
+    /** Outfits with a picture that nobody described or rated yet */
+    val open: List<String> = all.filter { it.frontImage != null && it.id !in tagger.running && (it.tags == null || canRate && it.tags?.score == null) }.map { it.id }
+
+    private fun isGood(outfit: Outfit): Boolean = (outfit.tags?.score ?: 0) >= GOOD_SCORE
 }
 
 @HiltViewModel
@@ -135,7 +144,8 @@ class OutfitsViewModel @Inject constructor(
     private val today = combine(daily.state, stylist.deckPieces) { looks, pieces -> looks to pieces.associateBy { it.key } }
 
     val state: StateFlow<OutfitsUiState> = combine(saved, today, filter, tagger.state, providers.providers) { saved, (looks, pieces), filter, tagger, services ->
-        saved.copy(filter = filter, tagger = tagger, hasChatProvider = services.any { !it.apiFormat.generatesImages }, daily = looks, pieces = pieces)
+        saved.copy(filter = filter, tagger = tagger, hasChatProvider = services.any { !it.apiFormat.generatesImages },
+            canRate = services.any { !it.apiFormat.generatesImages && it.supportsVision }, daily = looks, pieces = pieces)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), OutfitsUiState())
 
     fun setQuery(query: String) = filter.update { it.copy(query = query) }
@@ -149,6 +159,8 @@ class OutfitsViewModel @Inject constructor(
 
     fun toggleBetter() = filter.update { it.copy(better = !it.better) }
 
+    fun toggleGood() = filter.update { it.copy(good = !it.good) }
+
     fun clear() = filter.update { OutfitFilter() }
 
     /** Makes today's ideas when there are none yet */
@@ -160,7 +172,7 @@ class OutfitsViewModel @Inject constructor(
 
     fun turnDailyOff(off: Boolean, languageTag: String) = daily.setOff(off, languageTag)
 
-    fun describeOpen() = tagger.describe(state.value.open)
+    fun describeOpen() = tagger.complete(state.value.open)
 }
 
 internal class OutfitsActions(
@@ -174,6 +186,7 @@ internal class OutfitsActions(
     val onDescribe: () -> Unit = {},
     val onLiked: () -> Unit = {},
     val onBetter: () -> Unit = {},
+    val onGood: () -> Unit = {},
     val onDailyOccasion: (Occasion) -> Unit = {},
     val onDailyMore: () -> Unit = {},
     val onDailyOff: (Boolean) -> Unit = {},
@@ -205,6 +218,7 @@ fun OutfitsScreen(
             onDescribe = viewModel::describeOpen,
             onLiked = viewModel::toggleLiked,
             onBetter = viewModel::toggleBetter,
+            onGood = viewModel::toggleGood,
             onDailyOccasion = { viewModel.chooseDaily(it, languageTag) },
             onDailyMore = { viewModel.moreDaily(languageTag) },
             onDailyOff = { viewModel.turnDailyOff(it, languageTag) },
@@ -308,7 +322,7 @@ private fun Filters(state: OutfitsUiState, actions: OutfitsActions) {
             },
             modifier = Modifier.fillMaxWidth(),
         )
-        if (state.hasLiked || state.upgrades.isNotEmpty() || filter.liked || filter.better) {
+        if (state.hasLiked || state.hasGood || state.upgrades.isNotEmpty() || filter.liked || filter.better || filter.good) {
             PillRow(stringResource(R.string.outfits_only)) {
                 if (state.upgrades.isNotEmpty() || filter.better) {
                     TagPill(
@@ -316,6 +330,7 @@ private fun Filters(state: OutfitsUiState, actions: OutfitsActions) {
                         leading = { AppIcon(R.drawable.ic_sparkle, null, size = 13.dp) },
                     )
                 }
+                if (state.hasGood || filter.good) TagPill(stringResource(R.string.outfits_good), selected = filter.good, onClick = actions.onGood, onCanvas = true)
                 if (state.hasLiked || filter.liked) {
                     TagPill(
                         stringResource(R.string.outfits_liked), selected = filter.liked, onClick = actions.onLiked, onCanvas = true,

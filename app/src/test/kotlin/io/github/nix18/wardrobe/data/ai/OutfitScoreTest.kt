@@ -1,0 +1,57 @@
+package io.github.nix18.wardrobe.data.ai
+
+import android.app.Application
+import io.github.nix18.wardrobe.core.model.BodyGender
+import io.github.nix18.wardrobe.core.model.BuyTip
+import io.github.nix18.wardrobe.core.model.Occasion
+import io.github.nix18.wardrobe.core.model.OutfitTags
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
+import kotlin.test.assertTrue
+import kotlinx.coroutines.runBlocking
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+
+/** A finished try-on is rated from its picture, with what to buy to make it better */
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [36], application = Application::class)
+class OutfitScoreTest : WithCloset() {
+    private var answer = """{"title": "Plain", "description": "Two pieces.", "occasions": ["home"], "weather": ["warm"], "verdict": "The colors match, but it is plain.",
+        "score": 68, "buy": [{"title": "Brown suede belt.", "reason": "Adds contrast", "search": "brown suede belt"}, {"title": "brown suede belt"}, {"reason": "nothing"}]}"""
+
+    @Test
+    fun aTryOnGetsAScoreAndTipsForTheModelWhoWearsIt() = runBlocking {
+        fillCloset()
+        val man = addModel(BodyGender.MALE)
+        answerWith({ prompt -> answer.takeIf { "Then rate the outfit" in prompt } }) { _, _ -> emptyList() }
+
+        assertNotNull(tryOns.start(man.id, wornOf("Top 1", "Bottom 1"), note = ""))
+        val outfit = outfits.outfits.await { list -> list.any { it.tags != null } }.single()
+        val tags = outfit.tags!!
+        assertEquals(68, tags.score)
+        assertEquals("The colors match, but it is plain.", tags.verdict)
+        assertEquals(listOf(BuyTip("Brown suede belt", "Adds contrast", "men's brown suede belt")), tags.buys)
+        val prompt = prompts.last { "Then rate the outfit" in it }
+        assertTrue("The clothes are for a man" in prompt)
+        assertTrue("Already owned, so not worth buying: " in prompt && "Bottom 4" in prompt.substringAfter("Already owned"), prompt)
+
+        // An outfit from before there were scores keeps its description and what the user changed
+        outfits.update(outfit.id) { it.copy(tags = OutfitTags("Mine", "My words.", listOf(Occasion.WORK.key))) }
+        tagger.complete(listOf(outfit.id))
+        val rated = outfits.outfits.await { it.single().tags?.score != null }.single().tags!!
+        assertEquals(OutfitTags("Mine", "My words.", listOf("work"), score = 68, verdict = tags.verdict, buys = tags.buys), rated)
+
+        // Without a score nothing changes, and the user hears why
+        tagger.state.await { it.running.isEmpty() }
+        outfits.update(outfit.id) { it.copy(tags = OutfitTags("Mine")) }
+        answer = """{"title": "Plain", "description": "Two pieces."}"""
+        tagger.complete(listOf(outfit.id))
+        val failed = tagger.state.await { it.running.isEmpty() && it.failed.isNotEmpty() }.failed
+        assertTrue("gave no score" in failed.getValue(outfit.id))
+        assertEquals(OutfitTags("Mine"), outfits.get(outfit.id)!!.tags)
+    }
+}

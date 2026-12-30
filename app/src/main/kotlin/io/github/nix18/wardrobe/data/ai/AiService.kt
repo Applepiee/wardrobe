@@ -76,6 +76,7 @@ class AiService @Inject constructor(
     private val log: AiLogBuffer,
     private val settings: SettingsRepository,
     private val usage: AiUsageRepository,
+    private val wearer: Wearer,
 ) {
     suspend fun providerFor(task: AiTask): AiProviderConfig =
         providers.resolveFor(task) ?: throw AiException(
@@ -135,10 +136,11 @@ class AiService @Inject constructor(
         return service().lookAtPhoto(provider, whole, photo, name)
     }
 
-    suspend fun describeOutfit(pictureFile: String, pieces: List<String>): OutfitTags {
+    /** [modelId] is who wears it, and [owned] are the names of the clothes in the wardrobe */
+    suspend fun describeOutfit(pictureFile: String, pieces: List<String>, modelId: String?, owned: List<String>): OutfitTags {
         val provider = providerFor(AiTask.ANALYZE)
         log.log("Describing an outfit → ${provider.name} / ${provider.model}")
-        return service().describeOutfit(provider, imageStore.readForAi(pictureFile, OUTFIT_SIDE), pieces)
+        return service().describeOutfit(provider, imageStore.readForAi(pictureFile, OUTFIT_SIDE), pieces, wearer.of(modelId), owned)
     }
 
     suspend fun compare(a: CompareSubject, b: CompareSubject): ComparisonVerdict {
@@ -181,6 +183,7 @@ class AiService @Inject constructor(
             repeatsAllowed = repeatsAllowed,
             rated = rated,
             count = count,
+            wearer = wearer.current(),
         )
     }
 
@@ -193,7 +196,7 @@ class AiService @Inject constructor(
     suspend fun suggestPurchases(items: List<ClosetStylistItem>, wish: String, avoid: List<String>): List<ShoppingSuggestion> {
         val provider = providerFor(AiTask.PARSE_QUERY)
         log.log("Shopping suggestions → ${provider.name} / ${provider.model}")
-        return service().suggestPurchases(provider, items, wish, avoid)
+        return service().suggestPurchases(provider, items, wish, avoid, wearer.current())
     }
 
     suspend fun translateToEnglish(texts: List<String>): List<String?> {

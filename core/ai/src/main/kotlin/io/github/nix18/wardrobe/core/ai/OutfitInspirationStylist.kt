@@ -1,5 +1,7 @@
 package io.github.nix18.wardrobe.core.ai
 
+import io.github.nix18.wardrobe.core.ai.prompt.WearerPrompts
+import io.github.nix18.wardrobe.core.model.BodyGender
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -174,6 +176,7 @@ Rules:
         seen: List<List<String>> = emptyList(),
         rated: List<RatedLook> = emptyList(),
         looks: Int = LOOKS_PER_ROUND,
+        wearer: BodyGender = BodyGender.NEUTRAL,
     ): String {
         val cleanWish = wish.trim().ifEmpty { "Everyday outfits that look good, with colors that work well together" }
         val lines = catalogLines(catalog, countOf(seen))
@@ -182,9 +185,10 @@ Rules:
         } else {
             ""
         }
+        val wearerBlock = WearerPrompts.styling(wearer).let { if (it.isEmpty()) "" else "\n$it" }
         val seenBlock = if (seen.isEmpty()) "" else seen.joinToString("\n", prefix = "\n\nAlready shown:\n") { "- " + it.joinToString(" + ") }
         return """
-Styling wish / occasion: $cleanWish$pinBlock
+Styling wish / occasion: $cleanWish$pinBlock$wearerBlock
 
 Closet catalog (${catalog.size} items):
 $lines$seenBlock${OutfitTaste.promptBlock(rated, catalog, wish)}

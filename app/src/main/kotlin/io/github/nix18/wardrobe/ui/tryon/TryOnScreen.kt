@@ -132,6 +132,7 @@ import io.github.nix18.wardrobe.ui.components.formatShortDateTime
 import io.github.nix18.wardrobe.ui.components.formatUsd
 import io.github.nix18.wardrobe.ui.components.localizedLabel
 import io.github.nix18.wardrobe.ui.looks.StyleMeButton
+import io.github.nix18.wardrobe.ui.outfits.ScoreBadge
 import io.github.nix18.wardrobe.ui.settings.rememberPortraitConsent
 import io.github.nix18.wardrobe.ui.theme.FeedCardShape
 import io.github.nix18.wardrobe.ui.theme.extraColors
@@ -1149,6 +1150,7 @@ internal fun HistoryTile(
                     drawLine(tickColor, Offset(size.width, 0f), Offset(size.width - tick, 0f), sw)
                     drawLine(tickColor, Offset(size.width, 0f), Offset(size.width, tick), sw)
                 }
+                outfit.tags?.score?.let { ScoreBadge(it, Modifier.align(Alignment.TopStart).padding(6.dp)) }
                 if (outfit.views.size > 1) {
                     ViewAngleMiniHangtag(
                         text = outfit.views.map { stringResource(it.labelRes()).take(1) }.joinToString("·"),

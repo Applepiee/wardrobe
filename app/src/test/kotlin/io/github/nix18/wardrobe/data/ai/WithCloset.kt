@@ -8,6 +8,7 @@ import androidx.test.core.app.ApplicationProvider
 import io.github.nix18.wardrobe.core.ai.LenientJson
 import io.github.nix18.wardrobe.core.model.AiProviderConfig
 import io.github.nix18.wardrobe.core.model.ApiFormat
+import io.github.nix18.wardrobe.core.model.BodyGender
 import io.github.nix18.wardrobe.core.model.BodyProfile
 import io.github.nix18.wardrobe.core.model.GarmentType
 import io.github.nix18.wardrobe.core.model.TryOnPart
@@ -76,16 +77,17 @@ abstract class WithCloset {
     private val usage = AiUsageRepository(db.aiUsageDao(), scope)
     private val index = VectorIndexManager(db.garmentDao(), db.vectorDao(), taxonomy, settings, providers, http, usage, scope)
     protected val garments = GarmentRepository(db, db.garmentDao(), images, taxonomy, index)
-    protected val ai = AiService(http, providers, PromptRepository(db.promptOverrideDao()), taxonomy, images, AiLogBuffer(), settings, usage)
-
     protected val outfits = OutfitRepository(db.outfitDao(), images)
+    protected val bodies = BodyProfileRepository(db.bodyProfileDao(), images)
+    protected val wearer = Wearer(settings, outfits, bodies)
+    protected val ai = AiService(http, providers, PromptRepository(db.promptOverrideDao()), taxonomy, images, AiLogBuffer(), settings, usage, wearer)
+
     protected val ratings = OutfitRatingRepository(db.outfitRatingDao(), outfits)
     protected val store = StoreRepository(db.storeItemDao(), images)
     protected val runner = ImageTaskRunner()
     protected val closeUps = CloseUpReader(ai, garments)
     protected val catalog = CatalogGenerator(scope, ai, images, garments, settings, runner, closeUps)
     protected val tagger = OutfitTagger(scope, ai, outfits, garments, settings)
-    protected val bodies = BodyProfileRepository(db.bodyProfileDao(), images)
     protected val poses = PoseRepository(db.poseTemplateDao(), images)
     protected val backgrounds = BackgroundRepository(db.backgroundDao(), images)
     protected val tryOns = TryOnGenerator(scope, ai, images, bodies, outfits, garments, store, taxonomy, poses, backgrounds, runner, closeUps, tagger)
@@ -131,11 +133,11 @@ abstract class WithCloset {
     )
 
     /** What is needed to make try-on images */
-    protected suspend fun addModel(): BodyProfile {
+    protected suspend fun addModel(gender: BodyGender = BodyGender.FEMALE): BodyProfile {
         providers.save(AiProviderConfig("p", "Images", apiFormat = ApiFormat.OPENAI_IMAGES, baseUrl = server.url("/v1").toString(), apiKey = "", model = "test-image"))
         return bodies.save(
             BodyProfile(
-                "", "Me", heightCm = 170f, weightKg = 60f, bustCm = 88f, waistCm = 70f, hipCm = 94f, shoulderCm = 40f, inseamCm = 78f,
+                "", "Me", gender, heightCm = 170f, weightKg = 60f, bustCm = 88f, waistCm = 70f, hipCm = 94f, shoulderCm = 40f, inseamCm = 78f,
                 frontImage = images.importBytes(photo()).fileName, createdAt = 0, updatedAt = 0,
             ),
         )

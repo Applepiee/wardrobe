@@ -24,6 +24,7 @@ import io.github.nix18.wardrobe.data.ai.AiService
 import io.github.nix18.wardrobe.data.ai.AiUsageRepository
 import io.github.nix18.wardrobe.data.ai.CloseUpReader
 import io.github.nix18.wardrobe.data.ai.OutfitTagger
+import io.github.nix18.wardrobe.data.ai.Wearer
 import io.github.nix18.wardrobe.data.background.BackgroundRepository
 import io.github.nix18.wardrobe.data.catalog.CatalogGenerator
 import io.github.nix18.wardrobe.data.db.AppDatabase
@@ -99,7 +100,7 @@ class ReferencePhotoTest {
     private val garments = GarmentRepository(db, db.garmentDao(), images, taxonomy, index)
     private val bodies = BodyProfileRepository(db.bodyProfileDao(), images)
     private val outfits = OutfitRepository(db.outfitDao(), images)
-    private val ai = AiService(http, providers, PromptRepository(db.promptOverrideDao()), taxonomy, images, AiLogBuffer(), settings, usage)
+    private val ai = AiService(http, providers, PromptRepository(db.promptOverrideDao()), taxonomy, images, AiLogBuffer(), settings, usage, Wearer(settings, outfits, bodies))
     private val runner = ImageTaskRunner()
     private val closeUps = CloseUpReader(ai, garments)
     private val catalog = CatalogGenerator(scope, ai, images, garments, settings, runner, closeUps)

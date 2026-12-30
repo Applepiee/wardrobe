@@ -59,6 +59,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -111,6 +112,8 @@ import io.github.nix18.wardrobe.ui.looks.QueueButton
 import io.github.nix18.wardrobe.ui.looks.QueueRequest
 import io.github.nix18.wardrobe.ui.looks.RateButtons
 import io.github.nix18.wardrobe.ui.navigation.OutfitDetailRoute
+import io.github.nix18.wardrobe.ui.outfits.OutfitScoreCard
+import io.github.nix18.wardrobe.ui.shopping.shopSearchUrl
 import io.github.nix18.wardrobe.ui.theme.extraColors
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -202,6 +205,9 @@ class OutfitDetailViewModel @Inject constructor(
 
     fun describe() = tagger.describe(listOf(id))
 
+    /** Only the score, for an outfit that was described before there were scores */
+    fun rate() = tagger.complete(listOf(id))
+
     fun changeTags(transform: (OutfitTags) -> OutfitTags) {
         viewModelScope.launch { outfits.update(id) { it.copy(tags = transform(it.tags ?: OutfitTags())) } }
     }
@@ -246,6 +252,7 @@ fun OutfitDetailScreen(
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val context = LocalContext.current
+    val uriHandler = LocalUriHandler.current
     val scope = rememberCoroutineScope()
     val snackbar = remember { SnackbarHostState() }
     var deleting by remember { mutableStateOf(false) }
@@ -311,6 +318,15 @@ fun OutfitDetailScreen(
                     ) {
                         AiLabelledImage(file, Modifier.fillMaxSize())
                     }
+                }
+                // Without tags the button below describes and rates it at once
+                outfit.tags?.takeIf { outfit.frontImage != null }?.let { tags ->
+                    OutfitScoreCard(
+                        tags.score, tags.verdict, tags.buys,
+                        rating = state.describing,
+                        onRate = viewModel::rate,
+                        onSearchShops = { query -> runCatching { uriHandler.openUri(shopSearchUrl(query)) } },
+                    )
                 }
                 OutfitUpgradeCard(state, onDismiss = viewModel::dismissUpgrade)
                 OutfitTagsCard(state, onDescribe = viewModel::describe, onChange = viewModel::changeTags)

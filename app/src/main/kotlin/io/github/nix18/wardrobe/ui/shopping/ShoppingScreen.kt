@@ -37,6 +37,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -55,13 +56,16 @@ import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import io.github.nix18.wardrobe.R
 import io.github.nix18.wardrobe.core.ai.ShoppingSuggestion
+import io.github.nix18.wardrobe.core.model.BodyGender
 import io.github.nix18.wardrobe.data.ai.OutfitStylistCoordinator
 import io.github.nix18.wardrobe.data.ai.ShoppingCoordinator
 import io.github.nix18.wardrobe.data.ai.ShoppingState
 import io.github.nix18.wardrobe.data.ai.StylistDeckPiece
+import io.github.nix18.wardrobe.data.ai.Wearer
 import io.github.nix18.wardrobe.data.repo.AiProviderRepository
 import io.github.nix18.wardrobe.ui.components.AppIcon
 import io.github.nix18.wardrobe.ui.components.AppTextField
+import io.github.nix18.wardrobe.ui.components.ConfirmDialog
 import io.github.nix18.wardrobe.ui.components.GarmentPartImage
 import io.github.nix18.wardrobe.ui.components.NoticeCard
 import io.github.nix18.wardrobe.ui.components.SectionCard
@@ -75,6 +79,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
 
 data class ShoppingUiState(
     val shopping: ShoppingState = ShoppingState(),
@@ -82,16 +87,19 @@ data class ShoppingUiState(
     val owned: Map<String, StylistDeckPiece> = emptyMap(),
     /** True until the services are read, so the notice doesn't flash */
     val hasChatProvider: Boolean = true,
+    /** Whose clothes are suggested */
+    val wearer: BodyGender = BodyGender.NEUTRAL,
 )
 
 @HiltViewModel
 class ShoppingViewModel @Inject constructor(
     private val coordinator: ShoppingCoordinator,
+    private val wearer: Wearer,
     stylist: OutfitStylistCoordinator,
     providers: AiProviderRepository,
 ) : ViewModel() {
-    val state: StateFlow<ShoppingUiState> = combine(coordinator.state, stylist.deckPieces, providers.providers) { shopping, pieces, list ->
-        ShoppingUiState(shopping, pieces.associateBy { it.key }, list.any { !it.apiFormat.generatesImages })
+    val state: StateFlow<ShoppingUiState> = combine(coordinator.state, stylist.deckPieces, providers.providers, wearer.gender) { shopping, pieces, list, gender ->
+        ShoppingUiState(shopping, pieces.associateBy { it.key }, list.any { !it.apiFormat.generatesImages }, gender)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), ShoppingUiState(coordinator.state.value))
 
     fun setWish(wish: String) = coordinator.setWish(wish)
@@ -99,6 +107,12 @@ class ShoppingViewModel @Inject constructor(
     fun suggest() = coordinator.suggest()
 
     fun remove(title: String) = coordinator.remove(title)
+
+    fun removeRound(at: Long) = coordinator.removeRound(at)
+
+    fun chooseWearer(gender: BodyGender) {
+        viewModelScope.launch { wearer.choose(gender) }
+    }
 }
 
 @Composable
@@ -114,6 +128,8 @@ fun ShoppingScreen(
         onWish = viewModel::setWish,
         onSuggest = viewModel::suggest,
         onRemove = viewModel::remove,
+        onRemoveRound = viewModel::removeRound,
+        onWearer = viewModel::chooseWearer,
         onOpenPiece = onOpenPiece,
         // Phones without a browser: nothing to open
         onSearchShops = { query -> runCatching { uriHandler.openUri(shopSearchUrl(query)) } },
@@ -132,6 +148,8 @@ internal fun ShoppingContent(
     onWish: (String) -> Unit = {},
     onSuggest: () -> Unit = {},
     onRemove: (title: String) -> Unit = {},
+    onRemoveRound: (at: Long) -> Unit = {},
+    onWearer: (BodyGender) -> Unit = {},
     onOpenPiece: (String, String?) -> Unit = { _, _ -> },
     onSearchShops: (String) -> Unit = {},
     onOpenAiSettings: () -> Unit = {},
@@ -142,6 +160,7 @@ internal fun ShoppingContent(
     // Each request is a group with its own heading
     val rounds = remember(shopping.suggestions) { shopping.suggestions.groupBy { it.at }.toList() }
     val list = rememberLazyListState()
+    var clearing by remember { mutableStateOf<Long?>(null) }
     // New ideas go to the end, so show where they start. Not when the page opens: 0 means nothing was read yet.
     var seen by rememberSaveable { mutableLongStateOf(shopping.at) }
     LaunchedEffect(shopping.at) {
@@ -184,7 +203,7 @@ internal fun ShoppingContent(
                 }
             }
             item(key = "wish") {
-                WishCard(shopping, enabled = state.hasChatProvider, onWish = onWish, onSuggest = onSuggest)
+                WishCard(shopping, state.wearer, enabled = state.hasChatProvider, onWish = onWish, onWearer = onWearer, onSuggest = onSuggest)
             }
             if (hasProblem) {
                 item(key = "problem") {
@@ -199,14 +218,17 @@ internal fun ShoppingContent(
             }
             rounds.forEach { (at, ideas) ->
                 item(key = "round:$at") {
-                    Text(
-                        listOf(formatDate(at), ideas.first().wish).filter { it.isNotBlank() }.joinToString(" · "),
-                        style = MaterialTheme.typography.labelLarge,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 6.dp),
-                    )
+                    Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            listOf(formatDate(at), ideas.first().wish).filter { it.isNotBlank() }.joinToString(" · "),
+                            style = MaterialTheme.typography.labelLarge,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f),
+                        )
+                        TextButton(onClick = { clearing = at }) { Text(stringResource(R.string.shopping_clear)) }
+                    }
                 }
                 items(ideas, key = { it.title }) { idea ->
                     SuggestionCard(idea, idea.pairsWith.mapNotNull(state.owned::get), onOpenPiece, onSearchShops, onRemove = { onRemove(idea.title) }, Modifier.animateItem())
@@ -225,11 +247,37 @@ internal fun ShoppingContent(
             }
         }
     }
+    clearing?.let { at ->
+        ConfirmDialog(
+            title = stringResource(R.string.shopping_clear_title),
+            message = stringResource(R.string.shopping_clear_message),
+            confirmText = stringResource(R.string.shopping_clear),
+            onConfirm = { onRemoveRound(at) },
+            onDismiss = { clearing = null },
+        )
+    }
 }
 
 @Composable
-private fun WishCard(shopping: ShoppingState, enabled: Boolean, onWish: (String) -> Unit, onSuggest: () -> Unit) {
+private fun WishCard(
+    shopping: ShoppingState,
+    wearer: BodyGender,
+    enabled: Boolean,
+    onWish: (String) -> Unit,
+    onWearer: (BodyGender) -> Unit,
+    onSuggest: () -> Unit,
+) {
     SectionCard(title = stringResource(R.string.shopping_intro)) {
+        Row(
+            Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(stringResource(R.string.shopping_for), style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(end = 4.dp))
+            listOf(BodyGender.MALE to R.string.shopping_for_men, BodyGender.FEMALE to R.string.shopping_for_women, BodyGender.NEUTRAL to R.string.shopping_for_any).forEach { (gender, label) ->
+                TagPill(stringResource(label), selected = gender == wearer, onClick = { onWearer(gender) })
+            }
+        }
         AppTextField(
             value = shopping.wish,
             onValueChange = onWish,

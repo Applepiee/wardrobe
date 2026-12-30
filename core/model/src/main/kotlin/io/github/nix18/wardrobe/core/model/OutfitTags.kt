@@ -12,6 +12,12 @@ data class OutfitTags(
     /** Keys of [Weather] */
     val weather: List<String> = emptyList(),
     val styles: List<String> = emptyList(),
+    /** How good the outfit looks, from 0 to 100; null when nobody who can see pictures judged it */
+    val score: Int? = null,
+    /** Why it got that score */
+    val verdict: String = "",
+    /** What to buy to make it better, the most useful first */
+    val buys: List<BuyTip> = emptyList(),
 ) {
     /** Everything a search looks through */
     val searchText: String get() = (listOf(title, description) + styles + occasions + weather).joinToString(" ")
@@ -27,7 +33,14 @@ data class OutfitTags(
 
     fun toggle(weather: Weather): OutfitTags =
         copy(weather = Weather.entries.filter { (it == weather) != fits(it) }.map { it.key })
+
+    /** The same description with the judgement of [other] */
+    fun ratedLike(other: OutfitTags): OutfitTags = copy(score = other.score, verdict = other.verdict, buys = other.buys)
 }
+
+/** Something to buy that would improve one outfit; [search] is what to type into a shop's search box */
+@Serializable
+data class BuyTip(val title: String, val reason: String = "", val search: String = "")
 
 /** The occasions outfits are sorted by; [meaning] explains them to the AI */
 enum class Occasion(val key: String, val label: String, val meaning: String) {

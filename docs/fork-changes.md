@@ -38,7 +38,9 @@ The animated cat companion and its speech bubbles are gone.
 
 **Outfits** takes the place of Search in the bottom bar. It lists every outfit made in the try-on, with filters for weather (hot, warm, cool, cold, rain) and occasion (everyday, work, formal, date, party, sport, home, vacation) and a search through titles, descriptions, styles and pieces. Search for single items opens with the magnifying glass at the top of the wardrobe page.
 
-After a try-on the text model gets a small version of the picture and the names, fabric, thickness, sleeve length and season of the pieces, and writes a title, a description, the occasions and the weather (`OutfitTagger`). This follows the setting for automatic recognition. Older outfits are described with one tap on **Describe**. On an outfit's page every occasion and weather is a button, so a wrong tag is one tap away from being right; a new description is only made on request.
+After a try-on the text model gets a small version of the picture and the names, fabric, thickness, sleeve length and season of the pieces, and writes a title, a description, the occasions and the weather (`OutfitTagger`). This follows the setting for automatic recognition. Older outfits are described with one tap on **Describe and rate**. On an outfit's page every occasion and weather is a button, so a wrong tag is one tap away from being right; a new description is only made on request.
+
+The same request rates the outfit from 0 to 100, says why, and names up to 3 things to buy that would improve it, leaving out what you own. The AI is told what each range means (90 and more is rare, 60 to 74 is fine but plain), because without that nearly everything gets an 85. The person, the background and drawing mistakes don't count. The score is on the picture in every list, and **Score 75+** shows only the good ones, the best first. A service that can't read pictures gives no score. Outfits that were described before there were scores only get a score; their description and tags stay.
 
 ## Ratings and looks for today
 
@@ -76,7 +78,9 @@ A model's appearance has room for details of your own next to skin, makeup and e
 
 ## Suggest tab
 
-The AI reads the list of what you own (texts, no photos) and suggests 4 to 6 types of clothing to buy, each with the pieces it goes with. New ideas are added behind the earlier ones, which stay on the list, also after a restart, until **Not for me** removes them. The AI is told what is on the list or was removed, so it comes up with something else. "Search shops" opens a Google Shopping search.
+The AI reads the list of what you own (texts, no photos) and suggests 4 to 6 types of clothing to buy, each with the pieces it goes with. New ideas are added behind the earlier ones, which stay on the list, also after a restart, until **Not for me** removes them. The AI is told what is on the list or was removed, so it comes up with something else. "Search shops" opens a Google Shopping search. **Clear** next to a date removes everything that was suggested then.
+
+**Clothes for** says whose clothes to suggest: men, women or anyone. Until you choose, it follows the model you try clothes on most (`Wearer`); the default model doesn't count, because the app starts with a woman. For men the AI is told to stay with menswear and to leave out women's handbags, dresses and the like, and the shop search starts with "men's". Style Me, the looks for today, the store and the tips on an outfit's page follow the same choice. An outfit is judged for the model who wears it.
 
 ## AI usage and cost
 
