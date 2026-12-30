@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A shop front. Line icon in the style of the others (24 grid, stroke 1.7, round caps) -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:pathData="M4.2,11V20.2H19.8V11"
+        android:strokeColor="#FF000000"
+        android:strokeWidth="1.7"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+    <path
+        android:pathData="M3.2,8.4L5,3.8H19L20.8,8.4Q20.8,11 18.6,11Q16.4,11 16.4,8.6Q16.4,11 14.2,11Q12,11 12,8.6Q12,11 9.8,11Q7.6,11 7.6,8.6Q7.6,11 5.4,11Q3.2,11 3.2,8.4Z"
+        android:strokeColor="#FF000000"
+        android:strokeWidth="1.7"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+    <path
+        android:pathData="M9.8,20V14.8H14.2V20"
+        android:strokeColor="#FF000000"
+        android:strokeWidth="1.7"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+</vector>

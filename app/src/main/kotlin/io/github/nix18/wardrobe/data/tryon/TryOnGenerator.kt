@@ -29,6 +29,7 @@ import io.github.nix18.wardrobe.data.repo.BodyProfileRepository
 import io.github.nix18.wardrobe.data.repo.GarmentRepository
 import io.github.nix18.wardrobe.data.repo.OutfitRepository
 import io.github.nix18.wardrobe.data.repo.TaxonomyRepository
+import io.github.nix18.wardrobe.data.store.StoreRepository
 import io.github.nix18.wardrobe.data.tasks.ImageTaskRunner
 import io.github.nix18.wardrobe.di.ApplicationScope
 import kotlinx.coroutines.CancellationException
@@ -63,6 +64,8 @@ data class TryOnJob(
     val look: LookOverride = LookOverride(),
     /** Still waiting in the queue */
     val queued: Boolean = true,
+    /** Set when it is worn with something from a store: the picture is kept there and not with the outfits */
+    val storeItemId: String? = null,
     val createdAt: Long = System.currentTimeMillis(),
 ) : ImageProgress {
     val garmentIds: List<String> get() = worn.map { it.garmentId }.distinct()
@@ -88,6 +91,7 @@ class TryOnGenerator @Inject constructor(
     private val bodies: BodyProfileRepository,
     private val outfits: OutfitRepository,
     private val garments: GarmentRepository,
+    private val store: StoreRepository,
     private val taxonomy: TaxonomyRepository,
     private val poses: PoseRepository,
     private val backgrounds: BackgroundRepository,
@@ -116,6 +120,7 @@ class TryOnGenerator @Inject constructor(
         title: String = "",
         look: LookOverride = LookOverride(),
         backgroundId: String? = null,
+        storeItemId: String? = null,
     ): String? {
         if (worn.isEmpty()) return null
         val job = TryOnJob(
@@ -127,6 +132,7 @@ class TryOnGenerator @Inject constructor(
             backgroundId = backgroundId,
             title = title,
             look = look,
+            storeItemId = storeItemId,
         )
         _jobs.update { it + job }
         launch(job)
@@ -148,7 +154,7 @@ class TryOnGenerator @Inject constructor(
             try {
                 val frozen = if (job.worn.all { it.snapshot != null }) job else {
                     val catalog = taxonomy.current()
-                    val records = garments.getMany(job.garmentIds).associateBy { it.id }
+                    val records = recordsOf(job).associateBy { it.id }
                     job.copy(worn = job.worn.flatMap { selection ->
                         val g = records[selection.garmentId] ?: error("A selected item was deleted")
                         val parts = TryOnResolver.resolveParts(g.tryOn, catalog.garmentTypesOf(g.categoryIds), g.tags)
@@ -158,13 +164,13 @@ class TryOnGenerator @Inject constructor(
                         }
                     }).also { replace(it) }
                 }
-                val outfitId = runner.run(job.id, onStart = { update(job.id) { it.copy(queued = false, step = StepState.Running) } }) { run(frozen) }
-                tagger.onOutfitReady(outfitId)
+                val outfit = runner.run(job.id, onStart = { update(job.id) { it.copy(queued = false, step = StepState.Running) } }) { run(frozen) }
+                val outfitId = keep(job, outfit)
                 // Finished tasks leave the list; the try-on page shows the result
                 val finished = _jobs.value.firstOrNull { it.id == job.id }
                 if (finished != null) {
                     _jobs.update { list -> list.filterNot { it.id == job.id } }
-                    _lastSucceeded.value = finished.copy(step = StepState.Done, outfitId = outfitId)
+                    if (outfitId != null) _lastSucceeded.value = finished.copy(step = StepState.Done, outfitId = outfitId)
                 }
             } catch (e: CancellationException) {
                 throw e
@@ -195,8 +201,25 @@ class TryOnGenerator @Inject constructor(
     private fun update(jobId: String, transform: (TryOnJob) -> TryOnJob) =
         _jobs.update { list -> list.map { if (it.id == jobId) transform(it) else it } }
 
-    /** Generates the image and returns the id of the saved outfit */
-    private suspend fun run(job: TryOnJob): String {
+    /** The clothes of a try-on, also those that are still in a store */
+    private suspend fun recordsOf(job: TryOnJob): List<Garment> =
+        garments.getMany(job.garmentIds) + if (job.storeItemId == null) emptyList() else store.garments(job.garmentIds)
+
+    /** Saves the result; the id of the outfit, or null when it stays with an item in a store */
+    private suspend fun keep(job: TryOnJob, outfit: Outfit): String? {
+        if (job.storeItemId != null) {
+            if (store.addTryOn(job.storeItemId, outfit)) return null
+            // It isn't there anymore: either it was bought in the meantime, or it was deleted
+            if (garments.get(job.storeItemId) == null) {
+                imageStore.deleteWithThumbs(outfit.imageFiles)
+                return null
+            }
+        }
+        return outfits.save(outfit).id.also(tagger::onOutfitReady)
+    }
+
+    /** Generates the image and returns the outfit, which isn't saved yet */
+    private suspend fun run(job: TryOnJob): Outfit {
         val image = ai.imageServiceFor(AiTask.TRY_ON)
         val provider = image.config
         val model = bodies.get(job.modelId) ?: throw IllegalStateException("This model no longer exists")
@@ -205,7 +228,7 @@ class TryOnGenerator @Inject constructor(
 
         val snapshot = taxonomy.current()
         // From inner to outer; several garments in one place are numbered as layers
-        val records = garments.getMany(job.garmentIds).map { closeUps.prepare(it) }.associateBy { it.id }
+        val records = recordsOf(job).map { if (it.id == job.storeItemId) it else closeUps.prepare(it) }.associateBy { it.id }
         val worn = job.worn.map { it.copy(sourceFile = currentPhoto(it, records[it.garmentId]) ?: error("The photo of a selected item was removed")) }
         val items = numberLayers(worn.map { selection ->
             val part = requireNotNull(selection.snapshot)
@@ -258,23 +281,21 @@ class TryOnGenerator @Inject constructor(
             closeUps = closeUpReferences(details, plan.closeUpImages),
             unsentCloseUps = if (plan.closeUpImages == 0) details.map { it.second } else emptyList(),
         )
-        return outfits.save(
-            Outfit(
-                id = "",
-                name = items.joinToString(" + ") { it.name }.take(NAME_LENGTH),
-                bodyProfileId = job.modelId,
-                garmentIds = job.garmentIds,
-                garmentParts = job.worn.filter { it.type != null }.groupBy({ it.garmentId }, { it.type!! }),
-                garmentSelection = worn,
-                note = job.note,
-                frontImage = imageStore.saveGenerated(result.bytes),
-                generatedBy = "${provider.name} · ${provider.model}",
-                poseId = pose?.id,
-                backgroundId = job.backgroundId,
-                createdAt = 0,
-                updatedAt = 0,
-            ),
-        ).id
+        return Outfit(
+            id = "",
+            name = items.joinToString(" + ") { it.name }.take(NAME_LENGTH),
+            bodyProfileId = job.modelId,
+            garmentIds = job.garmentIds,
+            garmentParts = job.worn.filter { it.type != null }.groupBy({ it.garmentId }, { it.type!! }),
+            garmentSelection = worn,
+            note = job.note,
+            frontImage = imageStore.saveGenerated(result.bytes),
+            generatedBy = "${provider.name} · ${provider.model}",
+            poseId = pose?.id,
+            backgroundId = job.backgroundId,
+            createdAt = 0,
+            updatedAt = 0,
+        )
     }
 
     /**

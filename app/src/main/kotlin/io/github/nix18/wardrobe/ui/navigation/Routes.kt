@@ -28,6 +28,11 @@ import kotlinx.serialization.Serializable
 
 @Serializable data object SettingsRoute
 
+/** Clothes seen in a store, with what they go with */
+@Serializable data object StoreRoute
+
+@Serializable data class StoreItemRoute(val id: String)
+
 // 衣物
 @Serializable data class GarmentDetailRoute(val id: String, val partId: String? = null)
 

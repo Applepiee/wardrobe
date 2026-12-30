@@ -5,9 +5,6 @@
     <string name="v2_view_gallery">ギャラリー</string>
     <string name="v2_view_lookbook">アルバム</string>
     <string name="v2_lookbook_unassigned">未分類</string>
-    <string name="v2_today_banner_title">AIコーデ提案 &amp; カードめくり</string>
-    <string name="v2_today_banner_sub">シーンに合わせて提案・そのままAI試着へ</string>
-    <string name="v2_today_banner_cta">コーデ提案</string>
     <string name="v2_deck_title">コーデ提案デスク</string>
     <string name="v2_stylist_tab_ai">✨ AIコーデ</string>
     <string name="v2_stylist_tab_flip">🎴 カードめくり</string>
@@ -33,7 +30,6 @@
     <string name="v2_stylist_no_ai_flip_btn">Play Card Flip first ›</string>
     <string name="v2_stylist_err_few_items">Add at least 2 wearable garments first.</string>
     <string name="v2_stylist_err_empty_result">No combo found — try another wish or retry.</string>
-    <string name="v2_tryon_ai_stylist_btn">AIコーデ</string>
     <string name="v2_deck_include_tryon">Try on</string>
     <string name="v2_deck_mood_any">Surprise</string>
     <string name="v2_deck_mood_work">Work</string>

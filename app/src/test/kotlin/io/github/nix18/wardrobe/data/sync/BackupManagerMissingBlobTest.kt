@@ -58,6 +58,7 @@ class BackupManagerMissingBlobTest {
                 taxonomyDao = db.taxonomyDao(),
                 bodyDao = db.bodyProfileDao(),
                 outfitDao = db.outfitDao(),
+                ratingDao = db.outfitRatingDao(),
                 imageStore = images,
                 taxonomy = taxonomy,
                 providerDao = db.aiProviderDao(),

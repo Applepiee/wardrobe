@@ -13,6 +13,8 @@ import io.github.nix18.wardrobe.core.model.ApiFormat
 import io.github.nix18.wardrobe.core.model.BodyGender
 import io.github.nix18.wardrobe.core.model.BodyProfile
 import io.github.nix18.wardrobe.core.model.Expression
+import io.github.nix18.wardrobe.core.model.LookDetail
+import io.github.nix18.wardrobe.core.model.LookOverride
 import io.github.nix18.wardrobe.core.model.Makeup
 import io.github.nix18.wardrobe.core.model.ModelLook
 import io.github.nix18.wardrobe.core.model.PhotoStyle
@@ -411,6 +413,11 @@ class TryOnAiServiceTest {
             assertTrue(text.endsWith("no colour cast, no haze and no soft focus."), "$style")
         }
         assertTrue(LookPrompts.look(ModelLook(makeup = Makeup.GLOW), BodyGender.MALE).startsWith("Grooming:"))
+
+        // What the user wrote about the model; an empty row says nothing
+        val own = ModelLook(details = listOf(LookDetail("Hair color", "copper red"), LookDetail("Beard", " "), LookDetail("", "small scar on the chin")))
+        assertTrue("these count: Hair color: copper red; small scar on the chin" in LookPrompts.look(own, BodyGender.FEMALE), LookPrompts.look(own, BodyGender.FEMALE))
+        assertEquals(own.details, own.with(LookOverride(makeup = Makeup.GLOW)).details, "other makeup for one try-on doesn't change the hair")
         assertEquals(PhotoStyle.DREAMY, ModelLook().style)
     }
 

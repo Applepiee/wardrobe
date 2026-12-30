@@ -28,6 +28,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -56,19 +57,26 @@ import io.github.nix18.wardrobe.core.domain.PhotoColors
 import io.github.nix18.wardrobe.core.model.AiProviderConfig
 import io.github.nix18.wardrobe.core.model.ApiFormat
 import io.github.nix18.wardrobe.core.model.ColorAdjust
+import io.github.nix18.wardrobe.core.model.LookDetail
 import io.github.nix18.wardrobe.core.model.Occasion
+import io.github.nix18.wardrobe.core.model.OutfitRating
 import io.github.nix18.wardrobe.core.model.OutfitTags
 import io.github.nix18.wardrobe.core.model.Weather
 import io.github.nix18.wardrobe.core.model.WornGarment
 import io.github.nix18.wardrobe.data.ai.AiStylistUiState
+import io.github.nix18.wardrobe.data.ai.DailyState
 import io.github.nix18.wardrobe.data.ai.OutfitTaggerState
 import io.github.nix18.wardrobe.data.ai.ShoppingState
 import io.github.nix18.wardrobe.data.ai.StylistDeckPiece
 import io.github.nix18.wardrobe.data.catalog.CatalogJob
 import io.github.nix18.wardrobe.data.db.AiUsageEntity
 import io.github.nix18.wardrobe.data.db.AiUsageTotal
+import io.github.nix18.wardrobe.data.db.OutfitUpgrade
+import io.github.nix18.wardrobe.data.db.StoreItem
 import io.github.nix18.wardrobe.data.repo.DraftImage
 import io.github.nix18.wardrobe.data.settings.AppSettings
+import io.github.nix18.wardrobe.data.store.StoreStep
+import io.github.nix18.wardrobe.data.store.StoreWork
 import io.github.nix18.wardrobe.data.tryon.StepState
 import io.github.nix18.wardrobe.ui.components.atelier.AiStylistDeckBody
 import io.github.nix18.wardrobe.ui.garment.CatalogThumbnail
@@ -77,14 +85,21 @@ import io.github.nix18.wardrobe.ui.garment.PhotoColorPage
 import io.github.nix18.wardrobe.ui.garment.PhotoStrip
 import io.github.nix18.wardrobe.ui.garment.Preview
 import io.github.nix18.wardrobe.ui.garment.photoActions
+import io.github.nix18.wardrobe.ui.looks.LocalLookTools
+import io.github.nix18.wardrobe.ui.looks.LookTools
 import io.github.nix18.wardrobe.ui.outfits.OutfitFilter
 import io.github.nix18.wardrobe.ui.outfits.OutfitsActions
 import io.github.nix18.wardrobe.ui.outfits.OutfitsContent
 import io.github.nix18.wardrobe.ui.outfits.OutfitsUiState
 import io.github.nix18.wardrobe.ui.shopping.ShoppingContent
 import io.github.nix18.wardrobe.ui.shopping.ShoppingUiState
+import io.github.nix18.wardrobe.ui.store.StoreContent
+import io.github.nix18.wardrobe.ui.store.StoreItemContent
+import io.github.nix18.wardrobe.ui.store.StoreItemUiState
+import io.github.nix18.wardrobe.ui.store.StoreUiState
 import io.github.nix18.wardrobe.ui.tryon.OutfitDetailUiState
 import io.github.nix18.wardrobe.ui.tryon.OutfitTagsCard
+import io.github.nix18.wardrobe.ui.tryon.OutfitUpgradeCard
 import io.github.nix18.wardrobe.ui.usage.CheaperModel
 import io.github.nix18.wardrobe.ui.usage.UsageActions
 import io.github.nix18.wardrobe.ui.usage.UsageContent
@@ -613,6 +628,85 @@ class ScreenshotTest {
         }
     }
 
+    private val stylistPieces = listOf("jeans" to TryOnSlot.BOTTOM, "tee" to TryOnSlot.TOP, "sneaker" to TryOnSlot.SHOES, "shirt" to TryOnSlot.TOP, "coat" to TryOnSlot.OUTER)
+        .associate { (key, slot) -> key to StylistDeckPiece(key, WornGarment(key), key, null, example(key), "thumbs/$key.jpg", null, slot, emptyList()) }
+
+    private val todaysLooks = listOf(
+        AiOutfitProposal("Easy city blues", "Fresh and calm", "The pale shirt lifts the dark denim, and the canvas shoes keep it relaxed.", listOf("shirt", "jeans", "sneaker"), mapOf("shirt" to Tuck.HALF)),
+        AiOutfitProposal("Camel over white", "Warm and simple", "The coat adds structure to a plain tee.", listOf("tee", "coat", "jeans", "sneaker")),
+    )
+
+    /** One outfit that is liked, one that isn't, and one that got a better version */
+    private val ratedOutfits = describedOutfits.mapIndexed { i, outfit -> outfit.copy(garmentIds = listOf("g$i", "jeans")) }
+    private val someRatings = mapOf(true to 0, false to 1).entries.associate { (liked, i) -> OutfitRating.idOf(ratedOutfits[i].pieceKeys) to liked } +
+        (OutfitRating.idOf(todaysLooks[0].garmentIds) to true)
+    private val upgrade = OutfitUpgrade("o1", listOf("shirt", "jeans", "sneaker"), listOf("sneaker"), "The canvas shoes make the blue tones look fresher and more relaxed.", 0)
+
+    @Composable
+    private fun OutfitsPage(state: OutfitsUiState) {
+        CompositionLocalProvider(LocalLookTools provides LookTools(ratings = someRatings)) {
+            Scaffold(contentWindowInsets = WindowInsets(0, 0, 0, 0), bottomBar = { BottomBar(TopLevelDestination.OUTFITS, onSelect = {}, onAdd = {}) }) { padding ->
+                Box(Modifier.padding(padding)) { OutfitsContent(state, OutfitsActions()) }
+            }
+        }
+    }
+
+    /** With the looks of the day, ratings and the mark of a better version */
+    @Test
+    @Config(qualifiers = "+w360dp-h1500dp")
+    fun outfitsToday() = shoot("outfits-today", ThemeMode.LIGHT) {
+        OutfitsPage(OutfitsUiState(false, ratedOutfits, ratings = someRatings, upgrades = mapOf("o1" to upgrade), daily = DailyState(false, Occasion.WORK, todaysLooks), pieces = stylistPieces))
+    }
+
+    @Test
+    fun outfitsTodayFirst() = shoot("outfits-today-first", ThemeMode.DARK) {
+        OutfitsPage(OutfitsUiState(false, pieces = stylistPieces, daily = DailyState(false, error = "No connection")))
+    }
+
+    @Test
+    fun outfitsTodayOff() = shoot("outfits-today-off", ThemeMode.LIGHT) {
+        OutfitsPage(OutfitsUiState(false, ratedOutfits, OutfitFilter(), pieces = stylistPieces, daily = DailyState(false, off = true)))
+    }
+
+    @Test
+    fun outfitUpgrade() = shoot("outfit-upgrade", ThemeMode.LIGHT) {
+        CompositionLocalProvider(LocalLookTools provides LookTools(ratings = someRatings)) {
+            val state = OutfitDetailUiState(false, ratedOutfits.first(), upgrade = upgrade, upgradePieces = upgrade.pieces.map(stylistPieces::getValue))
+            Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface)) {
+                OutfitUpgradeCard(state, onDismiss = {})
+                OutfitTagsCard(state, {}, {})
+            }
+        }
+    }
+
+    private fun storeItem(id: String, name: String, image: String, looks: List<AiOutfitProposal> = emptyList(), tryOns: List<Outfit> = emptyList()) =
+        StoreItem(id, sampleGarment().copy(id = id, name = name, images = sampleGarment().images.take(1).map { it.copy(fileName = "thumbs/$image.jpg", thumbName = "thumbs/$image.jpg") }), "coat", looks, tryOns, now)
+
+    private val coatLooks = listOf(todaysLooks[1], AiOutfitProposal("Office ready", "Sharp", "The shirt makes the coat dressier.", listOf("shirt", "coat", "jeans")))
+
+    @Test
+    fun store() = shoot("store", ThemeMode.LIGHT) {
+        StoreContent(StoreUiState(false, listOf(
+            storeItem("s1", "Camel wool coat", "coat", coatLooks, listOf(outfit("t1", "thumbs/look2.jpg"))),
+            storeItem("s2", "", "bag"),
+        ), StoreWork(running = mapOf("s2" to StoreStep.READING))))
+    }
+
+    @Test
+    fun storeEmpty() = shoot("store-empty", ThemeMode.DARK) { StoreContent(StoreUiState(false, hasChatProvider = false)) }
+
+    @Test
+    @Config(qualifiers = "+h1700dp")
+    fun storeItem() = shoot("store-item", ThemeMode.LIGHT) {
+        val made = outfit("t1", "thumbs/look2.jpg").copy(garmentIds = coatLooks[0].garmentIds)
+        StoreItemContent(StoreItemUiState(false, storeItem("s1", "Camel wool coat", "coat", coatLooks, listOf(made)), own = listOf("coat", "tee").map(stylistPieces::getValue), pieces = stylistPieces))
+    }
+
+    @Test
+    fun storeItemMatching() = shoot("store-item-matching", ThemeMode.DARK) {
+        StoreItemContent(StoreItemUiState(false, storeItem("s1", "Camel wool coat", "coat"), step = StoreStep.MATCHING, pieces = stylistPieces))
+    }
+
     @Test
     fun outfitsFiltered() = shoot("outfits-filtered", ThemeMode.DARK) {
         OutfitsContent(
@@ -738,6 +832,23 @@ class ScreenshotTest {
             ModelLookCard(look = ModelLook(expression = Expression.SMILE), onChange = {})
         }
     }
+
+    @Test
+    @Config(qualifiers = "+h1100dp")
+    fun modelDetails() = shoot("model-details", ThemeMode.LIGHT) {
+        Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).padding(top = 12.dp)) {
+            ModelLookCard(look = ModelLook(details = listOf(LookDetail("Hair color", "Copper red with lighter tips"), LookDetail("Tattoos", ""))), onChange = {})
+        }
+    }
+
+    /** The header has to fit on a small phone too */
+    @Test
+    @Config(qualifiers = "+w360dp-h740dp")
+    fun wardrobeSmall() = shoot("wardrobe-small", ThemeMode.LIGHT) { WardrobeHome() }
+
+    @Test
+    @Config(qualifiers = "+w360dp-h740dp")
+    fun shoppingSmall() = shoot("shopping-small", ThemeMode.LIGHT) { ShoppingPage(filled = true) }
 
     @Composable
     private fun WardrobeHome(notice: WardrobeNotice? = null, drawing: Set<String> = emptySet()) {

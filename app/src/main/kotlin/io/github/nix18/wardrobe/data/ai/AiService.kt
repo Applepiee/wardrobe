@@ -1,5 +1,9 @@
 package io.github.nix18.wardrobe.data.ai
 
+import io.github.nix18.wardrobe.core.ai.OutfitImprovement
+import io.github.nix18.wardrobe.core.ai.OutfitInspirationStylist
+import io.github.nix18.wardrobe.core.ai.RatedLook
+import io.github.nix18.wardrobe.core.ai.SavedLook
 import io.github.nix18.wardrobe.core.model.OutfitTags
 import io.github.nix18.wardrobe.data.settings.SettingsRepository
 import io.github.nix18.wardrobe.core.ai.image.ImageService
@@ -162,6 +166,8 @@ class AiService @Inject constructor(
         languageTag: String = "en",
         seen: List<List<String>> = emptyList(),
         repeatsAllowed: Boolean = false,
+        rated: List<RatedLook> = emptyList(),
+        count: Int = OutfitInspirationStylist.LOOKS_PER_ROUND,
     ): List<AiOutfitProposal> {
         val provider = providerFor(AiTask.PARSE_QUERY)
         log.log("Outfit ideas → ${provider.name} / ${provider.model}")
@@ -173,7 +179,15 @@ class AiService @Inject constructor(
             languageTag = languageTag,
             seen = seen,
             repeatsAllowed = repeatsAllowed,
+            rated = rated,
+            count = count,
         )
+    }
+
+    suspend fun improveOutfits(items: List<ClosetStylistItem>, added: List<String>, looks: List<SavedLook>, rated: List<RatedLook>): List<OutfitImprovement> {
+        val provider = providerFor(AiTask.PARSE_QUERY)
+        log.log("New clothes for ${looks.size} outfits → ${provider.name} / ${provider.model}")
+        return service().improveOutfits(provider, items, added, looks, rated)
     }
 
     suspend fun suggestPurchases(items: List<ClosetStylistItem>, wish: String, avoid: List<String>): List<ShoppingSuggestion> {

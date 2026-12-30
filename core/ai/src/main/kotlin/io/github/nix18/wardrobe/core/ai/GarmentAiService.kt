@@ -183,6 +183,7 @@ class GarmentAiService(
      * AI 穿搭灵感推荐：根据用户当前衣橱单品、场合/天气心愿以及必穿固定单品，推荐可直接勾选去 AI 试穿的搭配方案。
      * [seen] holds the looks of earlier rounds, the oldest first; they don't come back.
      * Empty when the model only came up with looks the user already knows, unless [repeatsAllowed].
+     * [rated] teaches it the user's taste, the latest first; what was disliked never comes back.
      */
     suspend fun recommendOutfits(
         config: AiProviderConfig,
@@ -192,6 +193,8 @@ class GarmentAiService(
         languageTag: String = "en",
         seen: List<List<String>> = emptyList(),
         repeatsAllowed: Boolean = false,
+        rated: List<RatedLook> = emptyList(),
+        count: Int = OutfitInspirationStylist.LOOKS_PER_ROUND,
     ): List<AiOutfitProposal> {
         if (items.isEmpty()) return emptyList()
         // In a new order each time: models favor what comes first
@@ -203,8 +206,9 @@ class GarmentAiService(
         // A look with something that is gone or not in this list can't come back anyway
         val known = seen.takeLast(OutfitInspirationStylist.MAX_SEEN).mapNotNull { look -> look.mapNotNull(alias::get).takeIf { it.isNotEmpty() && it.size == look.size } }
         val pinned = pinnedIds.mapNotNull(alias::get)
+        val taste = rated.mapNotNull { look -> look.garmentIds.mapNotNull(alias::get).takeIf { it.size == look.garmentIds.size }?.let { look.copy(garmentIds = it) } }
         val request = ChatRequest(
-            system = OutfitInspirationStylist.buildSystemPrompt(languageTag),
+            system = OutfitInspirationStylist.buildSystemPrompt(languageTag, count),
             messages = listOf(
                 ChatMessage.user(
                     OutfitInspirationStylist.buildUserPrompt(
@@ -212,6 +216,8 @@ class GarmentAiService(
                         wish = wish,
                         pinnedIds = pinned,
                         seen = known,
+                        rated = taste,
+                        looks = count,
                     ),
                 ),
             ),
@@ -219,7 +225,8 @@ class GarmentAiService(
         )
         val json = completeJson(config, request, AiFeature.OUTFIT_IDEAS)
         val slots = catalog.associate { it.id to it.slot }
-        val looks = OutfitInspirationStylist.withPinned(OutfitInspirationStylist.parseProposals(json, realId.keys), pinned)
+        val answer = OutfitInspirationStylist.withoutDisliked(OutfitInspirationStylist.parseProposals(json, realId.keys, count), taste)
+        val looks = OutfitInspirationStylist.withPinned(answer, pinned)
         return OutfitInspirationStylist.newLooks(looks, known, slots::get)
             .ifEmpty { if (repeatsAllowed) looks else emptyList() }
             .map { look ->
@@ -228,6 +235,46 @@ class GarmentAiService(
                     tuck = look.tuck.filterKeys { slots[it] == "TOP" }.mapKeys { realId.getValue(it.key) },
                 )
             }
+    }
+
+    /**
+     * Which of [looks] get clearly better with one of the [added] pieces; both name pieces of [items].
+     * What the user disliked before isn't suggested.
+     */
+    suspend fun improveOutfits(
+        config: AiProviderConfig,
+        items: List<ClosetStylistItem>,
+        added: List<String>,
+        looks: List<SavedLook>,
+        rated: List<RatedLook> = emptyList(),
+    ): List<OutfitImprovement> {
+        val byId = items.associateBy { it.id }
+        val new = added.mapNotNull(byId::get).take(OutfitImprover.MAX_NEW)
+        val candidates = looks.filter { look -> look.garmentIds.isNotEmpty() && look.garmentIds.all { it in byId } }.take(OutfitImprover.MAX_LOOKS)
+        if (new.isEmpty() || candidates.isEmpty()) return emptyList()
+        val others = (candidates.flatMap { it.garmentIds }.distinct() - new.map { it.id }.toSet()).map(byId::getValue)
+        val alias = new.withIndex().associate { (i, item) -> item.id to "n${i + 1}" } + others.withIndex().associate { (i, item) -> item.id to "p${i + 1}" }
+        val realId = alias.entries.associate { (id, short) -> short to id }
+        fun short(list: List<ClosetStylistItem>) = list.map { it.copy(id = alias.getValue(it.id)) }
+        val asked = candidates.mapIndexed { i, look -> look.copy(id = "o${i + 1}", garmentIds = look.garmentIds.map(alias::getValue)) }
+        val taste = rated.mapNotNull { look -> look.garmentIds.mapNotNull(alias::get).takeIf { it.size == look.garmentIds.size }?.let { look.copy(garmentIds = it) } }
+        val request = ChatRequest(
+            system = OutfitImprover.SYSTEM_PROMPT,
+            messages = listOf(
+                ChatMessage.user(OutfitImprover.buildUserPrompt(short(new), short(others), asked, OutfitTaste.promptBlock(taste, short(new + others), ""))),
+            ),
+            jsonMode = true,
+        )
+        val answer = OutfitImprover.parse(completeJson(config, request, AiFeature.OUTFIT_IDEAS), asked, short(new).mapTo(HashSet()) { it.id }) { byId[realId[it]]?.slot }
+        val disliked = rated.filter { !it.liked }.map { it.garmentIds.toSet() }
+        return answer.map { found ->
+            OutfitImprovement(
+                outfitId = candidates[asked.indexOfFirst { it.id == found.outfitId }].id,
+                garmentIds = found.garmentIds.map(realId::getValue),
+                added = found.added.map(realId::getValue),
+                reason = found.reason,
+            )
+        }.filter { it.garmentIds.toSet() !in disliked }
     }
 
     /** Types of clothing worth buying that go with what is in the closet; [avoid] lists earlier suggestions */

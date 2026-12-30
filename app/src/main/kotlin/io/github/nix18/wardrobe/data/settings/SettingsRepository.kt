@@ -18,6 +18,7 @@ import io.github.nix18.wardrobe.core.model.AiTask
 import io.github.nix18.wardrobe.core.model.Ids
 import io.github.nix18.wardrobe.core.model.SyncConfig
 import io.github.nix18.wardrobe.data.AppJson
+import io.github.nix18.wardrobe.data.ai.SavedDaily
 import io.github.nix18.wardrobe.data.security.SecretCipher
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -121,6 +122,10 @@ data class SavedShopping(
     val removed: List<String> = emptyList(),
 )
 
+/** Which new items were already compared with the outfits: everything up to [since], and [done] after that */
+@Serializable
+data class UpgradeCheck(val since: Long, val done: List<String> = emptyList())
+
 /** 一项参与同步的设置：[key] 为偏好键名，[updatedAt] 为用户最后一次修改它的时间 */
 data class SyncedSetting(val key: String, val updatedAt: Long, val value: JsonElement)
 
@@ -164,6 +169,8 @@ class SettingsRepository @Inject constructor(
         /** The last shopping suggestions, so they are still there after a restart */
         val SHOPPING = stringPreferencesKey("shopping_suggestions")
         val SEEN_LOOKS = stringPreferencesKey("stylist_seen_looks")
+        val DAILY = stringPreferencesKey("daily_outfits")
+        val UPGRADE_CHECK = stringPreferencesKey("outfit_upgrade_check")
         val UPDATE_CHECK_INTERVAL = stringPreferencesKey("update_check_interval")
         val LAST_UPDATE_CHECK_AT = longPreferencesKey("last_update_check_at")
         val SKIPPED_UPDATE_VERSION = stringPreferencesKey("skipped_update_version")
@@ -314,6 +321,17 @@ class SettingsRepository @Inject constructor(
         store.data.first()[Keys.SEEN_LOOKS]?.let { raw -> runCatching { AppJson.decodeFromString(looksSerializer, raw) }.getOrNull() }.orEmpty()
 
     suspend fun saveSeenLooks(looks: List<List<String>>) = store.edit { it[Keys.SEEN_LOOKS] = AppJson.encodeToString(looksSerializer, looks) }
+
+    suspend fun dailyOutfits(): SavedDaily =
+        store.data.first()[Keys.DAILY]?.let { raw -> runCatching { AppJson.decodeFromString(SavedDaily.serializer(), raw) }.getOrNull() } ?: SavedDaily()
+
+    suspend fun saveDailyOutfits(daily: SavedDaily) = store.edit { it[Keys.DAILY] = AppJson.encodeToString(SavedDaily.serializer(), daily) }
+
+    /** Null until the first start of a version that compares new items with the outfits */
+    suspend fun upgradeCheck(): UpgradeCheck? =
+        store.data.first()[Keys.UPGRADE_CHECK]?.let { raw -> runCatching { AppJson.decodeFromString(UpgradeCheck.serializer(), raw) }.getOrNull() }
+
+    suspend fun saveUpgradeCheck(check: UpgradeCheck) = store.edit { it[Keys.UPGRADE_CHECK] = AppJson.encodeToString(UpgradeCheck.serializer(), check) }
 
     suspend fun setDedupe(settings: DedupeSettings) =
         editSynced { it[Keys.DEDUPE] = AppJson.encodeToString(DedupeSettings.serializer(), settings) }

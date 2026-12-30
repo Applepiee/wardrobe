@@ -139,5 +139,23 @@ object Migrations {
         override fun migrate(db: SupportSQLiteDatabase) = db.execSQL("ALTER TABLE outfits ADD COLUMN tags TEXT")
     }
 
-    val ALL = arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14, MIGRATION_14_15)
+    /** 15 → 16: ratings and better versions of outfits, and clothes seen in a store */
+    val MIGRATION_15_16 = object : Migration(15, 16) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL(
+                "CREATE TABLE IF NOT EXISTS `outfit_ratings` (`id` TEXT NOT NULL, `pieces` TEXT NOT NULL, `liked` INTEGER NOT NULL, " +
+                    "`occasion` TEXT NOT NULL, `createdAt` INTEGER NOT NULL, `updatedAt` INTEGER NOT NULL, `deletedAt` INTEGER, PRIMARY KEY(`id`))",
+            )
+            db.execSQL(
+                "CREATE TABLE IF NOT EXISTS `outfit_upgrades` (`outfitId` TEXT NOT NULL, `pieces` TEXT NOT NULL, `added` TEXT NOT NULL, " +
+                    "`reason` TEXT NOT NULL, `createdAt` INTEGER NOT NULL, PRIMARY KEY(`outfitId`))",
+            )
+            db.execSQL(
+                "CREATE TABLE IF NOT EXISTS `store_items` (`id` TEXT NOT NULL, `garment` TEXT NOT NULL, `piece` TEXT, `looks` TEXT NOT NULL, " +
+                    "`tryOns` TEXT NOT NULL, `createdAt` INTEGER NOT NULL, PRIMARY KEY(`id`))",
+            )
+        }
+    }
+
+    val ALL = arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14, MIGRATION_14_15, MIGRATION_15_16)
 }

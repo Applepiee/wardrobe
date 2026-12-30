@@ -62,6 +62,7 @@ import kotlinx.coroutines.launch
 
 /** 抽屉里的入口 */
 enum class DrawerEntry(@param:DrawableRes val icon: Int, @param:StringRes val label: Int) {
+    STORE(R.drawable.ic_store, R.string.store_title),
     IMPORT(R.drawable.ic_photo_library, R.string.wardrobe_batch_import),
     TASKS(R.drawable.ic_checklist, R.string.tasks_title),
     CATEGORIES(R.drawable.ic_cat_top, R.string.settings_categories),
@@ -96,7 +97,7 @@ internal fun AppDrawer(
 }
 
 private val DrawerGroups = listOf(
-    listOf(DrawerEntry.IMPORT, DrawerEntry.TASKS),
+    listOf(DrawerEntry.STORE, DrawerEntry.IMPORT, DrawerEntry.TASKS),
     listOf(DrawerEntry.CATEGORIES, DrawerEntry.STYLES, DrawerEntry.LOCATIONS),
     listOf(DrawerEntry.MODELS, DrawerEntry.AI, DrawerEntry.USAGE, DrawerEntry.SYNC),
     listOf(DrawerEntry.DEDUPE, DrawerEntry.SETTINGS, DrawerEntry.ABOUT),

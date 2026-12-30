@@ -5,9 +5,6 @@
     <string name="v2_view_gallery">Gallery</string>
     <string name="v2_view_lookbook">Album</string>
     <string name="v2_lookbook_unassigned">Atelier Collection</string>
-    <string name="v2_today_banner_title">AI Stylist &amp; Card Flip</string>
-    <string name="v2_today_banner_sub">Curate outfits by occasion &amp; send straight to Try-On</string>
-    <string name="v2_today_banner_cta">Style Me</string>
     <string name="v2_deck_title">Outfit Inspiration Desk</string>
     <string name="v2_stylist_tab_ai">✨ AI Stylist</string>
     <string name="v2_stylist_tab_flip">🎴 Card Flip</string>
@@ -33,7 +30,6 @@
     <string name="v2_stylist_no_ai_flip_btn">Play Card Flip first ›</string>
     <string name="v2_stylist_err_few_items">Add at least 2 wearable garments first.</string>
     <string name="v2_stylist_err_empty_result">No combo found — try another wish or retry.</string>
-    <string name="v2_tryon_ai_stylist_btn">AI Stylist</string>
     <string name="v2_deck_include_tryon">Try on</string>
     <string name="v2_deck_mood_any">Surprise</string>
     <string name="v2_deck_mood_work">Work</string>

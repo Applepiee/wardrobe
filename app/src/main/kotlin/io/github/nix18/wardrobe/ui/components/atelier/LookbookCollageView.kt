@@ -110,7 +110,6 @@ fun LookbookWardrobeView(
     onToggleFavorite: (GarmentSummary) -> Unit,
     modifier: Modifier = Modifier,
     selectedCategoryId: String? = null,
-    headerItem: (@Composable () -> Unit)? = null,
 ) {
     val unassignedLabel = stringResource(R.string.v2_lookbook_unassigned)
     val chapters = remember(garments, selectedCategoryId, taxonomy) {
@@ -137,11 +136,6 @@ fun LookbookWardrobeView(
         contentPadding = PaddingValues(top = 6.dp, bottom = 96.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        if (headerItem != null) {
-            item(key = "lookbook_header") {
-                headerItem()
-            }
-        }
         chapters.forEachIndexed { chapterIdx, (catId, rows) ->
             item(key = "chapter_title_$catId") {
                 val title = if (catId == "_unassigned") unassignedLabel else taxonomy.item(catId)?.localizedName() ?: unassignedLabel

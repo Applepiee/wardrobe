@@ -1,0 +1,90 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Ratings, the queue button and Style Me, which are the same on every page -->
+    <string name="style_me">Style Me</string>
+    <string name="look_like">I like this outfit</string>
+    <string name="look_dislike">I don’t like this outfit</string>
+    <string name="look_try_on">Try on</string>
+    <string name="queue_add">Add to queue</string>
+    <string name="queue_waiting">In the queue</string>
+    <string name="queue_running">Making the image…</string>
+    <string name="queue_failed">Try again</string>
+    <string name="queue_see">See try-on</string>
+    <string name="queue_no_service">Set up an image service first.</string>
+    <string name="queue_no_model">The model has no picture yet. Make one on the Try on page first.</string>
+
+    <!-- Today -->
+    <string name="daily_title">For today</string>
+    <string name="daily_running">AI is putting together outfits for today…</string>
+    <string name="daily_make">Suggest outfits</string>
+    <string name="daily_more">More</string>
+    <string name="daily_turn_off">Turn off</string>
+    <string name="daily_turn_on">Turn on</string>
+    <string name="daily_off">Daily outfit ideas are off.</string>
+    <string name="daily_learn">Rate outfits with the thumbs, here and below. The ideas follow your taste for each occasion.</string>
+    <plurals name="daily_learned">
+        <item quantity="one">Based on %1$d outfit you rated. The more you rate, the better the ideas fit.</item>
+        <item quantity="other">Based on %1$d outfits you rated. The more you rate, the better the ideas fit.</item>
+    </plurals>
+
+    <!-- Outfits that get better with something new -->
+    <string name="outfits_only">Show only</string>
+    <string name="outfits_liked">Liked</string>
+    <string name="outfits_better">Better version</string>
+    <string name="outfits_better_count">Better version (%1$d)</string>
+    <string name="upgrade_title">Better with your new %1$s</string>
+    <string name="upgrade_title_plain">Better with something new</string>
+    <string name="upgrade_make">Make try-on image</string>
+    <string name="upgrade_dismiss">Not for me</string>
+    <string name="upgrade_new">New</string>
+
+    <!-- Details of the appearance of a model that the user writes -->
+    <string name="look_details">Your own details</string>
+    <string name="look_details_hint">Anything else the AI should know about how the model looks. It counts for new model images and for try-ons.</string>
+    <string name="look_detail_name">What</string>
+    <string name="look_detail_value">How, e.g. copper red</string>
+    <string name="look_detail_add">Something else</string>
+    <string name="look_detail_remove">Remove this detail</string>
+    <string-array name="look_detail_names">
+        <item>Hair color</item>
+        <item>Hairstyle</item>
+        <item>Eyes</item>
+        <item>Beard</item>
+        <item>Glasses</item>
+        <item>Tattoos</item>
+        <item>Nails</item>
+    </string-array>
+
+    <!-- Store -->
+    <string name="store_title">Store</string>
+    <string name="store_intro">Seen something nice?</string>
+    <string name="store_intro_text">Take a photo of it in the store. AI shows what it goes with in your wardrobe, and you can make a try-on image before you buy it.</string>
+    <string name="store_apart">These clothes and their try-ons stay here, on this phone, until you say you bought them.</string>
+    <string name="store_new">New item</string>
+    <string name="store_reading">Looking at the photo…</string>
+    <string name="store_matching">Finding what it goes with…</string>
+    <string name="store_need_ai">Set up an AI service that can read pictures to use this.</string>
+    <string name="store_which">Which piece is it about?</string>
+    <string name="store_looks">Goes with</string>
+    <string name="store_find">Find matches</string>
+    <string name="store_more">More ideas</string>
+    <string name="store_try_ons">Try-ons</string>
+    <string name="store_try_on_delete">Delete this try-on?</string>
+    <string name="store_make_image">Make try-on image</string>
+    <string name="store_add_close_up">Add a close-up</string>
+    <string name="store_bought">I bought it</string>
+    <string name="store_bought_title">Move it to your wardrobe?</string>
+    <string name="store_bought_message">It becomes a normal item, and its try-on images move to your outfits.</string>
+    <string name="store_bought_confirm">Move</string>
+    <string name="store_delete_title">Delete this item?</string>
+    <string name="store_delete_message">Its photos, ideas and try-on images are deleted too.</string>
+    <string name="store_gone">This item isn’t here anymore</string>
+    <plurals name="store_look_count">
+        <item quantity="one">%1$d idea</item>
+        <item quantity="other">%1$d ideas</item>
+    </plurals>
+    <plurals name="store_try_on_count">
+        <item quantity="one">%1$d try-on</item>
+        <item quantity="other">%1$d try-ons</item>
+    </plurals>
+</resources>

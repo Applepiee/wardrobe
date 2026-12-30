@@ -1,5 +1,7 @@
 package io.github.nix18.wardrobe.data.sync
 
+import io.github.nix18.wardrobe.core.model.OutfitRating
+import io.github.nix18.wardrobe.data.db.OutfitRatingDao
 import kotlinx.serialization.json.JsonNull
 import io.github.nix18.wardrobe.core.model.LegacyChinese
 import androidx.room.withTransaction
@@ -65,6 +67,7 @@ class RoomSyncSource @Inject constructor(
     private val taxonomyDao: TaxonomyDao,
     private val bodyDao: BodyProfileDao,
     private val outfitDao: OutfitDao,
+    private val ratingDao: OutfitRatingDao,
     private val imageStore: ImageStore,
     private val taxonomy: TaxonomyRepository,
     private val providerDao: AiProviderDao,
@@ -90,6 +93,7 @@ class RoomSyncSource @Inject constructor(
         garmentDao.getAllImagesIncludingDeleted().forEach { add(record(TYPE_IMAGE, it.toDomain(), GarmentImage.serializer())) }
         bodyDao.getAllIncludingDeleted().forEach { add(record(TYPE_BODY, it.toDomain(), BodyProfile.serializer())) }
         outfitDao.getAllIncludingDeleted().forEach { add(record(TYPE_OUTFIT, it.toDomain(), Outfit.serializer())) }
+        ratingDao.getAllIncludingDeleted().forEach { add(record(TYPE_RATING, it.toDomain(), OutfitRating.serializer())) }
         providerDao.getAllIncludingDeleted().forEach { e ->
             add(SyncRecord(TYPE_PROVIDER, e.id, e.updatedAt, e.deletedAt, AppJson.encodeToJsonElement(AiProviderConfig.serializer(), e.toSynced())))
         }
@@ -137,6 +141,7 @@ class RoomSyncSource @Inject constructor(
                     },
             )
         }
+        val ratings = byType[TYPE_RATING].decodeAll(OutfitRating.serializer())
         val backgrounds = byType[TYPE_BACKGROUND].decodeAll(BackgroundTemplate.serializer())
         val legacyPoses = byType[TYPE_POSE].orEmpty()
             .filter { (it.payload as? JsonObject)?.containsKey("sourceImage") == false }.mapTo(HashSet()) { it.id }
@@ -190,6 +195,7 @@ class RoomSyncSource @Inject constructor(
             if (taxonomyItems.isNotEmpty()) taxonomyDao.upsertAll(taxonomyItems.map { it.toEntity() })
             if (bodies.isNotEmpty()) bodyDao.upsertAll(bodies.map { it.toEntity() })
             if (outfits.isNotEmpty()) outfitDao.upsertAll(outfits.map { it.toEntity() })
+            if (ratings.isNotEmpty()) ratingDao.upsertAll(ratings.map { it.toEntity() })
             if (images.isNotEmpty()) garmentDao.upsertImages(images.map { it.toEntity() })
         }
         if (garments.isNotEmpty()) {
@@ -398,6 +404,7 @@ class RoomSyncSource @Inject constructor(
         const val TYPE_IMAGE = "garment_image"
         const val TYPE_BODY = "body_profile"
         const val TYPE_OUTFIT = "outfit"
+        const val TYPE_RATING = "outfit_rating"
         const val TYPE_PROVIDER = "ai_provider"
         const val TYPE_PROMPT = "prompt_override"
         const val TYPE_SETTING = "setting"

@@ -7,14 +7,12 @@ import io.github.nix18.wardrobe.core.ai.ClosetStylistItem
 import io.github.nix18.wardrobe.core.ai.OutfitInspirationStylist
 import io.github.nix18.wardrobe.core.domain.TryOnResolver
 import io.github.nix18.wardrobe.core.model.Garment
-import io.github.nix18.wardrobe.core.model.GarmentSummary
-import io.github.nix18.wardrobe.core.model.GarmentTags
 import io.github.nix18.wardrobe.core.model.NormalizedRect
 import io.github.nix18.wardrobe.core.model.TagDimension
-import io.github.nix18.wardrobe.core.model.TryOnSpec
 import io.github.nix18.wardrobe.core.model.TryOnSlot
 import io.github.nix18.wardrobe.core.model.WornGarment
 import io.github.nix18.wardrobe.data.repo.GarmentRepository
+import io.github.nix18.wardrobe.data.repo.OutfitRatingRepository
 import io.github.nix18.wardrobe.data.repo.TaxonomyRepository
 import io.github.nix18.wardrobe.data.repo.TaxonomySnapshot
 import io.github.nix18.wardrobe.data.settings.SettingsRepository
@@ -65,27 +63,6 @@ fun Garment.toStylistDeckPieces(taxonomy: TaxonomySnapshot): List<StylistDeckPie
             categoryIds = listOfNotNull(part.categoryId).ifEmpty { categoryIds },
         )
     }
-
-/** 预览/截图测试无完整 [Garment] 实体时，仍通过 [TryOnResolver.resolveParts] 过滤已禁用与非试穿条目 */
-fun GarmentSummary.toFallbackDeckPieces(taxonomy: TaxonomySnapshot): List<StylistDeckPiece> {
-    if (thumbName == null) return emptyList()
-    val spec = TryOnSpec(detected = parts)
-    return TryOnResolver.resolveParts(spec, taxonomy.garmentTypesOf(categoryIds), GarmentTags()).mapNotNull { part ->
-        val slot = part.type.slot.takeIf { it != TryOnSlot.NONE } ?: return@mapNotNull null
-        val worn = WornGarment(id, part.type, part.id)
-        StylistDeckPiece(
-            key = worn.key,
-            worn = worn,
-            garmentId = id,
-            partId = part.id,
-            name = part.name.ifBlank { name },
-            thumbName = thumbName,
-            bbox = part.bbox,
-            slot = slot,
-            categoryIds = listOfNotNull(part.categoryId).ifEmpty { categoryIds },
-        )
-    }
-}
 
 /** Every wearable piece in the compact form the AI stylists read; ids are [WornGarment.key] */
 fun List<Garment>.toStylistItems(taxonomy: TaxonomySnapshot): List<ClosetStylistItem> = flatMap { g ->
@@ -165,6 +142,7 @@ class OutfitStylistCoordinator @Inject constructor(
     private val garments: GarmentRepository,
     private val taxonomy: TaxonomyRepository,
     private val settings: SettingsRepository,
+    private val ratings: OutfitRatingRepository,
 ) {
     private val _state = MutableStateFlow(AiStylistUiState())
     val state: StateFlow<AiStylistUiState> = _state.asStateFlow()
@@ -281,6 +259,7 @@ class OutfitStylistCoordinator @Inject constructor(
                     languageTag = languageTag,
                     seen = seen,
                     repeatsAllowed = repeatsAllowed,
+                    rated = ratings.forStylist(stylistItems),
                 )
             }
             if (round !== mine) return

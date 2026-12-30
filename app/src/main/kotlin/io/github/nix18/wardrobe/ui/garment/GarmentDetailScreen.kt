@@ -50,7 +50,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -86,13 +85,13 @@ import io.github.nix18.wardrobe.ui.components.NoticeCard
 import io.github.nix18.wardrobe.ui.components.SheetAction
 import io.github.nix18.wardrobe.ui.components.SubPageTopBar
 import io.github.nix18.wardrobe.ui.components.TagPill
-import io.github.nix18.wardrobe.ui.components.atelier.OutfitDeckSheet
 import io.github.nix18.wardrobe.ui.components.atelier.atelierFrame
 import io.github.nix18.wardrobe.ui.components.feedAspectRatio
 import io.github.nix18.wardrobe.ui.components.formatDate
 import io.github.nix18.wardrobe.ui.components.formatPrice
 import io.github.nix18.wardrobe.ui.components.localizedName
 import io.github.nix18.wardrobe.ui.components.localizedNames
+import io.github.nix18.wardrobe.ui.looks.LocalLookTools
 import io.github.nix18.wardrobe.ui.theme.extraColors
 import io.github.nix18.wardrobe.ui.tryon.HistoryTile
 
@@ -107,10 +106,6 @@ fun GarmentDetailScreen(
     onTryOn: (String) -> Unit,
     onOpenBackup: () -> Unit = {},
     onOpenOutfit: (String) -> Unit = {},
-    onOpenPiece: (garmentId: String, partId: String?) -> Unit = { _, _ -> },
-    onOpenAiSettings: () -> Unit = {},
-    /** The try-on with the pieces chosen in Style Me */
-    onOpenPreparedTryOn: () -> Unit = {},
     viewModel: GarmentDetailViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -136,12 +131,8 @@ fun GarmentDetailScreen(
     var coloring by rememberSaveable { mutableStateOf<String?>(null) }
     val styling by viewModel.styling.collectAsStateWithLifecycle()
     var choosePiece by remember { mutableStateOf(false) }
-    var showLooks by rememberSaveable { mutableStateOf(false) }
-    val languageTag = LocalConfiguration.current.locales[0]?.toLanguageTag().orEmpty().ifBlank { "en" }
-    val style = { piece: StylistDeckPiece ->
-        viewModel.style(piece, languageTag)
-        showLooks = true
-    }
+    val looks = LocalLookTools.current
+    val style = { piece: StylistDeckPiece -> looks.onStyleAround(piece.key) }
     val context = LocalContext.current
     val garment = state.garment
 
@@ -225,33 +216,6 @@ fun GarmentDetailScreen(
             onDismissRequest = { choosePiece = false },
             title = stringResource(R.string.detail_style_which),
             actions = styling.pieces.map { SheetAction(it.name, { style(it) }) },
-        )
-    }
-    if (showLooks) {
-        val pieces by viewModel.deckPieces.collectAsStateWithLifecycle(emptyList())
-        val stylistState by viewModel.stylistState.collectAsStateWithLifecycle()
-        OutfitDeckSheet(
-            pieces = pieces,
-            taxonomy = state.taxonomy,
-            aiConfigured = styling.aiConfigured,
-            stylistState = stylistState,
-            onStylistWishChange = viewModel::setStylistWish,
-            onGenerateAiOutfits = { viewModel.generateLooks(it, languageTag) },
-            onSelectProposal = viewModel::selectLook,
-            onToggleStylistGarment = viewModel::toggleLookPiece,
-            onSelectAllStylistGarments = viewModel::selectWholeLook,
-            onTogglePinGarment = viewModel::togglePinned,
-            onOpenAiSettings = { showLooks = false; onOpenAiSettings() },
-            onDismiss = { showLooks = false },
-            onOpenPiece = { id, partId ->
-                showLooks = false
-                if (id != garment?.id) onOpenPiece(id, partId)
-            },
-            onSendToTryOn = { items, wearNote ->
-                showLooks = false
-                viewModel.prefillTryOn(items, wearNote)
-                onOpenPreparedTryOn()
-            },
         )
     }
     val photoError by viewModel.photoError.collectAsStateWithLifecycle()

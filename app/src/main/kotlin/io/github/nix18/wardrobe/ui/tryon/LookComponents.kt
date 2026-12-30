@@ -1,5 +1,12 @@
 package io.github.nix18.wardrobe.ui.tryon
 
+import androidx.compose.material3.IconButton
+import androidx.compose.ui.res.stringArrayResource
+import androidx.compose.ui.text.style.TextOverflow
+import io.github.nix18.wardrobe.core.model.LookDetail
+import io.github.nix18.wardrobe.ui.components.AppIcon
+import io.github.nix18.wardrobe.ui.components.AppTextField
+import io.github.nix18.wardrobe.ui.components.FormBlock
 import io.github.nix18.wardrobe.ui.components.localizedLabel
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -74,8 +81,52 @@ internal fun ModelLookCard(look: ModelLook, onChange: (ModelLook) -> Unit) {
             onSelect = { onChange(look.copy(style = it)) },
             modifier = Modifier.fillMaxWidth(),
         )
+        LookDetails(look.details) { onChange(look.copy(details = it)) }
     }
 }
+
+/** Settings of the user's own: what it is about and how it should be */
+@Composable
+private fun LookDetails(details: List<LookDetail>, onChange: (List<LookDetail>) -> Unit) = FormBlock(label = stringResource(R.string.look_details)) {
+    Text(stringResource(R.string.look_details_hint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    details.forEachIndexed { index, detail ->
+        fun set(next: LookDetail) = onChange(details.mapIndexed { i, d -> if (i == index) next else d })
+        Row(Modifier.padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            AppTextField(
+                value = detail.name,
+                onValueChange = { set(detail.copy(name = it.take(MAX_DETAIL_NAME))) },
+                placeholder = { Text(stringResource(R.string.look_detail_name)) },
+                maxLines = 2,
+                modifier = Modifier.weight(0.8f),
+            )
+            AppTextField(
+                value = detail.value,
+                onValueChange = { set(detail.copy(value = it.take(MAX_DETAIL))) },
+                placeholder = { Text(stringResource(R.string.look_detail_value), maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                maxLines = 4,
+                modifier = Modifier.weight(1.2f),
+            )
+            IconButton(onClick = { onChange(details.filterIndexed { i, _ -> i != index }) }, modifier = Modifier.size(32.dp)) {
+                AppIcon(R.drawable.ic_close, stringResource(R.string.look_detail_remove), size = 16.dp)
+            }
+        }
+    }
+    if (details.size < MAX_DETAILS) {
+        val names = stringArrayResource(R.array.look_detail_names).filter { name -> details.none { it.name.equals(name, ignoreCase = true) } }
+        FlowRow(
+            Modifier.padding(top = 12.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            names.forEach { name -> TagPill("+ $name", selected = false, onClick = { onChange(details + LookDetail(name)) }) }
+            TagPill("+ " + stringResource(R.string.look_detail_add), selected = false, onClick = { onChange(details + LookDetail()) })
+        }
+    }
+}
+
+private const val MAX_DETAILS = 12
+private const val MAX_DETAIL_NAME = 40
+private const val MAX_DETAIL = 200
 
 /** 头肩特写：圆形头像 + 说明（模特编辑页的“模特形象”卡片里） */
 @Composable

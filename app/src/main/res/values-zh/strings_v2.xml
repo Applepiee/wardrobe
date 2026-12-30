@@ -5,9 +5,6 @@
     <string name="v2_view_gallery">画廊</string>
     <string name="v2_view_lookbook">画册</string>
     <string name="v2_lookbook_unassigned">未归类</string>
-    <string name="v2_today_banner_title">AI 灵感搭配 · 随心翻牌</string>
-    <string name="v2_today_banner_sub">挑场景选单品，一键上身试穿</string>
-    <string name="v2_today_banner_cta">去搭配</string>
     <string name="v2_deck_title">穿搭灵感搭配台</string>
     <string name="v2_stylist_tab_ai">✨ AI 灵感搭配</string>
     <string name="v2_stylist_tab_flip">🎴 随心翻牌</string>
@@ -33,7 +30,6 @@
     <string name="v2_stylist_no_ai_flip_btn">先玩随心翻牌 ›</string>
     <string name="v2_stylist_err_few_items">衣柜至少有 2 件可试穿衣物才能组搭哦～</string>
     <string name="v2_stylist_err_empty_result">未凑出合适搭配，换个场景再试一次吧</string>
-    <string name="v2_tryon_ai_stylist_btn">灵感搭配</string>
     <string name="v2_deck_include_tryon">试穿</string>
     <string name="v2_deck_mood_any">随心</string>
     <string name="v2_deck_mood_work">通勤</string>

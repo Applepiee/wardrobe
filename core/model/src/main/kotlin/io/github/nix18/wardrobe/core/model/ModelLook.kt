@@ -47,14 +47,28 @@ data class ModelLook(
     val retouch: Retouch = Retouch.STRONG,
     val expression: Expression = Expression.RELAXED,
     val style: PhotoStyle = PhotoStyle.DREAMY,
+    /** Whatever the user wants to set beyond that, such as "Hair color: copper red" */
+    val details: List<LookDetail> = emptyList(),
 ) {
     /** 试穿时临时调整：[override] 中为 null 的项沿用模特的设置 */
-    fun with(override: LookOverride): ModelLook = ModelLook(
+    fun with(override: LookOverride): ModelLook = copy(
         makeup = override.makeup ?: makeup,
         retouch = override.retouch ?: retouch,
         expression = override.expression ?: expression,
         style = override.style ?: style,
     )
+}
+
+/** A setting of the user's own; [name] may be empty when [value] says it all */
+@Serializable
+data class LookDetail(val name: String = "", val value: String = "") {
+    /** Empty as long as there is nothing to tell the image model */
+    val text: String
+        get() = when {
+            value.isBlank() -> ""
+            name.isBlank() -> value.trim()
+            else -> "${name.trim()}: ${value.trim()}"
+        }
 }
 
 /** 试穿时对模特外观的临时调整；各项为 null 表示跟随模特 */
@@ -65,4 +79,12 @@ data class LookOverride(
     val style: PhotoStyle? = null,
 ) {
     val isEmpty: Boolean get() = makeup == null && retouch == null && expression == null && style == null
+
+    /** Without what is the same as in the model's own look */
+    fun relativeTo(base: ModelLook) = LookOverride(
+        makeup = makeup?.takeIf { it != base.makeup },
+        retouch = retouch?.takeIf { it != base.retouch },
+        expression = expression?.takeIf { it != base.expression },
+        style = style?.takeIf { it != base.style },
+    )
 }

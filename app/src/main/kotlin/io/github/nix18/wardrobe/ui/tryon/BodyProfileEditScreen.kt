@@ -320,7 +320,7 @@ class BodyProfileEditViewModel @Inject constructor(
                 skinColor = form.skinColor,
                 isDefault = form.isDefault,
                 appearance = form.appearance,
-                look = form.look,
+                look = form.look.copy(details = form.look.details.filter { it.text.isNotEmpty() }),
                 createdAt = form.createdAt,
                 updatedAt = 0,
             ),

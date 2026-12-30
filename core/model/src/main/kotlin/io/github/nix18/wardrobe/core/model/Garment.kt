@@ -165,6 +165,9 @@ data class Outfit(
 ) : SyncEntity {
     val displayName: String get() = tags?.title?.ifBlank { null } ?: name
 
+    /** What a rating of this outfit is about */
+    val pieceKeys: List<String> get() = worn.map { it.key }
+
     /** 试穿时穿上的衣物（按记录的顺序） */
     val worn: List<WornGarment>
         get() = garmentSelection.ifEmpty {

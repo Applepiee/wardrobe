@@ -1,5 +1,7 @@
 package io.github.nix18.wardrobe.ui.navigation
 
+import io.github.nix18.wardrobe.ui.store.StoreItemScreen
+import io.github.nix18.wardrobe.ui.store.StoreScreen
 import io.github.nix18.wardrobe.ui.usage.UsageScreen
 import io.github.nix18.wardrobe.ui.shopping.ShoppingScreen
 import androidx.compose.animation.AnimatedContentTransitionScope
@@ -141,13 +143,11 @@ fun AppNavHost(
             TopLevelPage(entry.id, TopLevelDestination.WARDROBE, tabSlideSpecs, liveTopLevelState, bottomBar) {
                 WardrobeScreen(
                     onOpenGarment = openGarment,
-                    onOpenPiece = { id, partId -> navController.navigate(GarmentDetailRoute(id, partId)) },
                     onAddWithImages = { uris -> navController.navigate(GarmentEditRoute(imageUris = uris)) },
                     onOpenSearch = { navController.navigate(SearchRoute()) { launchSingleTop = true } },
                     onOpenAiSettings = openAiSettings,
                     onOpenTasks = { openTasks(TaskCenterTab.ANALYSIS) },
                     onOpenDrawer = onOpenDrawer,
-                    onOpenTryOn = { onNavigateTopLevel(TopLevelDestination.TRY_ON) },
                 )
             }
         }
@@ -218,12 +218,6 @@ fun AppNavHost(
                     onTryOn = { id -> openTryOn(TryOnRoute(garmentId = id, partId = partId)) },
                     onOpenBackup = { navController.navigate(SyncSettingsRoute) },
                     onOpenOutfit = { id -> navController.navigate(OutfitDetailRoute(id)) },
-                    onOpenPiece = { id, part -> navController.navigate(GarmentDetailRoute(id, part)) },
-                    onOpenAiSettings = openAiSettings,
-                    // Opening the tab would bring this page back when it was opened from the try-on, so go back there instead
-                    onOpenPreparedTryOn = {
-                        if (!navController.popBackStack<TryOnRoute>(inclusive = false)) onNavigateTopLevel(TopLevelDestination.TRY_ON)
-                    },
                 )
             }
         }
@@ -267,6 +261,21 @@ fun AppNavHost(
                     onOpenPiece = { id, partId -> navController.navigate(GarmentDetailRoute(id, partId)) },
                     onOpenGarment = openGarment,
                     onTryAgain = { id -> openTryOn(TryOnRoute(outfitId = id)) },
+                )
+            }
+        }
+
+        composable<StoreRoute> {
+            BreezeSubPageShell {
+                StoreScreen(onBack = back, onOpenItem = { id -> navController.navigate(StoreItemRoute(id)) }, onOpenAiSettings = openAiSettings)
+            }
+        }
+        composable<StoreItemRoute> {
+            BreezeSubPageShell {
+                StoreItemScreen(
+                    onBack = back,
+                    onOpenAiSettings = openAiSettings,
+                    onBought = { id -> navController.navigate(GarmentDetailRoute(id)) { popUpTo<StoreItemRoute> { inclusive = true } } },
                 )
             }
         }

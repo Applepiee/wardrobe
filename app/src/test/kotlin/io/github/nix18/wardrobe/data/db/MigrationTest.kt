@@ -5,9 +5,12 @@ import android.content.Context
 import android.database.sqlite.SQLiteDatabase
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
+import io.github.nix18.wardrobe.core.ai.AiOutfitProposal
 import io.github.nix18.wardrobe.core.model.AiTask
 import io.github.nix18.wardrobe.core.model.ColorAdjust
+import io.github.nix18.wardrobe.core.model.Garment
 import io.github.nix18.wardrobe.core.model.GarmentType
+import io.github.nix18.wardrobe.core.model.OutfitRating
 import io.github.nix18.wardrobe.core.model.OutfitTags
 import io.github.nix18.wardrobe.core.model.WornGarment
 import io.github.nix18.wardrobe.core.model.ModelLook
@@ -250,6 +253,30 @@ class MigrationTest {
             val described = old.copy(tags = OutfitTags("Blue on blue", "A denim look.", listOf("everyday"), listOf("cool"), listOf("casual")))
             room.outfitDao().upsert(described.toEntity())
             assertEquals(described, room.outfitDao().get("o")!!.toDomain())
+        } finally { room.close() }
+    }
+
+    @Test
+    fun migrates15To16AndHasRoomForRatingsUpgradesAndTheStore() = runTest {
+        val name = "migration-15.db"
+        val file = context.getDatabasePath(name).apply { parentFile?.mkdirs(); delete() }
+        SQLiteDatabase.openOrCreateDatabase(file, null).use { db ->
+            create(db, version = 15)
+            db.execSQL("INSERT INTO outfits (id,name,garmentIds,garmentParts,note,frontImage,generatedBy,createdAt,updatedAt) VALUES ('o','Shirt','[\"g\"]','{}','','images/o.jpg','m',1,1)")
+        }
+        val room = Room.databaseBuilder(context, AppDatabase::class.java, name).addMigrations(*Migrations.ALL).build()
+        try {
+            val outfit = room.outfitDao().get("o")!!.toDomain()
+            assertEquals("Shirt", outfit.displayName)
+            val rating = OutfitRating(OutfitRating.idOf(listOf("b", "a")), listOf("b", "a"), liked = false, occasion = "Work", createdAt = 1, updatedAt = 2)
+            room.outfitRatingDao().upsertAll(listOf(rating.toEntity()))
+            assertEquals(rating, room.outfitRatingDao().get(OutfitRating.idOf(listOf("a", "b")))!!.toDomain())
+            val upgrade = OutfitUpgrade("o", listOf("g", "n"), listOf("n"), "Warmer", 3)
+            room.outfitUpgradeDao().upsertAll(listOf(upgrade))
+            assertEquals(listOf(upgrade), room.outfitUpgradeDao().observeAll().first())
+            val seen = StoreItem("s", Garment("s", "Coat", createdAt = 4, updatedAt = 4), "s", listOf(AiOutfitProposal("Look", "Calm", "Fits", listOf("s", "g"))), listOf(outfit), 4)
+            room.storeItemDao().upsert(seen)
+            assertEquals(seen, room.storeItemDao().get("s"))
         } finally { room.close() }
     }
 

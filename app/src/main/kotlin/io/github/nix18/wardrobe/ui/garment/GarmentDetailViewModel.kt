@@ -1,9 +1,6 @@
 package io.github.nix18.wardrobe.ui.garment
 
 import io.github.nix18.wardrobe.core.model.Outfit
-import io.github.nix18.wardrobe.core.model.WornGarment
-import io.github.nix18.wardrobe.data.ai.AiStylistUiState
-import io.github.nix18.wardrobe.data.ai.OutfitStylistCoordinator
 import io.github.nix18.wardrobe.data.ai.StylistDeckPiece
 import io.github.nix18.wardrobe.data.ai.toStylistDeckPieces
 import io.github.nix18.wardrobe.data.repo.AiProviderRepository
@@ -23,11 +20,9 @@ import io.github.nix18.wardrobe.data.repo.OutfitRepository
 import io.github.nix18.wardrobe.data.repo.TaxonomyRepository
 import io.github.nix18.wardrobe.data.repo.TaxonomySnapshot
 import io.github.nix18.wardrobe.ui.navigation.GarmentDetailRoute
-import io.github.nix18.wardrobe.ui.tryon.TryOnRequests
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
-import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -52,7 +47,6 @@ data class GarmentStyling(
     val pieces: List<StylistDeckPiece> = emptyList(),
     /** Outfits it was already tried on in, the newest first */
     val outfits: List<Outfit> = emptyList(),
-    val aiConfigured: Boolean = false,
 )
 
 @HiltViewModel
@@ -64,8 +58,6 @@ class GarmentDetailViewModel @Inject constructor(
     private val catalog: CatalogGenerator,
     providers: AiProviderRepository,
     outfits: OutfitRepository,
-    private val stylist: OutfitStylistCoordinator,
-    private val tryOnRequests: TryOnRequests,
 ) : ViewModel() {
 
     private val route = savedStateHandle.toRoute<GarmentDetailRoute>()
@@ -104,40 +96,14 @@ class GarmentDetailViewModel @Inject constructor(
             ?.let { CatalogThumbnail(it.catalogImage, jobs[id], canDraw = list.any { p -> p.apiFormat.generatesImages }) }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
-    val styling: StateFlow<GarmentStyling> = combine(garments.observe(id), taxonomy.snapshot, outfits.outfits, providers.providers) { garment, snapshot, all, list ->
+    val styling: StateFlow<GarmentStyling> = combine(garments.observe(id), taxonomy.snapshot, outfits.outfits) { garment, snapshot, all ->
         val pieces = garment?.toStylistDeckPieces(snapshot).orEmpty()
         val focused = pieces.firstOrNull { it.partId == focusedPartId }?.takeIf { pieces.size > 1 }
         GarmentStyling(
             pieces = focused?.let(::listOf) ?: pieces,
             outfits = all.filter { it.wears(id, focused?.partId, focused?.worn?.type) }.sortedByDescending { it.createdAt },
-            aiConfigured = list.any { !it.apiFormat.generatesImages },
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), GarmentStyling())
-
-    /** Style Me, shared with the wardrobe and the try-on */
-    val stylistState: StateFlow<AiStylistUiState> = stylist.state
-    val deckPieces: Flow<List<StylistDeckPiece>> = stylist.deckPieces
-
-    /** Opens Style Me with looks around [piece] */
-    fun style(piece: StylistDeckPiece, languageTag: String) {
-        if (styling.value.aiConfigured) viewModelScope.launch { stylist.styleAround(piece.key, languageTag) }
-    }
-
-    fun generateLooks(wish: String?, languageTag: String) {
-        viewModelScope.launch { stylist.generate(wishOverride = wish, languageTag = languageTag) }
-    }
-
-    fun setStylistWish(wish: String) = stylist.setWish(wish)
-
-    fun selectLook(index: Int) = stylist.selectProposal(index)
-
-    fun toggleLookPiece(key: String) = stylist.toggleChecked(key)
-
-    fun selectWholeLook() = stylist.selectAllInActiveProposal()
-
-    fun togglePinned(key: String) = stylist.togglePinned(key)
-
-    fun prefillTryOn(items: List<WornGarment>, wearNote: String) = tryOnRequests.prefillGarments(items, wearNote)
 
     private val _photoError = MutableStateFlow<String?>(null)
 

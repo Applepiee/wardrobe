@@ -1,5 +1,10 @@
 package io.github.nix18.wardrobe.ui
 
+import androidx.navigation.toRoute
+import io.github.nix18.wardrobe.ui.looks.LooksHost
+import io.github.nix18.wardrobe.ui.navigation.GarmentDetailRoute
+import io.github.nix18.wardrobe.ui.navigation.OutfitDetailRoute
+import io.github.nix18.wardrobe.ui.navigation.StoreRoute
 import io.github.nix18.wardrobe.ui.navigation.UsageRoute
 import io.github.nix18.wardrobe.ui.navigation.ShoppingRoute
 import android.app.Activity
@@ -169,6 +174,7 @@ fun WardrobeAppRoot(viewModel: MainViewModel) {
         val onDrawerItem: (DrawerEntry) -> Unit = { entry ->
             scope.launch { drawerState.close() }
             when (entry) {
+                DrawerEntry.STORE -> navController.navigate(StoreRoute) { launchSingleTop = true }
                 DrawerEntry.IMPORT -> batchPickers.pickMultiple()
                 DrawerEntry.TASKS -> navController.navigate(TaskCenterRoute()) { launchSingleTop = true }
                 DrawerEntry.CATEGORIES -> navController.navigate(TaxonomyRoute(TaxonomyKind.CATEGORY.name))
@@ -196,22 +202,37 @@ fun WardrobeAppRoot(viewModel: MainViewModel) {
             gesturesEnabled = drawerState.isOpen,
             drawerContent = { AppDrawer(taskCount = taskCount, onEntry = onDrawerItem, visible = drawerVisible) },
         ) {
-            // 底栏由各顶级页面自己放在底部（见 AppNavHost 的 TopLevelPage），二级页面推入时整页覆盖
-            AppNavHost(
-                navController = navController,
-                onNavigateTopLevel = { navController.navigateTopLevel(it) },
-                onOpenDrawer = { scope.launch { drawerState.open() } },
-                onOpenDedupe = openDedupe,
-                modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background),
-                bottomBar = { destination ->
-                    BottomBar(
-                        current = destination,
-                        onSelect = { if (it != destination) navController.navigateTopLevel(it) },
-                        onAdd = { showAddSheet = true },
-                        badges = mapOf(TopLevelDestination.SETTINGS to taskCount),
-                    )
+            LooksHost(
+                // From a page that was opened from the try-on, back is the way there: the tab would bring that page along
+                onOpenTryOn = {
+                    if (current != TopLevelDestination.TRY_ON && !navController.popBackStack<TryOnRoute>(inclusive = false)) {
+                        navController.navigateTopLevel(TopLevelDestination.TRY_ON)
+                    }
                 },
-            )
+                onOpenOutfit = { id -> navController.navigate(OutfitDetailRoute(id)) },
+                onOpenPiece = { id, partId ->
+                    val shown = navController.currentBackStackEntry?.takeIf { it.destination.hasRoute<GarmentDetailRoute>() }?.toRoute<GarmentDetailRoute>()?.id
+                    if (shown != id) navController.navigate(GarmentDetailRoute(id, partId))
+                },
+                onOpenAiSettings = { navController.navigate(AiProvidersRoute) },
+            ) {
+                // 底栏由各顶级页面自己放在底部（见 AppNavHost 的 TopLevelPage），二级页面推入时整页覆盖
+                AppNavHost(
+                    navController = navController,
+                    onNavigateTopLevel = { navController.navigateTopLevel(it) },
+                    onOpenDrawer = { scope.launch { drawerState.open() } },
+                    onOpenDedupe = openDedupe,
+                    modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background),
+                    bottomBar = { destination ->
+                        BottomBar(
+                            current = destination,
+                            onSelect = { if (it != destination) navController.navigateTopLevel(it) },
+                            onAdd = { showAddSheet = true },
+                            badges = mapOf(TopLevelDestination.SETTINGS to taskCount),
+                        )
+                    },
+                )
+            }
         }
 
         // 首次打开或隐私政策更新后：同意才能使用，不同意则退出

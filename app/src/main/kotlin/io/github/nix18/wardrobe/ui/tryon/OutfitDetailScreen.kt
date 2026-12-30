@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
@@ -42,6 +43,7 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -76,14 +78,19 @@ import io.github.nix18.wardrobe.core.model.Outfit
 import io.github.nix18.wardrobe.core.model.OutfitTags
 import io.github.nix18.wardrobe.core.model.TryOnView
 import io.github.nix18.wardrobe.core.model.Weather
+import io.github.nix18.wardrobe.data.ai.OutfitStylistCoordinator
 import io.github.nix18.wardrobe.data.ai.OutfitTagger
+import io.github.nix18.wardrobe.data.ai.OutfitUpgrader
+import io.github.nix18.wardrobe.data.ai.StylistDeckPiece
 import io.github.nix18.wardrobe.data.background.BackgroundRepository
+import io.github.nix18.wardrobe.data.db.OutfitUpgrade
 import io.github.nix18.wardrobe.data.image.ImageStore
 import io.github.nix18.wardrobe.data.pose.PoseRepository
 import io.github.nix18.wardrobe.data.repo.BodyProfileRepository
 import io.github.nix18.wardrobe.data.repo.GarmentRepository
 import io.github.nix18.wardrobe.data.repo.OutfitRepository
 import io.github.nix18.wardrobe.data.repo.TaxonomyRepository
+import io.github.nix18.wardrobe.data.tryon.TryOnSetup
 import io.github.nix18.wardrobe.ui.components.ActionSheet
 import io.github.nix18.wardrobe.ui.components.AiLabelledImage
 import io.github.nix18.wardrobe.ui.components.AppIcon
@@ -99,6 +106,10 @@ import io.github.nix18.wardrobe.ui.components.TagPill
 import io.github.nix18.wardrobe.ui.components.TextTabs
 import io.github.nix18.wardrobe.ui.components.atelier.atelierFrame
 import io.github.nix18.wardrobe.ui.components.formatDateTime
+import io.github.nix18.wardrobe.ui.looks.PieceRow
+import io.github.nix18.wardrobe.ui.looks.QueueButton
+import io.github.nix18.wardrobe.ui.looks.QueueRequest
+import io.github.nix18.wardrobe.ui.looks.RateButtons
 import io.github.nix18.wardrobe.ui.navigation.OutfitDetailRoute
 import io.github.nix18.wardrobe.ui.theme.extraColors
 import java.text.SimpleDateFormat
@@ -108,6 +119,7 @@ import javax.inject.Inject
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
@@ -123,6 +135,9 @@ data class OutfitDetailUiState(
     val backgroundName: String? = null,
     val describing: Boolean = false,
     val describeError: String? = null,
+    /** A better version with something new, and its clothes */
+    val upgrade: OutfitUpgrade? = null,
+    val upgradePieces: List<StylistDeckPiece> = emptyList(),
 )
 
 @HiltViewModel
@@ -136,6 +151,8 @@ class OutfitDetailViewModel @Inject constructor(
     private val backgrounds: BackgroundRepository,
     private val taxonomy: TaxonomyRepository,
     private val tagger: OutfitTagger,
+    private val upgrader: OutfitUpgrader,
+    stylist: OutfitStylistCoordinator,
 ) : ViewModel() {
     private val id = savedStateHandle.toRoute<OutfitDetailRoute>().id
     private val _state = MutableStateFlow(OutfitDetailUiState())
@@ -170,6 +187,18 @@ class OutfitDetailViewModel @Inject constructor(
             tagger.state.collect { t -> _state.update { it.copy(describing = id in t.running, describeError = t.failed[id]) } }
         }
     }
+
+    init {
+        viewModelScope.launch {
+            combine(upgrader.upgrades, stylist.deckPieces) { all, pieces ->
+                val upgrade = all[id]
+                val worn = upgrade?.pieces.orEmpty().mapNotNull { key -> pieces.firstOrNull { it.key == key } }
+                upgrade?.takeIf { worn.size == it.pieces.size } to worn
+            }.collect { (upgrade, worn) -> _state.update { it.copy(upgrade = upgrade, upgradePieces = worn) } }
+        }
+    }
+
+    fun dismissUpgrade() = upgrader.dismiss(id)
 
     fun describe() = tagger.describe(listOf(id))
 
@@ -283,6 +312,7 @@ fun OutfitDetailScreen(
                         AiLabelledImage(file, Modifier.fillMaxSize())
                     }
                 }
+                OutfitUpgradeCard(state, onDismiss = viewModel::dismissUpgrade)
                 OutfitTagsCard(state, onDescribe = viewModel::describe, onChange = viewModel::changeTags)
                 OutfitInfo(state, onOpenPiece)
                 Button(
@@ -333,6 +363,49 @@ fun OutfitDetailScreen(
     zoomed?.let { file -> ZoomDialog(file, onDismiss = { zoomed = null }) }
 }
 
+/** The outfit with something the user added later, which the AI thinks makes it better */
+@Composable
+internal fun OutfitUpgradeCard(state: OutfitDetailUiState, onDismiss: () -> Unit) {
+    val outfit = state.outfit ?: return
+    val upgrade = state.upgrade ?: return
+    val pieces = state.upgradePieces.ifEmpty { return }
+    val new = pieces.filter { it.key in upgrade.added }.joinToString(" + ") { it.name }
+    val newTag = stringResource(R.string.upgrade_new)
+    Surface(
+        shape = RoundedCornerShape(18.dp),
+        color = MaterialTheme.extraColors.card,
+        border = BorderStroke(1.2.dp, MaterialTheme.extraColors.brand),
+        modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 14.dp),
+    ) {
+        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                AppIcon(R.drawable.ic_sparkle, null, tint = MaterialTheme.extraColors.brand, size = 18.dp)
+                Text(
+                    if (new.isBlank()) stringResource(R.string.upgrade_title_plain) else stringResource(R.string.upgrade_title, new),
+                    style = MaterialTheme.typography.titleSmall,
+                )
+            }
+            if (upgrade.reason.isNotBlank()) Text(upgrade.reason, style = MaterialTheme.typography.bodyMedium)
+            PieceRow(pieces, tag = { newTag.takeIf { _ -> it.key in upgrade.added } })
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                TextButton(onClick = onDismiss, modifier = Modifier.heightIn(min = 44.dp)) {
+                    Text(stringResource(R.string.upgrade_dismiss), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                QueueButton(
+                    // Made like this one, so that the two can be compared
+                    QueueRequest(
+                        pieces.map { it.worn }, pieces.joinToString(" + ") { it.name },
+                        setup = TryOnSetup(outfit.bodyProfileId, outfit.poseId, outfit.backgroundId),
+                    ),
+                    Modifier.weight(1f),
+                    label = R.string.upgrade_make,
+                    primary = true,
+                )
+            }
+        }
+    }
+}
+
 /** What the outfit is and when to wear it; a tap on an occasion or weather adds or removes it */
 @Composable
 internal fun OutfitTagsCard(state: OutfitDetailUiState, onDescribe: () -> Unit, onChange: ((OutfitTags) -> OutfitTags) -> Unit) {
@@ -340,7 +413,10 @@ internal fun OutfitTagsCard(state: OutfitDetailUiState, onDescribe: () -> Unit, 
     val tags = outfit.tags
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
     Column(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(tags?.title?.ifBlank { null } ?: stringResource(R.string.outfits_about), style = MaterialTheme.typography.titleMedium)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(tags?.title?.ifBlank { null } ?: stringResource(R.string.outfits_about), style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+            RateButtons(outfit.pieceKeys, occasion = tags?.occasionLabels.orEmpty().joinToString(", "))
+        }
         Text(
             tags?.description?.ifBlank { null } ?: stringResource(R.string.outfits_not_described),
             style = MaterialTheme.typography.bodyMedium,
@@ -427,7 +503,7 @@ internal fun OutfitInfo(state: OutfitDetailUiState, onOpenPiece: (String, String
 
 /** 全屏查看大图：双指缩放、拖动，双击还原，单击关闭 */
 @Composable
-private fun ZoomDialog(file: String, onDismiss: () -> Unit) {
+internal fun ZoomDialog(file: String, onDismiss: () -> Unit) {
     var scale by remember { mutableFloatStateOf(1f) }
     var offset by remember { mutableStateOf(Offset.Zero) }
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {

@@ -90,7 +90,6 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.InfiniteAnimationPolicy
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.painterResource
@@ -111,17 +110,11 @@ import io.github.nix18.wardrobe.core.model.Outfit
 import io.github.nix18.wardrobe.core.model.PoseGuide
 import io.github.nix18.wardrobe.core.model.TryOnSlot
 import io.github.nix18.wardrobe.core.model.Weather
-import io.github.nix18.wardrobe.core.model.WornGarment
-import io.github.nix18.wardrobe.data.ai.AiStylistUiState
-import io.github.nix18.wardrobe.data.ai.StylistDeckPiece
 import io.github.nix18.wardrobe.data.tryon.TryOnJob
 import io.github.nix18.wardrobe.ui.components.AppIcon
 import io.github.nix18.wardrobe.ui.components.AppTextField
 import io.github.nix18.wardrobe.ui.components.CardAction
-import io.github.nix18.wardrobe.ui.components.FormSwitchRow
 import io.github.nix18.wardrobe.ui.components.GarmentPartImage
-import io.github.nix18.wardrobe.ui.components.ImageLabel
-import io.github.nix18.wardrobe.ui.components.LocalImage
 import io.github.nix18.wardrobe.ui.components.NoticeCard
 import io.github.nix18.wardrobe.ui.components.PillSearchField
 import io.github.nix18.wardrobe.ui.components.SectionCard
@@ -129,8 +122,6 @@ import io.github.nix18.wardrobe.ui.components.SectionHeader
 import io.github.nix18.wardrobe.ui.components.TagPill
 import io.github.nix18.wardrobe.ui.components.atelier.AtelierBackdrop
 import io.github.nix18.wardrobe.ui.components.atelier.BreezePreset
-import io.github.nix18.wardrobe.ui.components.atelier.OutfitDeckSheet
-import io.github.nix18.wardrobe.ui.components.atelier.SafePeriodicMotionEffect
 import io.github.nix18.wardrobe.ui.components.atelier.TactilePreset
 import io.github.nix18.wardrobe.ui.components.atelier.atelierFrame
 import io.github.nix18.wardrobe.ui.components.atelier.breezeCard
@@ -140,6 +131,7 @@ import io.github.nix18.wardrobe.ui.components.atelier.tactilePress
 import io.github.nix18.wardrobe.ui.components.formatShortDateTime
 import io.github.nix18.wardrobe.ui.components.formatUsd
 import io.github.nix18.wardrobe.ui.components.localizedLabel
+import io.github.nix18.wardrobe.ui.looks.StyleMeButton
 import io.github.nix18.wardrobe.ui.settings.rememberPortraitConsent
 import io.github.nix18.wardrobe.ui.theme.FeedCardShape
 import io.github.nix18.wardrobe.ui.theme.extraColors
@@ -165,10 +157,8 @@ fun TryOnScreen(
     viewModel: TryOnViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
-    val stylistState by viewModel.stylistState.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
     val context = LocalContext.current
-    val languageTag = LocalConfiguration.current.locales[0]?.toLanguageTag().orEmpty().ifBlank { "en" }
     var dispatchedEvent by remember { mutableStateOf<TryOnDispatchedEvent?>(null) }
     var dispatchToken by remember { mutableIntStateOf(0) }
     LaunchedEffect(Unit) { viewModel.messages.collect { snackbar.showSnackbar(context.getString(it)) } }
@@ -221,7 +211,6 @@ fun TryOnScreen(
 
     TryOnContent(
         state = state,
-        stylistState = stylistState,
         snackbar = snackbar,
         actions = TryOnActions(
             onManageModels = onManageModels,
@@ -237,13 +226,6 @@ fun TryOnScreen(
             onMoveLayer = viewModel::moveLayer,
             onTakeOff = viewModel::takeOff,
             onTakeOffAll = viewModel::takeOffAll,
-            onStylistWishChange = viewModel::setStylistWish,
-            onGenerateAiOutfits = { wish -> viewModel.generateAiOutfits(wish, languageTag) },
-            onSelectStylistProposal = viewModel::selectStylistProposal,
-            onToggleStylistGarment = viewModel::toggleStylistGarment,
-            onSelectAllStylistGarments = viewModel::selectAllStylistGarments,
-            onTogglePinStylistGarment = viewModel::togglePinStylistGarment,
-            onApplyInspiredGarments = viewModel::applyInspiredGarments,
             onSelectPose = viewModel::selectPose,
             onBackground = { editingBackgrounds = true },
             onPreviewPose = { previewPoseId = it.id },
@@ -277,13 +259,6 @@ internal class TryOnActions(
     val onMoveLayer: (WearableGarment, Int) -> Unit = { _, _ -> },
     val onTakeOff: (TryOnSlot) -> Unit = {},
     val onTakeOffAll: () -> Unit = {},
-    val onStylistWishChange: (String) -> Unit = {},
-    val onGenerateAiOutfits: (String?) -> Unit = {},
-    val onSelectStylistProposal: (Int) -> Unit = {},
-    val onToggleStylistGarment: (String) -> Unit = {},
-    val onSelectAllStylistGarments: () -> Unit = {},
-    val onTogglePinStylistGarment: (String) -> Unit = {},
-    val onApplyInspiredGarments: (List<WornGarment>, String) -> Unit = { _, _ -> },
     val onSelectPose: (String?) -> Unit = {},
     val onBackground: () -> Unit = {},
     val onPreviewPose: (PoseGuide) -> Unit = {},
@@ -303,7 +278,6 @@ internal fun TryOnContent(
     state: TryOnUiState,
     snackbar: SnackbarHostState,
     actions: TryOnActions,
-    stylistState: AiStylistUiState = AiStylistUiState(),
     dispatchedEvent: TryOnDispatchedEvent? = null,
     dispatchToken: Int = 0,
 ) {
@@ -333,7 +307,6 @@ internal fun TryOnContent(
         }
     }
     var editingLook by rememberSaveable { mutableStateOf(false) }
-    var showStylistDeck by rememberSaveable { mutableStateOf(false) }
     val lookBase = state.model?.look
     if (editingLook && lookBase != null) {
         LookOverrideSheet(base = lookBase, override = state.look, onChange = actions.onLook, onDismiss = { editingLook = false })
@@ -370,6 +343,7 @@ internal fun TryOnContent(
                         scrolledContainerColor = androidx.compose.ui.graphics.Color.Transparent,
                     ),
                     actions = {
+                        StyleMeButton()
                         IconButton(onClick = actions.onManageModels) {
                             AppIcon(R.drawable.ic_mannequin, stringResource(R.string.tryon_manage_models))
                         }
@@ -460,44 +434,10 @@ internal fun TryOnContent(
             }
 
             item(key = "garments") {
-                val canOpenStylist = state.deckPieces.size >= 2 || state.garments.size >= 2
                 SectionCard(
                     title = stringResource(R.string.tryon_garments) +
                         if (state.worn.isNotEmpty()) " · " + stringResource(R.string.tryon_wearing, state.worn.size) else "",
-                    action = {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        ) {
-                            if (canOpenStylist) {
-                                Surface(
-                                    shape = CircleShape,
-                                    color = MaterialTheme.colorScheme.primaryContainer,
-                                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                                    modifier = Modifier
-                                        .tactileClickable(preset = TactilePreset.PetalPill, clipShape = CircleShape) {
-                                            showStylistDeck = true
-                                        },
-                                ) {
-                                    Row(
-                                        Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                    ) {
-                                        AppIcon(R.drawable.ic_sparkle, null, size = 13.dp)
-                                        Spacer(Modifier.width(4.dp))
-                                        Text(
-                                            stringResource(R.string.v2_tryon_ai_stylist_btn),
-                                            fontSize = 11.5.sp,
-                                            fontWeight = FontWeight.SemiBold,
-                                        )
-                                    }
-                                }
-                            }
-                            if (state.worn.isNotEmpty()) {
-                                CardAction(stringResource(R.string.action_clear), actions.onTakeOffAll)
-                            }
-                        }
-                    },
+                    action = { if (state.worn.isNotEmpty()) CardAction(stringResource(R.string.action_clear), actions.onTakeOffAll) },
                 ) {
                     GarmentPicker(
                         state = state,
@@ -765,50 +705,6 @@ internal fun TryOnContent(
         }
     }
 
-    if (showStylistDeck) {
-        val deckPieces = if (state.deckPieces.isNotEmpty()) {
-            state.deckPieces
-        } else {
-            state.garments.filter { it.slot != TryOnSlot.NONE }.map { w ->
-                StylistDeckPiece(
-                    key = w.id,
-                    worn = w.worn,
-                    garmentId = w.garmentId,
-                    partId = w.partId,
-                    name = w.name,
-                    thumbName = w.thumbName,
-                    bbox = w.bbox,
-                    slot = w.slot,
-                    categoryIds = emptyList(),
-                )
-            }
-        }
-        OutfitDeckSheet(
-            pieces = deckPieces,
-            taxonomy = state.taxonomy,
-            aiConfigured = state.hasChatProvider,
-            stylistState = stylistState,
-            onStylistWishChange = actions.onStylistWishChange,
-            onGenerateAiOutfits = actions.onGenerateAiOutfits,
-            onSelectProposal = actions.onSelectStylistProposal,
-            onToggleStylistGarment = actions.onToggleStylistGarment,
-            onSelectAllStylistGarments = actions.onSelectAllStylistGarments,
-            onTogglePinGarment = actions.onTogglePinStylistGarment,
-            onOpenAiSettings = {
-                showStylistDeck = false
-                actions.onOpenAiSettings()
-            },
-            onDismiss = { showStylistDeck = false },
-            onOpenPiece = { id, partId ->
-                showStylistDeck = false
-                actions.onOpenPiece(id, partId)
-            },
-            onSendToTryOn = { items, wearNote ->
-                showStylistDeck = false
-                actions.onApplyInspiredGarments(items, wearNote)
-            },
-        )
-    }
 }
 
 private const val HISTORY_COLUMNS = 2
@@ -1201,6 +1097,9 @@ internal fun HistoryTile(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     colIdx: Int = 0,
+    /** Something to know about the outfit, above its name */
+    badge: String? = null,
+    footer: (@Composable () -> Unit)? = null,
 ) {
     val extra = MaterialTheme.extraColors
     val scheme = MaterialTheme.colorScheme
@@ -1255,6 +1154,16 @@ internal fun HistoryTile(
                         text = outfit.views.map { stringResource(it.labelRes()).take(1) }.joinToString("·"),
                         modifier = Modifier.align(Alignment.TopEnd).padding(6.dp),
                     )
+                }
+            }
+            // Not on the picture, where it would cover the face
+            if (badge != null) {
+                Surface(shape = CircleShape, color = extra.brand, contentColor = scheme.onPrimary, modifier = Modifier.padding(start = 8.dp, end = 8.dp, top = 8.dp)) {
+                    Row(Modifier.padding(horizontal = 8.dp, vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
+                        AppIcon(R.drawable.ic_sparkle, null, size = 11.dp)
+                        Spacer(Modifier.width(3.dp))
+                        Text(badge, fontSize = 10.5.sp, lineHeight = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                    }
                 }
             }
             Text(
@@ -1322,6 +1231,7 @@ internal fun HistoryTile(
                     }
                 }
             }
+            footer?.invoke()
         }
 
         // 顶端衣帽间立体挂件

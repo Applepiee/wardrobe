@@ -16,6 +16,9 @@ data class OutfitTags(
     /** Everything a search looks through */
     val searchText: String get() = (listOf(title, description) + styles + occasions + weather).joinToString(" ")
 
+    /** The occasions in words, leaving out keys of a newer version */
+    val occasionLabels: List<String> get() = Occasion.entries.filter(::fits).map { it.label }
+
     fun fits(occasion: Occasion): Boolean = occasion.key in occasions
     fun fits(weather: Weather): Boolean = weather.key in this.weather
 

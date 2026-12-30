@@ -6,12 +6,15 @@ import androidx.room.Entity
 import androidx.room.Index
 import androidx.room.PrimaryKey
 import androidx.room.Relation
+import io.github.nix18.wardrobe.core.ai.AiOutfitProposal
 import io.github.nix18.wardrobe.core.model.AiTask
 import io.github.nix18.wardrobe.core.model.AnalysisStatus
 import io.github.nix18.wardrobe.core.model.ApiFormat
 import io.github.nix18.wardrobe.core.model.AuthStyle
 import io.github.nix18.wardrobe.core.model.BodyGender
 import io.github.nix18.wardrobe.core.model.ColorAdjust
+import io.github.nix18.wardrobe.core.model.Garment
+import io.github.nix18.wardrobe.core.model.Outfit
 import io.github.nix18.wardrobe.core.model.OutfitTags
 import io.github.nix18.wardrobe.core.model.GarmentTags
 import io.github.nix18.wardrobe.core.model.GarmentType
@@ -228,6 +231,49 @@ data class OutfitEntity(
     /** Added in database version 15 */
     val tags: OutfitTags? = null,
 )
+
+/** Thumbs up or down for a combination of clothes (added in database version 16) */
+@Entity(tableName = "outfit_ratings")
+data class OutfitRatingEntity(
+    @PrimaryKey val id: String,
+    val pieces: List<String>,
+    val liked: Boolean,
+    val occasion: String,
+    val createdAt: Long,
+    val updatedAt: Long,
+    val deletedAt: Long?,
+)
+
+/** A better version of an outfit with a piece the user added later (added in database version 16); one per outfit, on this device only */
+@Entity(tableName = "outfit_upgrades")
+data class OutfitUpgrade(
+    @PrimaryKey val outfitId: String,
+    /** [WornGarment.key] of every piece of the new version, from inner to outer */
+    val pieces: List<String>,
+    /** Those of [pieces] that are new */
+    val added: List<String>,
+    val reason: String,
+    val createdAt: Long,
+)
+
+/**
+ * Clothes the user saw in a store and doesn't own (added in database version 16). They live outside the wardrobe on
+ * purpose: nothing that lists, searches, counts or syncs clothes gets to see them.
+ */
+@Entity(tableName = "store_items")
+data class StoreItem(
+    @PrimaryKey val id: String,
+    /** The same as an item in the wardrobe, so that it can move there once it is bought */
+    val garment: Garment,
+    /** The piece of the photo it is about, when there are several */
+    val piece: String?,
+    val looks: List<AiOutfitProposal>,
+    /** Pictures of it being worn; they stay out of the outfits until the item is bought */
+    val tryOns: List<Outfit>,
+    val createdAt: Long,
+) {
+    val files: List<String> get() = garment.images.flatMap { it.files + it.thumbName } + tryOns.flatMap { it.imageFiles }
+}
 
 /** 用户从照片生成的动作模板；骨骼以 JSON 保存（数据库版本 6 加入） */
 @Entity(tableName = "pose_templates")

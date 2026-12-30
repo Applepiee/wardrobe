@@ -40,13 +40,39 @@ The animated cat companion and its speech bubbles are gone.
 
 After a try-on the text model gets a small version of the picture and the names, fabric, thickness, sleeve length and season of the pieces, and writes a title, a description, the occasions and the weather (`OutfitTagger`). This follows the setting for automatic recognition. Older outfits are described with one tap on **Describe**. On an outfit's page every occasion and weather is a button, so a wrong tag is one tap away from being right; a new description is only made on request.
 
+## Ratings and looks for today
+
+Every combination of clothes has a thumbs up and a thumbs down: in Style Me, in the outfits list and on an outfit's page. A rating belongs to the pieces and not to one picture, so the same outfit has it everywhere, and a second tap takes it back. Ratings are synced and in backups.
+
+The stylist gets the latest liked and disliked outfits with what they were for, those for the same occasion first, and what clearly comes with one kind of rating over all of them, such as "color navy (6 of 7)" (`OutfitTaste`). A disliked combination is never suggested again, also not with something added to it.
+
+**For today** at the top of the Outfits tab shows 3 looks, made once a day when the tab is opened the first time, for the occasion chosen there. Weekdays and the weekend each remember their own occasion. **More** adds others behind them. The AI is told the season, which follows from the date and the time zone; the app doesn't know the weather. It is one text request per day and occasion, and it can be turned off.
+
+## Better versions with something new
+
+When something was added to the wardrobe and recognized, the text model compares it with the outfits (`OutfitUpgrader`): one request for everything that was added together, only with texts and never for outfits with a thumbs down. An outfit that would clearly get better gets the mark **Better version** in the list, which can also be filtered on. Its page then shows the new version, why it is better, and a button that makes the try-on image with the same model, pose and background. No picture is made without that tap. The mark goes away once the new version exists, with **Not for me**, or when one of the pieces is deleted. What was in the wardrobe before this version isn't compared, and with automatic recognition turned off nothing is.
+
 ## Style Me
+
+**Style Me** is in the header of the wardrobe, Outfits, Try on and Suggest pages instead of on a banner in the wardrobe.
+
+Every look has **Add to queue**, which makes the try-on image in the background with the model, pose and background that are chosen on the try-on page, without leaving the look. The button then shows how far it is and opens the finished outfit.
 
 Style Me gives up to 6 looks at a time instead of 3, and **More looks** adds others behind them. The app remembers the last 40 looks, also after a restart, tells the AI not to repeat them and which pieces were shown often, and filters out repeats itself: a look counts as new with another top, bottom or dress, or in a small closet with at least one other piece. The AI sees up to 150 items instead of 60, in a new order each time, under short ids that keep the request small.
 
 For every top the AI also says whether it is tucked in, tucked in at the front or worn untucked, based on its fit and length. That goes into the note of the try-on, so the picture follows it, and can be changed there.
 
 **Style this** on the page of an item opens Style Me with looks around that piece: it is pinned, looks without it are left out, and tapping it again shows the same looks instead of paying for new ones. The page also shows the outfits that were already tried on with the item.
+
+## Store
+
+**Store** in the menu is for clothes you see in a store. The first photo is recognized like that of any new item, and the AI then makes up to 4 looks around the piece with clothes from the wardrobe. Each look can be made into a try-on image. A photo with several pieces asks which one it is about, and a close-up of the fabric can be added.
+
+These clothes and their try-ons are kept in their own table (`store_items`): they don't show up in the wardrobe, search, Style Me or the outfits, and they are not synced or in backups. **I bought it** moves the item to the wardrobe and its try-ons to the outfits; deleting it deletes its pictures.
+
+## Your own details for a model
+
+A model's appearance has room for details of your own next to skin, makeup and expression, such as hair color, glasses or tattoos: what it is about and how it should be. They go into the prompt of new model images and of every try-on, and they win over the presets.
 
 ## Suggest tab
 

@@ -1,80 +1,35 @@
 package io.github.nix18.wardrobe.data.ai
 
 import android.app.Application
-import android.content.Context
-import android.graphics.Bitmap
 import android.os.Looper
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.lifecycle.SavedStateHandle
-import androidx.room.Room
-import androidx.test.core.app.ApplicationProvider
-import io.github.nix18.wardrobe.core.ai.LenientJson
-import io.github.nix18.wardrobe.core.model.AiProviderConfig
-import io.github.nix18.wardrobe.core.model.ApiFormat
-import io.github.nix18.wardrobe.core.model.GarmentType
 import io.github.nix18.wardrobe.core.model.Outfit
-import io.github.nix18.wardrobe.core.model.TryOnPart
-import io.github.nix18.wardrobe.core.model.TryOnSpec
 import io.github.nix18.wardrobe.data.background.BackgroundGenerator
-import io.github.nix18.wardrobe.data.background.BackgroundRepository
-import io.github.nix18.wardrobe.data.catalog.CatalogGenerator
-import io.github.nix18.wardrobe.data.db.AppDatabase
-import io.github.nix18.wardrobe.data.image.ImageStore
 import io.github.nix18.wardrobe.data.pose.PoseDetector
-import io.github.nix18.wardrobe.data.pose.PoseRepository
-import io.github.nix18.wardrobe.data.repo.AiProviderRepository
-import io.github.nix18.wardrobe.data.repo.BodyProfileRepository
-import io.github.nix18.wardrobe.data.repo.DraftImage
-import io.github.nix18.wardrobe.data.repo.GarmentDraft
-import io.github.nix18.wardrobe.data.repo.GarmentRepository
-import io.github.nix18.wardrobe.data.repo.OutfitRepository
-import io.github.nix18.wardrobe.data.repo.PromptRepository
-import io.github.nix18.wardrobe.data.repo.TaxonomyRepository
-import io.github.nix18.wardrobe.data.security.SecretCipher
-import io.github.nix18.wardrobe.data.settings.SettingsRepository
-import io.github.nix18.wardrobe.data.tasks.ImageTaskRunner
 import io.github.nix18.wardrobe.data.tryon.ModelImageGenerator
-import io.github.nix18.wardrobe.data.tryon.TryOnGenerator
+import io.github.nix18.wardrobe.ui.looks.LooksHost
+import io.github.nix18.wardrobe.ui.looks.LooksViewModel
 import io.github.nix18.wardrobe.ui.tryon.TryOnRequests
-import io.github.nix18.wardrobe.data.vector.VectorIndexManager
 import io.github.nix18.wardrobe.ui.garment.GarmentDetailScreen
 import io.github.nix18.wardrobe.ui.garment.GarmentDetailViewModel
 import io.github.nix18.wardrobe.ui.theme.WardrobeTheme
 import io.github.nix18.wardrobe.ui.tryon.TryOnViewModel
 import io.github.nix18.wardrobe.ui.tryon.replaceWearNote
-import java.io.ByteArrayOutputStream
-import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
-import kotlinx.serialization.json.addJsonObject
-import kotlinx.serialization.json.buildJsonObject
-import kotlinx.serialization.json.jsonArray
-import kotlinx.serialization.json.jsonObject
-import kotlinx.serialization.json.jsonPrimitive
-import kotlinx.serialization.json.put
-import kotlinx.serialization.json.putJsonArray
-import kotlinx.serialization.json.putJsonObject
-import mockwebserver3.Dispatcher
-import mockwebserver3.MockResponse
-import mockwebserver3.MockWebServer
-import mockwebserver3.RecordedRequest
-import okhttp3.OkHttpClient
-import org.junit.After
-import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -87,41 +42,9 @@ import org.robolectric.annotation.GraphicsMode
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [36], qualifiers = "en-rUS-w390dp-h844dp-xhdpi", application = Application::class)
-class StyleMeTest {
-    private val context = ApplicationProvider.getApplicationContext<Context>()
-    private val db = Room.inMemoryDatabaseBuilder(context, AppDatabase::class.java).allowMainThreadQueries().build()
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
-    private val server = MockWebServer()
-    private val http = OkHttpClient()
-
-    private val images = ImageStore(context)
-    private val cipher = SecretCipher()
-    private val settings = SettingsRepository(context, cipher)
-    private val taxonomy = TaxonomyRepository(db, db.taxonomyDao(), db.garmentDao())
-    private val providers = AiProviderRepository(db.aiProviderDao(), cipher, settings)
-    private val usage = AiUsageRepository(db.aiUsageDao(), scope)
-    private val index = VectorIndexManager(db.garmentDao(), db.vectorDao(), taxonomy, settings, providers, http, usage, scope)
-    private val garments = GarmentRepository(db, db.garmentDao(), images, taxonomy, index)
-    private val ai = AiService(http, providers, PromptRepository(db.promptOverrideDao()), taxonomy, images, AiLogBuffer(), settings, usage)
-    private fun stylist() = OutfitStylistCoordinator({ ai }, garments, taxonomy, settings)
-
-    private val outfits = OutfitRepository(db.outfitDao(), images)
-    private val catalog = CatalogGenerator(scope, ai, images, garments, settings, ImageTaskRunner(), CloseUpReader(ai, garments))
-
+class StyleMeTest : WithCloset() {
     @get:Rule
     val compose = createComposeRule()
-
-    private val prompts = CopyOnWriteArrayList<String>()
-
-    @Before
-    fun setUp() = server.start()
-
-    @After
-    fun tearDown() {
-        scope.cancel()
-        server.close()
-        db.close()
-    }
 
     @Test
     fun askingForMoreNeverShowsTheSameLookTwice() = runBlocking {
@@ -242,10 +165,14 @@ class StyleMeTest {
             }
         }
         answerWith { closet, _ -> closet.entries.associate { it.value to it.key }.let { ids -> (1..3).map { listOf(ids.getValue("Top 3"), ids.getValue("Bottom $it")) } } }
-        val model = GarmentDetailViewModel(SavedStateHandle(mapOf("id" to shirt.id)), garments, images, taxonomy, catalog, providers, outfits, stylist(), requests)
+        val coordinator = stylist()
+        val page = GarmentDetailViewModel(SavedStateHandle(mapOf("id" to shirt.id)), garments, images, taxonomy, catalog, providers, outfits)
+        val looks = LooksViewModel(ratings, outfits, tryOns, starter, requests, coordinator, taxonomy, providers)
         compose.setContent {
             WardrobeTheme {
-                GarmentDetailScreen(onBack = {}, onEdit = {}, onTryOn = {}, onOpenOutfit = { openedOutfit = it }, onOpenPreparedTryOn = { prepared = true }, viewModel = model)
+                LooksHost(onOpenTryOn = { prepared = true }, onOpenOutfit = {}, onOpenPiece = { _, _ -> }, onOpenAiSettings = {}, viewModel = looks, withConsent = { it() }) {
+                    GarmentDetailScreen(onBack = {}, onEdit = {}, onTryOn = {}, onOpenOutfit = { openedOutfit = it }, viewModel = page)
+                }
             }
         }
         fun shown(text: String) = compose.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty()
@@ -259,12 +186,26 @@ class StyleMeTest {
         compose.onNodeWithText("Style this").performClick()
         val end = System.nanoTime() + 20_000_000_000
         while (!(shown("Look 3") && shown("Top 3 ×"))) {
-            assertTrue(System.nanoTime() < end, "no looks: ${model.stylistState.value}")
+            assertTrue(System.nanoTime() < end, "no looks: ${coordinator.state.value}")
             compose.mainClock.advanceTimeBy(100)
             Thread.sleep(10)
         }
         compose.mainClock.autoAdvance = true
         assertTrue(shown("Front tuck"))
+
+        // The look is rated and queued without leaving it
+        compose.onNodeWithContentDescription("I like this outfit").performClick()
+        compose.waitUntil(20_000) { compose.waitForIdle(); looks.state.value.ratings.values.singleOrNull() == true }
+        compose.onNodeWithText("Add to queue").performClick()
+        compose.waitUntil(20_000) { shown("Set up an image service first.") }
+        runBlocking { addModel() }
+        compose.onNodeWithText("Add to queue").performClick()
+        compose.waitUntil(20_000) { shown("See try-on") }
+        val made = runBlocking { outfits.outfits.await { it.size == 3 } }.first { it.id != "with" && it.id != "without" }
+        assertEquals(setOf(shirt.id), made.garmentIds.filter { it == shirt.id }.toSet())
+        assertEquals("Top 3: only the front tucked in.", made.note)
+        assertTrue(!prepared, "still on the page of the shirt")
+
         compose.onNodeWithText("Try On Selected (2)").performClick()
         compose.waitForIdle()
         assertTrue(prepared)
@@ -273,23 +214,17 @@ class StyleMeTest {
         assertEquals(2, prefill.items.size)
         // The AI said so for the trousers too, which makes no sense
         assertEquals("Top 3: only the front tucked in.", prefill.wearNote)
-        assertEquals(1, prompts.size)
+        assertEquals(1, prompts.count { closetIn(it).isNotEmpty() })
     }
 
     /** The page opens while the look is already waiting, just like after "Try On Selected" in the wardrobe */
     @Test
     fun theTryOnOpensWithTheLookAndItsNote() {
-        val keys = runBlocking { fillCloset(); listOf("Top 1", "Bottom 1", "Top 2").map { name -> garments.getAll().first { it.name == name }.toStylistDeckPieces(taxonomy.current()).single().worn } }
+        val keys = runBlocking { fillCloset(); wornOf("Top 1", "Bottom 1", "Top 2") }
         val requests = TryOnRequests().apply { prefillGarments(keys.take(2), "Top 1: tucked in at the waist.") }
-        val runner = ImageTaskRunner()
-        val closeUps = CloseUpReader(ai, garments)
-        val bodies = BodyProfileRepository(db.bodyProfileDao(), images)
-        val poses = PoseRepository(db.poseTemplateDao(), images)
-        val backgrounds = BackgroundRepository(db.backgroundDao(), images)
-        val tryOns = TryOnGenerator(scope, ai, images, bodies, outfits, garments, taxonomy, poses, backgrounds, runner, closeUps, OutfitTagger(scope, ai, outfits, garments, settings))
         val page = TryOnViewModel(
             context, SavedStateHandle(), bodies, outfits, garments, taxonomy, providers, tryOns, ModelImageGenerator(scope, ai, bodies, images, runner),
-            poses, backgrounds, BackgroundGenerator(scope, ai, images, backgrounds, runner), PoseDetector(images), runner, requests, settings, stylist(),
+            poses, backgrounds, BackgroundGenerator(scope, ai, images, backgrounds, runner), PoseDetector(images), runner, requests, settings, starter,
         )
         fun waitForPieces(vararg names: String) {
             val end = System.nanoTime() + 20_000_000_000
@@ -315,45 +250,5 @@ class StyleMeTest {
         assertEquals("Open coat Tee: out.", replaceWearNote("Open coat Shirt: in.", "Shirt: in.", "Tee: out."))
         assertEquals("Open coat", replaceWearNote("Open coat Shirt: in.", "Shirt: in.", ""))
         assertEquals("My own words", replaceWearNote("My own words", "Shirt: in.", ""))
-    }
-
-    private suspend fun pieceOf(name: String): String =
-        garments.getAll().first { it.name == name }.toStylistDeckPieces(taxonomy.current()).single().key
-
-    private suspend fun fillCloset() {
-        taxonomy.seedDefaultsIfEmpty()
-        providers.save(AiProviderConfig("t", "Text", apiFormat = ApiFormat.CHAT_COMPLETIONS, baseUrl = server.url("/v1").toString(), apiKey = "", model = "test-chat"))
-        val photo = ByteArrayOutputStream().also { Bitmap.createBitmap(60, 80, Bitmap.Config.ARGB_8888).compress(Bitmap.CompressFormat.JPEG, 90, it) }.toByteArray()
-        for (i in 1..4) for ((kind, type) in listOf("Top" to GarmentType.TOP, "Bottom" to GarmentType.PANTS)) {
-            garments.save(
-                GarmentDraft(
-                    name = "$kind $i",
-                    images = listOf(DraftImage.New(images.importBytes(photo))),
-                    tryOn = TryOnSpec(detected = listOf(TryOnPart(type, name = "$kind $i", id = "$kind$i"))),
-                ),
-            )
-        }
-    }
-
-    /** [choose] gets the closet as id to name and the looks the prompt says were already shown */
-    private fun answerWith(choose: (Map<String, String>, Set<Set<String>>) -> List<List<String>>) {
-        server.dispatcher = object : Dispatcher() {
-            override fun dispatch(request: RecordedRequest): MockResponse {
-                val messages = LenientJson.parseToJsonElement(request.body!!.utf8()).jsonObject.getValue("messages").jsonArray
-                val content = messages.last().jsonObject.getValue("content")
-                val prompt = runCatching { content.jsonPrimitive.content }.getOrElse { content.jsonArray.first().jsonObject.getValue("text").jsonPrimitive.content }
-                prompts += prompt
-                val closet = Regex("- id=\"(\\w+)\" \\| name=\"([^\"]+)\"").findAll(prompt).associate { it.groupValues[1] to it.groupValues[2] }
-                val shown = prompt.substringAfter("Already shown:", "").lines().filter { it.trim().startsWith("- g") }.map { it.trim().removePrefix("- ").split(" + ").toSet() }.toSet()
-                val answer = buildJsonObject {
-                    putJsonArray("outfits") {
-                        choose(closet, shown).forEach { look -> addJsonObject { put("title", "Look"); put("garment_ids", look.joinToString(",")); putJsonObject("tuck") { look.forEach { put(it, "half") } } } }
-                    }
-                }
-                return MockResponse.Builder().code(200).body(
-                    buildJsonObject { putJsonArray("choices") { addJsonObject { putJsonObject("message") { put("content", answer.toString()) } } } }.toString(),
-                ).build()
-            }
-        }
     }
 }

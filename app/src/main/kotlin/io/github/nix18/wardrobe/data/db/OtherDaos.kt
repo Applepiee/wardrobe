@@ -93,6 +93,51 @@ interface OutfitDao {
 }
 
 @Dao
+interface OutfitRatingDao {
+    @Query("SELECT * FROM outfit_ratings WHERE deletedAt IS NULL ORDER BY updatedAt DESC")
+    fun observeAll(): Flow<List<OutfitRatingEntity>>
+
+    @Query("SELECT * FROM outfit_ratings WHERE id = :id")
+    suspend fun get(id: String): OutfitRatingEntity?
+
+    @Query("SELECT * FROM outfit_ratings")
+    suspend fun getAllIncludingDeleted(): List<OutfitRatingEntity>
+
+    @Upsert
+    suspend fun upsertAll(ratings: List<OutfitRatingEntity>)
+}
+
+@Dao
+interface OutfitUpgradeDao {
+    @Query("SELECT * FROM outfit_upgrades")
+    fun observeAll(): Flow<List<OutfitUpgrade>>
+
+    @Upsert
+    suspend fun upsertAll(upgrades: List<OutfitUpgrade>)
+
+    @Query("DELETE FROM outfit_upgrades WHERE outfitId IN (:outfitIds)")
+    suspend fun delete(outfitIds: List<String>)
+}
+
+@Dao
+interface StoreItemDao {
+    @Query("SELECT * FROM store_items ORDER BY createdAt DESC")
+    fun observeAll(): Flow<List<StoreItem>>
+
+    @Query("SELECT * FROM store_items WHERE id = :id")
+    suspend fun get(id: String): StoreItem?
+
+    @Query("SELECT * FROM store_items WHERE id IN (:ids)")
+    suspend fun getMany(ids: List<String>): List<StoreItem>
+
+    @Upsert
+    suspend fun upsert(item: StoreItem)
+
+    @Query("DELETE FROM store_items WHERE id = :id")
+    suspend fun delete(id: String)
+}
+
+@Dao
 interface AiProviderDao {
     @Query("SELECT * FROM ai_providers WHERE deletedAt IS NULL ORDER BY sortOrder, createdAt")
     fun observeAll(): Flow<List<AiProviderEntity>>
@@ -178,6 +223,7 @@ interface SyncStampDao {
         UNION ALL SELECT COUNT(*), COALESCE(SUM(updatedAt), 0), COALESCE(SUM(deletedAt), 0) FROM taxonomy
         UNION ALL SELECT COUNT(*), COALESCE(SUM(updatedAt), 0), COALESCE(SUM(deletedAt), 0) FROM body_profiles
         UNION ALL SELECT COUNT(*), COALESCE(SUM(updatedAt), 0), COALESCE(SUM(deletedAt), 0) FROM outfits
+        UNION ALL SELECT COUNT(*), COALESCE(SUM(updatedAt), 0), COALESCE(SUM(deletedAt), 0) FROM outfit_ratings
         UNION ALL SELECT COUNT(*), COALESCE(SUM(updatedAt), 0), COALESCE(SUM(deletedAt), 0) FROM ai_providers
         UNION ALL SELECT COUNT(*), COALESCE(SUM(updatedAt), 0), COALESCE(SUM(deletedAt), 0) FROM prompt_overrides
         UNION ALL SELECT COUNT(*), COALESCE(SUM(updatedAt), 0), COALESCE(SUM(deletedAt), 0) FROM pose_templates

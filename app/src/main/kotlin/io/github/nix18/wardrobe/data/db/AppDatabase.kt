@@ -23,8 +23,11 @@ import androidx.room.TypeConverters
         PoseTemplateEntity::class,
         BackgroundEntity::class,
         AiUsageEntity::class,
+        OutfitRatingEntity::class,
+        OutfitUpgrade::class,
+        StoreItem::class,
     ],
-    version = 15,
+    version = 16,
     exportSchema = true,
 )
 @TypeConverters(Converters::class)
@@ -41,6 +44,9 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun backgroundDao(): BackgroundDao
     abstract fun imageReferenceDao(): ImageReferenceDao
     abstract fun aiUsageDao(): AiUsageDao
+    abstract fun outfitRatingDao(): OutfitRatingDao
+    abstract fun outfitUpgradeDao(): OutfitUpgradeDao
+    abstract fun storeItemDao(): StoreItemDao
 
     companion object {
         const val NAME = "wardrobe.db"

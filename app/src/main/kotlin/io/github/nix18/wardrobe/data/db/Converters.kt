@@ -1,8 +1,11 @@
 package io.github.nix18.wardrobe.data.db
 
 import androidx.room.TypeConverter
+import io.github.nix18.wardrobe.core.ai.AiOutfitProposal
 import io.github.nix18.wardrobe.core.model.ColorAdjust
+import io.github.nix18.wardrobe.core.model.Garment
 import io.github.nix18.wardrobe.core.model.GarmentTags
+import io.github.nix18.wardrobe.core.model.Outfit
 import io.github.nix18.wardrobe.core.model.OutfitTags
 import io.github.nix18.wardrobe.core.model.GarmentType
 import io.github.nix18.wardrobe.core.model.LegacyChinese
@@ -53,6 +56,27 @@ class Converters {
     @TypeConverter
     fun toGarmentSelection(value: String): List<WornGarment> =
         runCatching { AppJson.decodeFromString(ListSerializer(WornGarment.serializer()), value) }.getOrDefault(emptyList())
+
+    @TypeConverter
+    fun fromGarment(value: Garment): String = AppJson.encodeToString(Garment.serializer(), value)
+
+    @TypeConverter
+    fun toGarment(value: String): Garment =
+        runCatching { AppJson.decodeFromString(Garment.serializer(), value) }.getOrDefault(Garment("", createdAt = 0, updatedAt = 0))
+
+    @TypeConverter
+    fun fromLooks(value: List<AiOutfitProposal>): String = AppJson.encodeToString(ListSerializer(AiOutfitProposal.serializer()), value)
+
+    @TypeConverter
+    fun toLooks(value: String): List<AiOutfitProposal> =
+        runCatching { AppJson.decodeFromString(ListSerializer(AiOutfitProposal.serializer()), value) }.getOrDefault(emptyList())
+
+    @TypeConverter
+    fun fromOutfits(value: List<Outfit>): String = AppJson.encodeToString(ListSerializer(Outfit.serializer()), value)
+
+    @TypeConverter
+    fun toOutfits(value: String): List<Outfit> =
+        runCatching { AppJson.decodeFromString(ListSerializer(Outfit.serializer()), value) }.getOrDefault(emptyList())
 
     @TypeConverter
     fun fromTags(value: GarmentTags): String = AppJson.encodeToString(GarmentTags.serializer(), value)

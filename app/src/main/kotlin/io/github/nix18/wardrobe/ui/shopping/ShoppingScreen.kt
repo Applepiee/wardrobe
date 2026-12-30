@@ -68,6 +68,7 @@ import io.github.nix18.wardrobe.ui.components.SectionCard
 import io.github.nix18.wardrobe.ui.components.TagPill
 import io.github.nix18.wardrobe.ui.components.atelier.AtelierBackdrop
 import io.github.nix18.wardrobe.ui.components.formatDate
+import io.github.nix18.wardrobe.ui.looks.StyleMeButton
 import io.github.nix18.wardrobe.ui.theme.extraColors
 import javax.inject.Inject
 import kotlinx.coroutines.flow.SharingStarted
@@ -156,6 +157,10 @@ internal fun ShoppingContent(
             AtelierBackdrop(Modifier.fillMaxWidth()) {
                 CenterAlignedTopAppBar(
                     title = { Text(stringResource(R.string.shopping_title)) },
+                    actions = {
+                        StyleMeButton()
+                        Spacer(Modifier.width(8.dp))
+                    },
                     colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent, scrolledContainerColor = Color.Transparent),
                 )
             }

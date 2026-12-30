@@ -1,5 +1,6 @@
 package io.github.nix18.wardrobe.core.ai
 
+import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
@@ -46,6 +47,7 @@ enum class Tuck {
  * AI 穿搭灵感师推荐的一套完整穿搭组合。
  * 用户可在界面切换不同推荐套系，并自由勾选或取消组合中的任意单品后再送入 AI 试穿。
  */
+@Serializable
 data class AiOutfitProposal(
     val title: String,
     val vibe: String,
@@ -117,9 +119,9 @@ object OutfitInspirationStylist {
         else -> "English"
     }
 
-    fun buildSystemPrompt(languageTag: String): String = """
+    fun buildSystemPrompt(languageTag: String, looks: Int = LOOKS_PER_ROUND): String = """
 You are a warm, tasteful personal wardrobe stylist.
-Your job is to curate $LOOKS_PER_ROUND wearable, flattering outfit combinations strictly from the user's actual closet catalog.
+Your job is to curate $looks wearable, flattering outfit combinations strictly from the user's actual closet catalog.
 
 Rules:
 1. ONLY use exact garment `id` values provided in the closet catalog. Never invent IDs or outside clothes.
@@ -128,7 +130,7 @@ Rules:
    - Order `garment_ids` from inner layer to outer layer (e.g. inner top -> shirt/cardigan -> coat, followed by bottoms, shoes, accessories) so virtual AI try-on layers them naturally.
    - Avoid putting two incompatible one-piece dresses in the same outfit.
 3. If `pinned_ids` are provided, EVERY proposed outfit should include those pinned pieces as the centerpiece and style harmoniously around them.
-4. Give $LOOKS_PER_ROUND genuinely different outfits: vary silhouette, color mood, formality and layering. Never use the same TOP + BOTTOM pair or the same DRESS twice, and use a piece that isn't pinned in at most 2 outfits. Only when the closet is too small for that, give fewer.
+4. Give $looks genuinely different outfits: vary silhouette, color mood, formality and layering. Never use the same TOP + BOTTOM pair or the same DRESS twice, and use a piece that isn't pinned in at most 2 outfits. Only when the closet is too small for that, give fewer.
 5. Use the whole closet, not just the safest pieces. `seen=N` tells how often the user was already shown a piece: build most outfits around pieces without it.
 6. Never repeat an outfit from the "Already shown" list, and don't just swap its shoes, bag or accessories: at least the TOP, the BOTTOM or the DRESS must be different.
 7. Say for EVERY piece with slot=TOP in `tuck` how it is worn at the waist: "in" (tucked in), "half" (only the front tucked in) or "out" (untucked). Decide per outfit from cut, length, fabric, the bottoms and the occasion: fine shirts and slim tops with high-waisted or tailored bottoms usually go in; cropped, boxy or chunky tops, sweatshirts and hoodies usually stay out. Two layered TOPs each get their own. Mention why in a few words in `reason`.
@@ -170,6 +172,8 @@ Rules:
         wish: String,
         pinnedIds: List<String>,
         seen: List<List<String>> = emptyList(),
+        rated: List<RatedLook> = emptyList(),
+        looks: Int = LOOKS_PER_ROUND,
     ): String {
         val cleanWish = wish.trim().ifEmpty { "Everyday outfits that look good, with colors that work well together" }
         val lines = catalogLines(catalog, countOf(seen))
@@ -183,9 +187,9 @@ Rules:
 Styling wish / occasion: $cleanWish$pinBlock
 
 Closet catalog (${catalog.size} items):
-$lines$seenBlock
+$lines$seenBlock${OutfitTaste.promptBlock(rated, catalog, wish)}
 
-Return JSON with $LOOKS_PER_ROUND outfit proposals now.
+Return JSON with $looks outfit proposals now.
 """.trimIndent()
     }
 
@@ -205,6 +209,12 @@ Return JSON with $LOOKS_PER_ROUND outfit proposals now.
         return fresh + proposals.filter { it !in fresh && it.garmentIds.toSet() !in seenLooks }
     }
 
+    /** A look the user disliked doesn't come back, also not with something added to it */
+    fun withoutDisliked(proposals: List<AiOutfitProposal>, rated: List<RatedLook>): List<AiOutfitProposal> {
+        val disliked = rated.filter { !it.liked && it.garmentIds.isNotEmpty() }.map { it.garmentIds }
+        return proposals.filter { look -> disliked.none { look.garmentIds.containsAll(it) } }
+    }
+
     /** Models sometimes forget a pinned piece. Keeps the looks with the most of them, and none without any. */
     fun withPinned(proposals: List<AiOutfitProposal>, pinnedIds: Collection<String>): List<AiOutfitProposal> {
         if (pinnedIds.isEmpty()) return proposals
@@ -214,7 +224,7 @@ Return JSON with $LOOKS_PER_ROUND outfit proposals now.
 
     private val BASE_SLOTS = setOf("TOP", "BOTTOM", "DRESS")
 
-    fun parseProposals(root: JsonObject, validIds: Set<String>): List<AiOutfitProposal> {
+    fun parseProposals(root: JsonObject, validIds: Set<String>, looks: Int = LOOKS_PER_ROUND): List<AiOutfitProposal> {
         val arr = (root["outfits"] ?: root["proposals"] ?: root["recommendations"] ?: root["looks"]) as? JsonArray
             ?: return emptyList()
 
@@ -253,7 +263,7 @@ Return JSON with $LOOKS_PER_ROUND outfit proposals now.
                 garmentIds = filteredIds,
                 tuck = parseTuck(obj["tuck"]).filterKeys { it in idSet },
             )
-            if (proposals.size >= LOOKS_PER_ROUND) break
+            if (proposals.size >= looks) break
         }
         return proposals
     }

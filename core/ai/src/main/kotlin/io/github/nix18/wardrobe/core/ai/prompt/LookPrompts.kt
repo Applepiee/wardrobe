@@ -52,9 +52,17 @@ object LookPrompts {
     /** Lens and image quality */
     const val CAMERA = "a photorealistic fashion lookbook photo taken at eye level with an 85mm portrait-lens look (no wide-angle distortion), the face in sharp focus, clear natural detail"
 
-    /** Makeup, skin and expression */
+    /** Makeup, skin, expression and the user's own details */
     fun look(look: ModelLook, gender: BodyGender): String =
-        listOf(makeup(look.makeup, gender), skin(look.retouch), expression(look.expression)).joinToString("; ", postfix = ".")
+        listOf(makeup(look.makeup, gender), skin(look.retouch), expression(look.expression)).joinToString("; ", postfix = ".") + details(look)
+
+    /** They come from the user, so they win over the presets above; clothes always come from the garment references */
+    private fun details(look: ModelLook): String {
+        val texts = look.details.map { it.text }.filter { it.isNotEmpty() }
+        if (texts.isEmpty()) return ""
+        return " The person also has these features; where they differ from the description above, these count: " +
+            texts.joinToString("; ") + ". They are about the person only and never change the clothing."
+    }
 
     private fun makeup(makeup: Makeup, gender: BodyGender): String {
         val female = gender != BodyGender.MALE

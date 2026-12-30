@@ -1,10 +1,8 @@
 package io.github.nix18.wardrobe.data.ai
 
 import io.github.nix18.wardrobe.core.ai.AiOutfitProposal
-import io.github.nix18.wardrobe.core.model.AnalysisStatus
 import io.github.nix18.wardrobe.core.model.Garment
 import io.github.nix18.wardrobe.core.model.GarmentImage
-import io.github.nix18.wardrobe.core.model.GarmentSummary
 import io.github.nix18.wardrobe.core.model.GarmentType
 import io.github.nix18.wardrobe.core.model.NormalizedRect
 import io.github.nix18.wardrobe.core.model.TaxonomyItem
@@ -14,7 +12,6 @@ import io.github.nix18.wardrobe.core.model.TryOnSlot
 import io.github.nix18.wardrobe.core.model.TryOnSpec
 import io.github.nix18.wardrobe.data.repo.TaxonomySnapshot
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class AiStylistUiStateTest {
@@ -121,25 +118,5 @@ class AiStylistUiStateTest {
         assertEquals("p_skirt", pieces[1].worn.partId)
         assertEquals(TryOnSlot.BOTTOM, pieces[1].slot)
         assertEquals(skirtBox, pieces[1].bbox)
-    }
-
-    @Test
-    fun fallbackSummaryPiecesRespectPartEnabledFlagAndExcludeNonWearable() {
-        val summaryWithDisabledAllParts = GarmentSummary(
-            id = "g_disabled_parts",
-            name = "禁用单品汇总",
-            categoryIds = listOf("cat_top"),
-            locationId = null,
-            thumbName = "thumbs/look1.jpg",
-            favorite = false,
-            primaryColor = null,
-            aiStatus = AnalysisStatus.DONE,
-            createdAt = 0,
-            updatedAt = 0,
-            parts = listOf(
-                TryOnPart(id = "p1", type = GarmentType.TOP, name = "上衣", enabled = false),
-            ),
-        )
-        assertTrue(summaryWithDisabledAllParts.toFallbackDeckPieces(taxonomy).isEmpty())
     }
 }

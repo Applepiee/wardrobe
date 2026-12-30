@@ -55,7 +55,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -80,6 +79,11 @@ import io.github.nix18.wardrobe.ui.components.AppTextField
 import io.github.nix18.wardrobe.ui.components.GarmentPartImage
 import io.github.nix18.wardrobe.ui.components.TagPill
 import io.github.nix18.wardrobe.ui.components.localizedNames
+import io.github.nix18.wardrobe.ui.looks.QueueButton
+import io.github.nix18.wardrobe.ui.looks.QueueRequest
+import io.github.nix18.wardrobe.ui.looks.RateButtons
+import io.github.nix18.wardrobe.ui.looks.labelRes
+import io.github.nix18.wardrobe.ui.looks.wearNote
 import io.github.nix18.wardrobe.ui.theme.extraColors
 import kotlinx.coroutines.launch
 import kotlin.random.Random
@@ -87,90 +91,6 @@ import kotlin.random.Random
 enum class OutfitDeckMode {
     AI_STYLIST,
     CARD_FLIP,
-}
-
-/**
- * 衣柜首页顶部「AI 灵感搭配 & 随心翻牌」水彩拼贴入口卡。
- */
-@Composable
-fun TodayInspirationBanner(
-    onOpenDeck: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val extra = MaterialTheme.extraColors
-    val bannerShape = RoundedCornerShape(19.dp)
-    Surface(
-        modifier = modifier
-            .fillMaxWidth()
-            .tactileClickable(
-                preset = TactilePreset.SoftCard,
-                role = Role.Button,
-                clipShape = bannerShape,
-                onClick = onOpenDeck,
-            )
-            .atelierFrame(
-                color = extra.starAmber.copy(alpha = 0.36f),
-                inset = 4.5.dp,
-                cornerRadius = 15.dp,
-                strokeWidth = 0.85.dp,
-            ),
-        shape = bannerShape,
-        color = extra.card,
-        border = BorderStroke(0.8.dp, MaterialTheme.colorScheme.outlineVariant),
-    ) {
-        Row(
-            Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 12.dp, vertical = 10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Image(
-                painter = painterResource(R.drawable.ill_ootd_moodboard),
-                contentDescription = null,
-                contentScale = ContentScale.Crop,
-                modifier = Modifier
-                    .size(56.dp, 44.dp)
-                    .clip(RoundedCornerShape(10.dp))
-                    .border(0.8.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(10.dp)),
-            )
-            Spacer(Modifier.width(10.dp))
-            Column(Modifier.weight(1f)) {
-                Text(
-                    text = stringResource(R.string.v2_today_banner_title),
-                    style = MaterialTheme.typography.titleSmall.copy(fontSize = 14.5.sp),
-                    color = MaterialTheme.colorScheme.onSurface,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                Text(
-                    text = stringResource(R.string.v2_today_banner_sub),
-                    style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.5.sp, lineHeight = 16.sp),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-            Spacer(Modifier.width(8.dp))
-            Surface(
-                shape = CircleShape,
-                color = extra.brand,
-                contentColor = MaterialTheme.colorScheme.onPrimary,
-            ) {
-                Row(
-                    Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    AppIcon(R.drawable.ic_sparkle, null, size = 14.dp)
-                    Spacer(Modifier.width(4.dp))
-                    Text(
-                        text = stringResource(R.string.v2_today_banner_cta),
-                        fontSize = 12.5.sp,
-                        fontWeight = FontWeight.SemiBold,
-                    )
-                }
-            }
-        }
-    }
 }
 
 private data class DealtOutfitSpread(
@@ -590,9 +510,9 @@ internal fun AiStylistDeckBody(
 
         val resolvedItems = activeProposal.garmentIds.mapNotNull { pieceByKey[it] }
         val checkedSet = stylistState.activeCheckedIds.toSet()
-        val selectedWornList = resolvedItems.filter { it.key in checkedSet }.map { it.worn }
-        val wearNote = resolvedItems.filter { it.key in checkedSet }
-            .mapNotNull { piece -> activeProposal.tuck[piece.key]?.let { stringResource(it.noteRes, piece.name.take(40)) } }.joinToString(" ")
+        val selectedItems = resolvedItems.filter { it.key in checkedSet }
+        val selectedWornList = selectedItems.map { it.worn }
+        val wearNote = activeProposal.wearNote(selectedItems)
 
         Surface(
             modifier = Modifier
@@ -660,6 +580,7 @@ internal fun AiStylistDeckBody(
                         color = extra.brand,
                         modifier = Modifier.weight(1f),
                     )
+                    RateButtons(selectedItems.map { it.key }, occasion = stylistState.proposalsWish)
                     if (selectedWornList.size < resolvedItems.size) {
                         Text(
                             text = stringResource(R.string.v2_stylist_select_all),
@@ -732,24 +653,10 @@ internal fun AiStylistDeckBody(
                 overflow = TextOverflow.Ellipsis,
             )
         }
+        QueueButton(QueueRequest(selectedWornList, selectedItems.joinToString(" + ") { it.name }, wearNote), Modifier.fillMaxWidth())
     }
     }
 }
-
-private val Tuck.labelRes: Int
-    get() = when (this) {
-        Tuck.IN -> R.string.tuck_in
-        Tuck.HALF -> R.string.tuck_half
-        Tuck.OUT -> R.string.tuck_out
-    }
-
-/** For the note of the try-on, which the image model follows */
-private val Tuck.noteRes: Int
-    get() = when (this) {
-        Tuck.IN -> R.string.tuck_in_note
-        Tuck.HALF -> R.string.tuck_half_note
-        Tuck.OUT -> R.string.tuck_out_note
-    }
 
 @Composable
 private fun AiStylistGarmentCard(
@@ -1167,6 +1074,8 @@ private fun CardFlipDeckBody(
             )
         }
     }
+    val chosenNames = listOfNotNull(current.topOrDress, current.bottom, current.extraPiece).filter { it.worn in chosenFlipWorn }
+    QueueButton(QueueRequest(chosenFlipWorn, chosenNames.joinToString(" + ") { it.name }), Modifier.fillMaxWidth())
     }
 }
 

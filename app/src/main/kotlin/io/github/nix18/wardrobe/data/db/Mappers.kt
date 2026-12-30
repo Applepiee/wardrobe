@@ -1,5 +1,6 @@
 package io.github.nix18.wardrobe.data.db
 
+import io.github.nix18.wardrobe.core.model.OutfitRating
 import io.github.nix18.wardrobe.data.image.thumbPathOf
 import io.github.nix18.wardrobe.core.model.BodyProfile
 import io.github.nix18.wardrobe.core.model.Garment
@@ -250,6 +251,10 @@ fun Outfit.toEntity() = OutfitEntity(
     updatedAt = updatedAt,
     deletedAt = deletedAt,
 )
+
+fun OutfitRatingEntity.toDomain() = OutfitRating(id, pieces, liked, occasion, createdAt, updatedAt, deletedAt)
+
+fun OutfitRating.toEntity() = OutfitRatingEntity(id, pieces, liked, occasion, createdAt, updatedAt, deletedAt)
 
 /** 骨骼数据无法解析（如更新版本写入的格式）时返回 null */
 fun PoseTemplateEntity.toDomain(): PoseTemplate? = runCatching {

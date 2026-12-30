@@ -3,6 +3,8 @@ package io.github.nix18.wardrobe.data.db
 import androidx.room.Dao
 import androidx.room.Query
 import androidx.room.Transaction
+import io.github.nix18.wardrobe.core.model.Garment
+import io.github.nix18.wardrobe.core.model.Outfit
 import io.github.nix18.wardrobe.core.model.WornGarment
 
 /** 本地文件生命周期的唯一引用清单，避免新增图片类型后被启动清理误删。 */
@@ -30,9 +32,18 @@ interface ImageReferenceDao {
     @Query("SELECT garmentSelection FROM outfits WHERE deletedAt IS NULL")
     suspend fun outfitSelections(): List<OutfitSelectionRow>
 
+    @Query("SELECT garment, tryOns FROM store_items")
+    suspend fun storeItems(): List<StoreFilesRow>
+
     @Transaction
-    suspend fun all(): List<String> = entityFiles() + outfitSelections().flatMap { row -> row.garmentSelection.mapNotNull { it.sourceFile } }
+    suspend fun all(): List<String> = entityFiles() + outfitSelections().flatMap { row -> row.garmentSelection.mapNotNull { it.sourceFile } } +
+        storeItems().flatMap { it.files }
 
 }
 
 data class OutfitSelectionRow(val garmentSelection: List<WornGarment>)
+
+data class StoreFilesRow(val garment: Garment, val tryOns: List<Outfit>) {
+    val files: List<String>
+        get() = garment.images.flatMap { it.files + it.thumbName } + tryOns.flatMap { o -> o.imageFiles + o.garmentSelection.mapNotNull { it.sourceFile } }
+}

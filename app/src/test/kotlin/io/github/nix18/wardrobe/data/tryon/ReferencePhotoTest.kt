@@ -39,6 +39,7 @@ import io.github.nix18.wardrobe.data.repo.PromptRepository
 import io.github.nix18.wardrobe.data.repo.TaxonomyRepository
 import io.github.nix18.wardrobe.data.security.SecretCipher
 import io.github.nix18.wardrobe.data.settings.SettingsRepository
+import io.github.nix18.wardrobe.data.store.StoreRepository
 import io.github.nix18.wardrobe.data.tasks.ImageTaskRunner
 import io.github.nix18.wardrobe.data.vector.VectorIndexManager
 import java.io.ByteArrayOutputStream
@@ -104,7 +105,7 @@ class ReferencePhotoTest {
     private val catalog = CatalogGenerator(scope, ai, images, garments, settings, runner, closeUps)
     private val tagger = OutfitTagger(scope, ai, outfits, garments, settings)
     private val tryOns = TryOnGenerator(
-        scope, ai, images, bodies, outfits, garments, taxonomy,
+        scope, ai, images, bodies, outfits, garments, StoreRepository(db.storeItemDao(), images), taxonomy,
         PoseRepository(db.poseTemplateDao(), images), BackgroundRepository(db.backgroundDao(), images), runner, closeUps, tagger,
     )
 

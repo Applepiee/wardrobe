@@ -4,7 +4,6 @@ import io.github.nix18.wardrobe.ui.components.formatUsd
 import android.net.Uri
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -21,7 +20,6 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.staggeredgrid.LazyVerticalStaggeredGrid
 import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridCells
-import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridItemSpan
 import androidx.compose.foundation.lazy.staggeredgrid.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Button
@@ -47,7 +45,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
@@ -60,9 +57,6 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.nix18.wardrobe.R
 import io.github.nix18.wardrobe.core.model.GarmentSummary
-import io.github.nix18.wardrobe.core.model.WornGarment
-import io.github.nix18.wardrobe.data.ai.AiStylistUiState
-import io.github.nix18.wardrobe.data.ai.toFallbackDeckPieces
 import io.github.nix18.wardrobe.data.tasks.ImportProgress
 import io.github.nix18.wardrobe.ui.components.AppBottomSheet
 import io.github.nix18.wardrobe.ui.components.AppIcon
@@ -78,12 +72,11 @@ import io.github.nix18.wardrobe.ui.components.localizedName
 import io.github.nix18.wardrobe.ui.components.atelier.AtelierBackdrop
 import io.github.nix18.wardrobe.ui.components.atelier.BreezeContentSwitch
 import io.github.nix18.wardrobe.ui.components.atelier.LookbookWardrobeView
-import io.github.nix18.wardrobe.ui.components.atelier.OutfitDeckSheet
 import io.github.nix18.wardrobe.ui.components.atelier.TactilePreset
-import io.github.nix18.wardrobe.ui.components.atelier.TodayInspirationBanner
 import io.github.nix18.wardrobe.ui.components.atelier.tactileClickable
 import io.github.nix18.wardrobe.ui.components.atelier.wardrobeTapGustCanvas
 import io.github.nix18.wardrobe.ui.components.rememberImagePickers
+import io.github.nix18.wardrobe.ui.looks.StyleMeButton
 import io.github.nix18.wardrobe.ui.theme.extraColors
 
 enum class WardrobeViewMode {
@@ -105,19 +98,15 @@ fun WardrobeScreen(
     onOpenAiSettings: () -> Unit,
     onOpenTasks: () -> Unit,
     onOpenDrawer: () -> Unit,
-    onOpenPiece: (String, String?) -> Unit = { id, _ -> onOpenGarment(id) },
-    onOpenTryOn: () -> Unit = {},
     viewModel: WardrobeViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
-    val stylistState by viewModel.stylistState.collectAsStateWithLifecycle()
     val importProgress by viewModel.importProgress.collectAsStateWithLifecycle()
     val message by viewModel.messages.collectAsStateWithLifecycle()
     val failedAnalysis by viewModel.failedAnalysis.collectAsStateWithLifecycle()
     val notice by viewModel.notice.collectAsStateWithLifecycle()
     val drawing by viewModel.drawing.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
-    val languageTag = LocalConfiguration.current.locales[0]?.toLanguageTag().orEmpty().ifBlank { "en" }
 
     LaunchedEffect(message) {
         message?.let {
@@ -128,7 +117,6 @@ fun WardrobeScreen(
 
     WardrobeContent(
         state = state,
-        stylistState = stylistState,
         importProgress = importProgress,
         failedAnalysis = failedAnalysis,
         notice = notice,
@@ -136,7 +124,6 @@ fun WardrobeScreen(
         snackbar = snackbar,
         actions = WardrobeActions(
             onOpenGarment = onOpenGarment,
-            onOpenPiece = onOpenPiece,
             onAddWithImages = onAddWithImages,
             onOpenSearch = onOpenSearch,
             onOpenAiSettings = onOpenAiSettings,
@@ -152,23 +139,12 @@ fun WardrobeScreen(
             onCreateThumbnails = viewModel::createThumbnails,
             onCloseThumbnailOffer = viewModel::closeThumbnailOffer,
             onBatchImport = viewModel::batchImport,
-            onStylistWishChange = viewModel::setStylistWish,
-            onGenerateAiOutfits = { wish -> viewModel.generateAiOutfits(wish, languageTag) },
-            onSelectStylistProposal = viewModel::selectStylistProposal,
-            onToggleStylistGarment = viewModel::toggleStylistGarment,
-            onSelectAllStylistGarments = viewModel::selectAllStylistGarments,
-            onTogglePinStylistGarment = viewModel::togglePinStylistGarment,
-            onSendToTryOn = { items, wearNote ->
-                viewModel.prefillTryOn(items, wearNote)
-                onOpenTryOn()
-            },
         ),
     )
 }
 
 internal class WardrobeActions(
     val onOpenGarment: (String) -> Unit = {},
-    val onOpenPiece: (String, String?) -> Unit = { id, _ -> onOpenGarment(id) },
     val onAddWithImages: (List<String>) -> Unit = {},
     val onOpenSearch: () -> Unit = {},
     val onOpenAiSettings: () -> Unit = {},
@@ -184,13 +160,6 @@ internal class WardrobeActions(
     val onCreateThumbnails: () -> Unit = {},
     val onCloseThumbnailOffer: () -> Unit = {},
     val onBatchImport: (List<Uri>) -> Unit = {},
-    val onStylistWishChange: (String) -> Unit = {},
-    val onGenerateAiOutfits: (String?) -> Unit = {},
-    val onSelectStylistProposal: (Int) -> Unit = {},
-    val onToggleStylistGarment: (String) -> Unit = {},
-    val onSelectAllStylistGarments: () -> Unit = {},
-    val onTogglePinStylistGarment: (String) -> Unit = {},
-    val onSendToTryOn: (List<WornGarment>, String) -> Unit = { _, _ -> },
 )
 
 @Composable
@@ -200,20 +169,13 @@ internal fun WardrobeContent(
     failedAnalysis: Int,
     snackbar: SnackbarHostState,
     actions: WardrobeActions,
-    stylistState: AiStylistUiState = AiStylistUiState(),
     notice: WardrobeNotice? = null,
     drawing: Set<String> = emptySet(),
 ) {
     var showFilters by remember { mutableStateOf(false) }
-    var showOutfitDeck by rememberSaveable { mutableStateOf(false) }
     var viewMode by rememberSaveable { mutableStateOf(WardrobeViewMode.GALLERY) }
     val singlePickers = rememberImagePickers { uris -> actions.onAddWithImages(uris.map { it.toString() }) }
     val batchPickers = rememberImagePickers(maxItems = 50) { uris -> actions.onBatchImport(uris) }
-
-    val effectiveDeckPieces = remember(state.deckPieces, state.garments, state.taxonomy) {
-        state.deckPieces ?: state.garments.flatMap { it.toFallbackDeckPieces(state.taxonomy) }
-    }
-    val canOpenDeck = effectiveDeckPieces.size >= 2 || state.garments.size >= 2
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
@@ -341,16 +303,6 @@ internal fun WardrobeContent(
                                 selectedCategoryId = state.filters.categoryId,
                                 onOpenGarment = actions.onOpenGarment,
                                 onToggleFavorite = actions.onToggleFavorite,
-                                headerItem = if (canOpenDeck) {
-                                    {
-                                        TodayInspirationBanner(
-                                            onOpenDeck = { showOutfitDeck = true },
-                                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
-                                        )
-                                    }
-                                } else {
-                                    null
-                                },
                             )
                             WardrobeViewMode.GALLERY -> LazyVerticalStaggeredGrid(
                                 columns = StaggeredGridCells.Adaptive(minSize = 160.dp),
@@ -359,13 +311,6 @@ internal fun WardrobeContent(
                                 verticalItemSpacing = 10.dp,
                                 modifier = Modifier.fillMaxSize(),
                             ) {
-                                if (canOpenDeck) {
-                                    item(key = "today_inspiration", span = StaggeredGridItemSpan.FullLine) {
-                                        TodayInspirationBanner(
-                                            onOpenDeck = { showOutfitDeck = true },
-                                        )
-                                    }
-                                }
                                 items(state.garments, key = { it.id }) { garment ->
                                     val subtitle = listOfNotNull(
                                         state.taxonomy.localizedCategorySummary(garment, state.filters.categoryId),
@@ -387,34 +332,6 @@ internal fun WardrobeContent(
                 }
             }
         }
-    }
-
-    if (showOutfitDeck) {
-        OutfitDeckSheet(
-            pieces = effectiveDeckPieces,
-            taxonomy = state.taxonomy,
-            aiConfigured = state.aiConfigured,
-            stylistState = stylistState,
-            onStylistWishChange = actions.onStylistWishChange,
-            onGenerateAiOutfits = actions.onGenerateAiOutfits,
-            onSelectProposal = actions.onSelectStylistProposal,
-            onToggleStylistGarment = actions.onToggleStylistGarment,
-            onSelectAllStylistGarments = actions.onSelectAllStylistGarments,
-            onTogglePinGarment = actions.onTogglePinStylistGarment,
-            onOpenAiSettings = {
-                showOutfitDeck = false
-                actions.onOpenAiSettings()
-            },
-            onDismiss = { showOutfitDeck = false },
-            onOpenPiece = { id, partId ->
-                showOutfitDeck = false
-                actions.onOpenPiece(id, partId)
-            },
-            onSendToTryOn = { items, wearNote ->
-                showOutfitDeck = false
-                actions.onSendToTryOn(items, wearNote)
-            },
-        )
     }
 
     if (showFilters) {
@@ -471,6 +388,7 @@ internal fun WardrobeHeader(
                     )
                 }
 
+                StyleMeButton()
                 val favoritesOnly = state.filters.favoritesOnly
                 IconToggleButton(checked = favoritesOnly, onCheckedChange = onFavoritesOnly) {
                     AppIcon(

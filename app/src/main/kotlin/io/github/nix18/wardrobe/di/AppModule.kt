@@ -16,8 +16,11 @@ import io.github.nix18.wardrobe.data.db.BodyProfileDao
 import io.github.nix18.wardrobe.data.db.GarmentDao
 import io.github.nix18.wardrobe.data.db.Migrations
 import io.github.nix18.wardrobe.data.db.OutfitDao
+import io.github.nix18.wardrobe.data.db.OutfitRatingDao
+import io.github.nix18.wardrobe.data.db.OutfitUpgradeDao
 import io.github.nix18.wardrobe.data.db.PoseTemplateDao
 import io.github.nix18.wardrobe.data.db.PromptOverrideDao
+import io.github.nix18.wardrobe.data.db.StoreItemDao
 import io.github.nix18.wardrobe.data.db.SyncStampDao
 import io.github.nix18.wardrobe.data.db.TaxonomyDao
 import io.github.nix18.wardrobe.data.db.VectorDao
@@ -52,6 +55,12 @@ object AppModule {
     @Provides fun bodyProfileDao(db: AppDatabase): BodyProfileDao = db.bodyProfileDao()
 
     @Provides fun outfitDao(db: AppDatabase): OutfitDao = db.outfitDao()
+
+    @Provides fun outfitRatingDao(db: AppDatabase): OutfitRatingDao = db.outfitRatingDao()
+
+    @Provides fun outfitUpgradeDao(db: AppDatabase): OutfitUpgradeDao = db.outfitUpgradeDao()
+
+    @Provides fun storeItemDao(db: AppDatabase): StoreItemDao = db.storeItemDao()
 
     @Provides fun aiProviderDao(db: AppDatabase): AiProviderDao = db.aiProviderDao()
 

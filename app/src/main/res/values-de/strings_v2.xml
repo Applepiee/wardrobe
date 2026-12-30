@@ -5,9 +5,6 @@
     <string name="v2_view_gallery">Galerie</string>
     <string name="v2_view_lookbook">Album</string>
     <string name="v2_lookbook_unassigned">Atelier Collection</string>
-    <string name="v2_today_banner_title">KI-Stylist &amp; Karten</string>
-    <string name="v2_today_banner_sub">Outfits nach Anlass kombinieren &amp; direkt anprobieren</string>
-    <string name="v2_today_banner_cta">Stylen</string>
     <string name="v2_deck_title">Outfit-Ideen &amp; Karten</string>
     <string name="v2_stylist_tab_ai">✨ KI-Stylist</string>
     <string name="v2_stylist_tab_flip">🎴 3D-Karten</string>
@@ -33,7 +30,6 @@
     <string name="v2_stylist_no_ai_flip_btn">Play Card Flip first ›</string>
     <string name="v2_stylist_err_few_items">Add at least 2 wearable garments first.</string>
     <string name="v2_stylist_err_empty_result">No combo found — try another wish or retry.</string>
-    <string name="v2_tryon_ai_stylist_btn">KI-Stylist</string>
     <string name="v2_deck_include_tryon">Try on</string>
     <string name="v2_deck_mood_any">Surprise</string>
     <string name="v2_deck_mood_work">Work</string>
