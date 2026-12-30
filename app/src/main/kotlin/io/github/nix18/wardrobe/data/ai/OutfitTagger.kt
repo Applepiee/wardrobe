@@ -85,7 +85,7 @@ class OutfitTagger @Inject constructor(
 
     /** The pieces in words: a picture doesn't show how warm the fabric is */
     private suspend fun piecesOf(outfit: Outfit, finder: PieceFinder): List<OutfitPiece> {
-        val records = garments.getMany(outfit.garmentIds).associateBy { it.id }
+        val records = garments.getMany(outfit.worn.map { it.garmentId }.distinct()).associateBy { it.id }
         return outfit.worn.mapNotNull { worn ->
             val garment = records[worn.garmentId]
             val name = worn.snapshot?.name?.ifBlank { null } ?: garment?.displayName ?: return@mapNotNull null
