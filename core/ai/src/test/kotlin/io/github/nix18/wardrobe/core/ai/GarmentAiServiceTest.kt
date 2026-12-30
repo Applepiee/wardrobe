@@ -72,6 +72,21 @@ class GarmentAiServiceTest {
         GarmentAiService(OkHttpClient(), PromptResolver(overrides))
 
     @Test
+    fun lookAtPhoto_tellsCloseUpsFromOtherPhotos() = runTest {
+        server.enqueue(reply("""{"close_up": true, "texture": "  Fine\n herringbone, brushed. "}"""))
+        assertEquals(PhotoLook(true, "Fine herringbone, brushed."), service().lookAtPhoto(config(), image, image, "Coat"))
+        val sent = server.takeRequest().body!!.utf8()
+        assertTrue("Photo A shows the item “Coat”" in sent)
+        assertEquals(2, Regex("data:image/").findAll(sent).count())
+
+        server.enqueue(reply("""{"close_up": false, "texture": "the back of a coat"}"""))
+        assertEquals(PhotoLook(false, ""), service().lookAtPhoto(config(), image, image, "Coat"))
+
+        assertFailsWith<AiException> { service().lookAtPhoto(config(vision = false), image, image, "Coat") }
+        assertEquals(2, server.requestCount)
+    }
+
+    @Test
     fun analyze_mapsCategoryAndStylesToUserOptions() = runTest {
         server.enqueue(
             reply(

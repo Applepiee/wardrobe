@@ -50,18 +50,25 @@ import coil3.request.allowHardware
 import io.github.nix18.wardrobe.R
 import io.github.nix18.wardrobe.core.ai.AiFeature
 import io.github.nix18.wardrobe.core.ai.ShoppingSuggestion
+import io.github.nix18.wardrobe.core.domain.PhotoColors
 import io.github.nix18.wardrobe.core.model.AiProviderConfig
 import io.github.nix18.wardrobe.core.model.ApiFormat
+import io.github.nix18.wardrobe.core.model.ColorAdjust
 import io.github.nix18.wardrobe.core.model.WornGarment
 import io.github.nix18.wardrobe.data.ai.ShoppingState
 import io.github.nix18.wardrobe.data.ai.StylistDeckPiece
 import io.github.nix18.wardrobe.data.catalog.CatalogJob
 import io.github.nix18.wardrobe.data.db.AiUsageEntity
 import io.github.nix18.wardrobe.data.db.AiUsageTotal
+import io.github.nix18.wardrobe.data.repo.DraftImage
 import io.github.nix18.wardrobe.data.settings.AppSettings
 import io.github.nix18.wardrobe.data.tryon.StepState
 import io.github.nix18.wardrobe.ui.garment.CatalogThumbnail
 import io.github.nix18.wardrobe.ui.garment.CatalogThumbnailCard
+import io.github.nix18.wardrobe.ui.garment.PhotoColorPage
+import io.github.nix18.wardrobe.ui.garment.PhotoStrip
+import io.github.nix18.wardrobe.ui.garment.Preview
+import io.github.nix18.wardrobe.ui.garment.photoActions
 import io.github.nix18.wardrobe.ui.shopping.ShoppingContent
 import io.github.nix18.wardrobe.ui.shopping.ShoppingUiState
 import io.github.nix18.wardrobe.ui.usage.CheaperModel
@@ -770,6 +777,54 @@ class ScreenshotTest {
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             GarmentDetailContent(garment = sampleGarment(), taxonomy = taxonomy, thumbnail = CatalogThumbnail("thumbs/tee.jpg"))
         }
+    }
+
+    /** The sample photo as it would look under a yellow lamp */
+    private fun yellowPhoto(): Bitmap {
+        val good = BitmapFactory.decodeFile(File(context.filesDir, "thumbs/shirt.jpg").path)
+        val copy = Bitmap.createBitmap(good.width, good.height, Bitmap.Config.ARGB_8888)
+        val paint = android.graphics.Paint().apply { colorFilter = android.graphics.ColorMatrixColorFilter(PhotoColors.matrix(ColorAdjust(0.45f, -0.1f))) }
+        android.graphics.Canvas(copy).drawBitmap(good, 0f, 0f, paint)
+        return copy
+    }
+
+    @Composable
+    private fun ColorEditor(adjust: ColorAdjust) =
+        PhotoColorPage(Preview.Ready(yellowPhoto()), adjust, others = 1, onApply = { _, _ -> }, onDismiss = {})
+
+    @Test
+    fun photoColorsBefore() = shoot("photo-colors-before", ThemeMode.LIGHT) { ColorEditor(ColorAdjust()) }
+
+    @Test
+    fun photoColorsAfter() = shoot("photo-colors-after", ThemeMode.LIGHT) { ColorEditor(ColorAdjust(-0.45f, 0.1f)) }
+
+    @Test
+    fun photoColorsDark() = shoot("photo-colors-dark", ThemeMode.DARK) { ColorEditor(ColorAdjust(-0.45f, 0.1f, 0.2f)) }
+
+    @Test
+    fun photoStrip() = shoot("photo-strip", ThemeMode.LIGHT) {
+        val photos = sampleGarment().images.take(2)
+        Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+            SubPageTopBar("Edit item", onBack = {})
+            PhotoStrip(
+                images = listOf(DraftImage.Existing(photos[0]), DraftImage.Existing(photos[1].copy(closeUp = true, texture = "Fine, soft twill weave with a slight sheen and flat double stitching."))),
+                importing = false, onRemove = {}, onMakeCover = {}, onCamera = {}, onGallery = {},
+            )
+        }
+    }
+
+    @Test
+    fun photoActions() = shoot("photo-actions", ThemeMode.LIGHT) {
+        val photos = sampleGarment().images.take(2)
+        ActionSheetContent(photoActions(
+            DraftImage.Existing(photos[1].copy(closeUp = true, originalFile = "images/a.jpg")), photos.map { DraftImage.Existing(it) },
+            {}, {}, { _, _ -> }, {}, {},
+        ), null) {}
+    }
+
+    @Test
+    fun garmentFixColors() = shoot("garment-fix-colors", ThemeMode.LIGHT) {
+        GarmentDetailContent(garment = sampleGarment().let { it.copy(tags = it.tags.with(TagDimension.FIT, listOf("loose"))) }, taxonomy = taxonomy, onFixColors = {}, onFit = {})
     }
 
     @Test

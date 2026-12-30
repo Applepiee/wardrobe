@@ -107,7 +107,13 @@ class RoomSyncSource @Inject constructor(
     override suspend fun applyRecords(records: List<SyncRecord>) {
         val byType = records.groupBy { it.type }
         val taxonomyItems = byType[TYPE_TAXONOMY].decodeAll(TaxonomyItem.serializer())
-        val images = byType[TYPE_IMAGE].decodeAll(GarmentImage.serializer())
+        // Apps without photo editing and close-ups leave these keys out: keep ours then
+        val legacyImages = byType[TYPE_IMAGE].orEmpty().filter { (it.payload as? JsonObject)?.containsKey("texture") == false }.mapTo(HashSet()) { it.id }
+        val localImages = if (legacyImages.isEmpty()) emptyMap() else garmentDao.getAllImagesIncludingDeleted().associateBy { it.id }
+        val images = byType[TYPE_IMAGE].decodeAll(GarmentImage.serializer()).map { incoming ->
+            val local = localImages[incoming.id]?.toDomain()?.takeIf { incoming.id in legacyImages && it.fileName == incoming.fileName } ?: return@map incoming
+            incoming.copy(originalFile = local.originalFile, adjust = local.adjust, closeUp = local.closeUp, texture = local.texture)
+        }
         // 新版本总会写出 look；没有这个键的是旧版本上传的记录
         val legacyBodies = byType[TYPE_BODY].orEmpty().filter { (it.payload as? JsonObject)?.containsKey("look") == false }.mapTo(HashSet()) { it.id }
         val bodies = byType[TYPE_BODY].decodeAll(BodyProfile.serializer()).map { incoming ->
@@ -195,6 +201,7 @@ class RoomSyncSource @Inject constructor(
         }
         // 其他设备删除的图片，本地文件也一并清理
         imageStore.delete(images.filter { it.deletedAt != null }.flatMap { listOf(it.fileName, it.thumbName) })
+        imageStore.deleteWithThumbs(images.filter { it.deletedAt != null }.mapNotNull { it.originalFile })
         imageStore.deleteWithThumbs(staleFiles)
 
         imageStore.deleteWithThumbs(stalePoseFiles + staleBackgroundFiles + staleCatalogFiles)
@@ -311,7 +318,7 @@ class RoomSyncSource @Inject constructor(
         .filter { it.deletedAt == null }
         .flatMap { record ->
             val fields = when (record.type) {
-                TYPE_IMAGE -> listOf("fileName")
+                TYPE_IMAGE -> listOf("fileName", "originalFile")
                 TYPE_GARMENT -> listOf("catalogImage")
                 TYPE_BODY -> listOf("sourceImage", "frontImage", "sideImage", "backImage", "headImage")
                 TYPE_OUTFIT -> listOf("frontImage", "sideImage", "backImage")
@@ -339,7 +346,10 @@ class RoomSyncSource @Inject constructor(
         val pairs = LinkedHashMap<String, String>()
         garmentDao.getAllImagesIncludingDeleted()
             .filter { it.deletedAt == null }
-            .forEach { pairs.putIfAbsent(it.fileName, it.thumbName) }
+            .forEach { image ->
+                pairs.putIfAbsent(image.fileName, image.thumbName)
+                image.originalFile?.let { pairs.putIfAbsent(it, imageStore.thumbOf(it)) }
+            }
         val generated = bodyDao.getAllIncludingDeleted().filter { it.deletedAt == null }.flatMap { it.toDomain().imageFiles } +
             outfitDao.getAllIncludingDeleted().filter { it.deletedAt == null }.flatMap { it.toDomain().let { o -> o.imageFiles + o.garmentSelection.mapNotNull { w -> w.sourceFile } } }
         val posePhotos = poseDao.getAllIncludingDeleted().filter { it.deletedAt == null }.mapNotNull { it.sourceImage }

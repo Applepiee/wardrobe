@@ -66,6 +66,10 @@ enum class TryOnSlot(val label: String) {
     HAT("Hat"),
     ACCESSORY("Accessory"),
     NONE("None"),
+    ;
+
+    /** Clothes can be tight or loose; shoes, hats and bags can't */
+    val hasFit: Boolean get() = this == TOP || this == OUTER || this == BOTTOM || this == DRESS
 }
 
 /** 归一化矩形（0..1），用于标记照片中衣物的位置 */

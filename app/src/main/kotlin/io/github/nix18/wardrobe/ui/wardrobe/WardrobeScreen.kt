@@ -77,13 +77,8 @@ import io.github.nix18.wardrobe.ui.components.localizedLabel
 import io.github.nix18.wardrobe.ui.components.localizedName
 import io.github.nix18.wardrobe.ui.components.atelier.AtelierBackdrop
 import io.github.nix18.wardrobe.ui.components.atelier.BreezeContentSwitch
-import io.github.nix18.wardrobe.ui.components.atelier.InteractiveRongrong
-import io.github.nix18.wardrobe.ui.components.atelier.LocalRongrongWhisper
 import io.github.nix18.wardrobe.ui.components.atelier.LookbookWardrobeView
 import io.github.nix18.wardrobe.ui.components.atelier.OutfitDeckSheet
-import io.github.nix18.wardrobe.ui.components.atelier.RongrongEvent
-import io.github.nix18.wardrobe.ui.components.atelier.RongrongMood
-import io.github.nix18.wardrobe.ui.components.atelier.RongrongScene
 import io.github.nix18.wardrobe.ui.components.atelier.TactilePreset
 import io.github.nix18.wardrobe.ui.components.atelier.TodayInspirationBanner
 import io.github.nix18.wardrobe.ui.components.atelier.tactileClickable
@@ -98,7 +93,7 @@ enum class WardrobeViewMode {
 
 /**
  * 衣柜首页（v2.0 法式山茶花水彩穿搭手帐间）：
- * - 顶部山茶花水彩与百叶窗暖阳头图 + 工坊猫咪「绒绒」摸摸头呼噜互动；
+ * - 顶部山茶花水彩与百叶窗暖阳头图；
  * - 「今日穿搭灵感翻牌」三卡 3D 翻牌与和纸胶带拼贴桌；
  * - 「画廊 ↔ 手帐画册」双视图无缝切换。
  */
@@ -212,11 +207,9 @@ internal fun WardrobeContent(
     var showFilters by remember { mutableStateOf(false) }
     var showOutfitDeck by rememberSaveable { mutableStateOf(false) }
     var viewMode by rememberSaveable { mutableStateOf(WardrobeViewMode.GALLERY) }
-    val whisper = LocalRongrongWhisper.current
     val singlePickers = rememberImagePickers { uris -> actions.onAddWithImages(uris.map { it.toString() }) }
     val batchPickers = rememberImagePickers(maxItems = 50) { uris -> actions.onBatchImport(uris) }
 
-    val tailorBusy = state.pendingAnalysis > 0 || importProgress != null
     val effectiveDeckPieces = remember(state.deckPieces, state.garments, state.taxonomy) {
         state.deckPieces ?: state.garments.flatMap { it.toFallbackDeckPieces(state.taxonomy) }
     }
@@ -227,23 +220,15 @@ internal fun WardrobeContent(
         topBar = {
             WardrobeHeader(
                 state = state,
-                tailorBusy = tailorBusy,
                 viewMode = viewMode,
                 onToggleViewMode = {
                     viewMode = if (viewMode == WardrobeViewMode.GALLERY) WardrobeViewMode.LOOKBOOK else WardrobeViewMode.GALLERY
-                    whisper?.onEvent(RongrongEvent.VIEW_MODE_SWITCH, RongrongScene.WARDROBE)
                 },
                 onMenu = actions.onOpenDrawer,
                 onFilters = { showFilters = true },
                 onSearch = actions.onOpenSearch,
-                onFavoritesOnly = { only ->
-                    actions.onFavoritesOnly(only)
-                    if (only) whisper?.onEvent(RongrongEvent.FAVORITE_ON, RongrongScene.WARDROBE)
-                },
-                onCategory = { catId ->
-                    actions.onCategory(catId)
-                    if (catId != null) whisper?.onEvent(RongrongEvent.CATEGORY_SWITCH, RongrongScene.WARDROBE)
-                },
+                onFavoritesOnly = actions.onFavoritesOnly,
+                onCategory = actions.onCategory,
             )
         },
         snackbarHost = { SnackbarHost(snackbar) },
@@ -355,17 +340,11 @@ internal fun WardrobeContent(
                                 taxonomy = state.taxonomy,
                                 selectedCategoryId = state.filters.categoryId,
                                 onOpenGarment = actions.onOpenGarment,
-                                onToggleFavorite = { g ->
-                                    if (!g.favorite) whisper?.onEvent(RongrongEvent.FAVORITE_ON, RongrongScene.WARDROBE)
-                                    actions.onToggleFavorite(g)
-                                },
+                                onToggleFavorite = actions.onToggleFavorite,
                                 headerItem = if (canOpenDeck) {
                                     {
                                         TodayInspirationBanner(
-                                            onOpenDeck = {
-                                                showOutfitDeck = true
-                                                whisper?.onEvent(RongrongEvent.INSPIRATION_OPEN, RongrongScene.WARDROBE)
-                                            },
+                                            onOpenDeck = { showOutfitDeck = true },
                                             modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
                                         )
                                     }
@@ -383,10 +362,7 @@ internal fun WardrobeContent(
                                 if (canOpenDeck) {
                                     item(key = "today_inspiration", span = StaggeredGridItemSpan.FullLine) {
                                         TodayInspirationBanner(
-                                            onOpenDeck = {
-                                                showOutfitDeck = true
-                                                whisper?.onEvent(RongrongEvent.INSPIRATION_OPEN, RongrongScene.WARDROBE)
-                                            },
+                                            onOpenDeck = { showOutfitDeck = true },
                                         )
                                     }
                                 }
@@ -399,10 +375,7 @@ internal fun WardrobeContent(
                                         garment = garment,
                                         subtitle = subtitle,
                                         onClick = { actions.onOpenGarment(garment.id) },
-                                        onToggleFavorite = {
-                                            if (!garment.favorite) whisper?.onEvent(RongrongEvent.FAVORITE_ON, RongrongScene.WARDROBE)
-                                            actions.onToggleFavorite(garment)
-                                        },
+                                        onToggleFavorite = { actions.onToggleFavorite(garment) },
                                         showMatchingSubtitle = state.filters.categoryId != null,
                                         badge = if (garment.id in drawing) stringResource(R.string.catalog_badge) else null,
                                         modifier = Modifier.animateItem(),
@@ -457,7 +430,6 @@ internal fun WardrobeContent(
 @Composable
 internal fun WardrobeHeader(
     state: WardrobeUiState,
-    tailorBusy: Boolean,
     viewMode: WardrobeViewMode,
     onToggleViewMode: () -> Unit,
     onMenu: () -> Unit,
@@ -498,14 +470,6 @@ internal fun WardrobeHeader(
                         overflow = TextOverflow.Ellipsis,
                     )
                 }
-
-                // 工坊陪伴小猫「绒绒」：轻触摸摸头呼噜撒娇并展开穿搭小便签
-                InteractiveRongrong(
-                    mood = if (tailorBusy) RongrongMood.STYLING else null,
-                    favoritesMode = state.filters.favoritesOnly,
-                    scene = RongrongScene.WARDROBE,
-                    spriteSize = 44.dp,
-                )
 
                 val favoritesOnly = state.filters.favoritesOnly
                 IconToggleButton(checked = favoritesOnly, onCheckedChange = onFavoritesOnly) {

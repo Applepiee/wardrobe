@@ -69,8 +69,6 @@ import io.github.nix18.wardrobe.data.update.UpdateState
 import io.github.nix18.wardrobe.ui.components.AppBottomSheet
 import io.github.nix18.wardrobe.ui.components.AppIcon
 import io.github.nix18.wardrobe.ui.components.NoticeCard
-import io.github.nix18.wardrobe.ui.components.atelier.RongrongCatAvatar
-import io.github.nix18.wardrobe.ui.components.atelier.RongrongMood
 import io.github.nix18.wardrobe.ui.components.atelier.TactilePreset
 import io.github.nix18.wardrobe.ui.components.atelier.atelierFrame
 import io.github.nix18.wardrobe.ui.components.atelier.tactileClickable
@@ -580,7 +578,7 @@ internal fun AppUpdateSheetBody(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        // 庆祝小猫头像 + 版本丝带
+        // 图标 + 版本丝带
         Box(
             modifier = Modifier
                 .size(68.dp)
@@ -588,11 +586,7 @@ internal fun AppUpdateSheetBody(
                 .background(extra.watercolorBlush.copy(alpha = 0.65f)),
             contentAlignment = Alignment.Center,
         ) {
-            RongrongCatAvatar(
-                mood = RongrongMood.HEART,
-                waving = state is UpdateState.Available || state is UpdateState.ReadyToInstall,
-                size = 56.dp,
-            )
+            AppIcon(R.drawable.ic_download, null, tint = extra.brand, size = 30.dp)
         }
 
         Surface(

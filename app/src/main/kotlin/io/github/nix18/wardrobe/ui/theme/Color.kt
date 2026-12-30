@@ -51,7 +51,7 @@ data class ExtraColors(
     val starAmber: Color,
     /** 香槟黄铜浅底托 */
     val starAmberSoft: Color,
-    /** 工坊猫咪「绒绒」的樱花粉腮红 */
+    /** 樱花粉腮红 */
     val spriteBlush: Color,
 )
 

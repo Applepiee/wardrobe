@@ -4,12 +4,14 @@ import androidx.room.withTransaction
 import io.github.nix18.wardrobe.core.domain.SearchRanker
 import io.github.nix18.wardrobe.core.domain.GarmentClassification
 import io.github.nix18.wardrobe.core.model.AnalysisStatus
+import io.github.nix18.wardrobe.core.model.ColorAdjust
 import io.github.nix18.wardrobe.core.model.Garment
 import io.github.nix18.wardrobe.core.model.GarmentAnalysis
 import io.github.nix18.wardrobe.core.model.GarmentImage
 import io.github.nix18.wardrobe.core.model.GarmentSummary
 import io.github.nix18.wardrobe.core.model.GarmentTags
 import io.github.nix18.wardrobe.core.model.Ids
+import io.github.nix18.wardrobe.core.model.TagDimension
 import io.github.nix18.wardrobe.core.model.TaxonomyKind
 import io.github.nix18.wardrobe.core.model.TryOnSpec
 import io.github.nix18.wardrobe.data.db.AppDatabase
@@ -30,17 +32,54 @@ sealed interface DraftImage {
     val key: String
     val fileName: String
     val thumbName: String
+    val originalFile: String?
+    val adjust: ColorAdjust?
+    val closeUp: Boolean?
+    val texture: String
+
+    /** The photo as it was taken, whatever was done to its colors since */
+    val untouchedFile: String get() = originalFile ?: fileName
+
+    /** Shows [photo], made from [untouchedFile] with [adjust]; null goes back to the photo as it was taken */
+    fun recolored(photo: StoredImage, adjust: ColorAdjust?): DraftImage
+
+    fun seenAs(closeUp: Boolean, texture: String = ""): DraftImage
 
     data class Existing(val image: GarmentImage) : DraftImage {
         override val key get() = image.id
         override val fileName get() = image.fileName
         override val thumbName get() = image.thumbName
+        override val originalFile get() = image.originalFile
+        override val adjust get() = image.adjust
+        override val closeUp get() = image.closeUp
+        override val texture get() = image.texture
+
+        override fun recolored(photo: StoredImage, adjust: ColorAdjust?) = Existing(
+            image.copy(
+                fileName = photo.fileName, thumbName = photo.thumbName, width = photo.width, height = photo.height,
+                signature = photo.signature, originalFile = untouchedFile.takeIf { adjust != null }, adjust = adjust,
+            ),
+        )
+
+        override fun seenAs(closeUp: Boolean, texture: String) = Existing(image.copy(closeUp = closeUp, texture = texture))
     }
 
-    data class New(val stored: StoredImage) : DraftImage {
+    data class New(
+        val stored: StoredImage,
+        override val originalFile: String? = null,
+        override val adjust: ColorAdjust? = null,
+        override val closeUp: Boolean? = null,
+        override val texture: String = "",
+    ) : DraftImage {
         override val key get() = stored.id
         override val fileName get() = stored.fileName
         override val thumbName get() = stored.thumbName
+
+        // The id stays: recognized pieces refer to it
+        override fun recolored(photo: StoredImage, adjust: ColorAdjust?) =
+            copy(stored = photo.copy(id = stored.id), originalFile = untouchedFile.takeIf { adjust != null }, adjust = adjust)
+
+        override fun seenAs(closeUp: Boolean, texture: String) = copy(closeUp = closeUp, texture = texture)
     }
 }
 
@@ -168,12 +207,18 @@ class GarmentRepository @Inject constructor(
     suspend fun save(draft: GarmentDraft): Garment {
         val now = System.currentTimeMillis()
         val id = draft.id ?: Ids.newId()
-        val existingImages = dao.imagesOf(id).filter { it.deletedAt == null }
+        val existingImages = dao.imagesOf(id).filter { it.deletedAt == null }.map { it.toDomain() }
+        val savedImages = existingImages.associateBy { it.id }
 
         val images = draft.images.mapIndexed { index, image ->
             when (image) {
-                is DraftImage.Existing ->
-                    if (image.image.sortOrder == index) image.image else image.image.copy(sortOrder = index, updatedAt = now)
+                is DraftImage.Existing -> {
+                    val saved = savedImages[image.key]
+                    // The photo may have been looked at while the item was open for editing
+                    val seen = if (image.closeUp == null || image.closeUp == saved?.closeUp && image.texture.isBlank()) saved else null
+                    val next = image.image.copy(sortOrder = index, closeUp = seen?.closeUp ?: image.closeUp, texture = seen?.texture ?: image.texture)
+                    if (saved != null && next.copy(updatedAt = saved.updatedAt) == saved) saved else next.copy(updatedAt = now)
+                }
                 is DraftImage.New -> GarmentImage(
                     id = image.stored.id,
                     garmentId = id,
@@ -183,6 +228,10 @@ class GarmentRepository @Inject constructor(
                     height = image.stored.height,
                     sortOrder = index,
                     signature = image.stored.signature,
+                    originalFile = image.originalFile,
+                    adjust = image.adjust,
+                    closeUp = image.closeUp,
+                    texture = image.texture,
                     createdAt = now,
                     updatedAt = now,
                 )
@@ -191,11 +240,11 @@ class GarmentRepository @Inject constructor(
         val keptIds = images.map { it.id }.toSet()
         val removed = existingImages.filter { it.id !in keptIds }.map { it.copy(deletedAt = now, updatedAt = now) }
 
-        // The catalog picture shows the cover photo, so it goes when another photo becomes the cover.
+        // The catalog picture shows the cover photo, so it goes when the cover becomes another photo or gets other colors.
         // Read from the database: it may have been drawn while the item was open for editing.
         val oldCatalog = dao.get(id)?.garment?.catalogImage
-        val oldCover = existingImages.minByOrNull { it.sortOrder }?.id
-        val catalog = oldCatalog?.takeIf { oldCover != null && oldCover == images.firstOrNull()?.id }
+        val oldCover = existingImages.minByOrNull { it.sortOrder }?.fileName
+        val catalog = oldCatalog?.takeIf { oldCover != null && oldCover == images.firstOrNull()?.fileName }
 
         val snapshot = taxonomy.current()
         val garment = GarmentClassification.normalize(Garment(
@@ -221,10 +270,10 @@ class GarmentRepository @Inject constructor(
         ), snapshot.catalog)
         db.withTransaction {
             dao.upsert(garment.toEntity(searchTextOf(garment, snapshot)))
-            dao.upsertImages(images.map { it.toEntity() } + removed)
+            dao.upsertImages((images + removed).map { it.toEntity() })
         }
-        val referenced = db.imageReferenceDao().all().toSet()
-        imageStore.delete(removed.flatMap { listOf(it.fileName, it.thumbName) }.filterNot { it in referenced })
+        // Removed photos and replaced color corrections. The originals of the photos that stay are still referenced
+        deleteUnused(existingImages.flatMap { it.files } - images.flatMap { it.files }.toSet())
         if (oldCatalog != null && catalog == null) imageStore.deleteWithThumbs(listOf(oldCatalog))
         vectorIndex.index(garment, snapshot)
         return garment
@@ -286,6 +335,30 @@ class GarmentRepository @Inject constructor(
         return updated
     }
 
+    /**
+     * Gives photos of a saved item other colors. [adjusts] maps photo ids to their correction; a neutral one goes back
+     * to the photo as it was taken. Returns the saved item, or null when it no longer exists.
+     */
+    suspend fun recolor(id: String, adjusts: Map<String, ColorAdjust>): Garment? {
+        val garment = get(id) ?: return null
+        val draft = GarmentDraft.from(garment)
+        return save(draft.copy(images = draft.images.map { image -> adjusts[image.key]?.let { recolor(image, it) } ?: image }))
+    }
+
+    /** The same for a photo in the edit page, where saving comes later */
+    suspend fun recolor(image: DraftImage, adjust: ColorAdjust): DraftImage =
+        if (adjust.isNeutral) image.recolored(imageStore.stored(image.untouchedFile), null)
+        else image.recolored(imageStore.recolor(image.untouchedFile, adjust), adjust)
+
+    /** Tags how the item fits when worn; null removes the tag */
+    suspend fun setFit(id: String, fit: String?) {
+        val draft = GarmentDraft.from(get(id) ?: return)
+        save(draft.copy(tags = draft.tags.with(TagDimension.FIT, listOfNotNull(fit))))
+    }
+
+    suspend fun setCloseUp(imageId: String, closeUp: Boolean, texture: String) =
+        dao.setCloseUp(imageId, closeUp, texture, System.currentTimeMillis())
+
     /** Applies [transform] to names, tags and parts, and refreshes everything derived from them */
     suspend fun rewriteTexts(transform: (Garment) -> Garment) {
         val snapshot = taxonomy.current()
@@ -303,16 +376,22 @@ class GarmentRepository @Inject constructor(
 
     suspend fun delete(id: String) {
         val now = System.currentTimeMillis()
-        val images = dao.imagesOf(id).filter { it.deletedAt == null }
+        val images = dao.imagesOf(id).filter { it.deletedAt == null }.map { it.toDomain() }
         val catalog = dao.get(id)?.garment?.catalogImage
         db.withTransaction {
             dao.softDelete(id, now)
             dao.softDeleteImagesOf(id, now)
         }
-        val referenced = db.imageReferenceDao().all().toSet()
-        imageStore.delete(images.flatMap { listOf(it.fileName, it.thumbName) }.filterNot { it in referenced })
+        deleteUnused(images.flatMap { it.files })
         imageStore.deleteWithThumbs(listOfNotNull(catalog))
         vectorIndex.remove(id)
+    }
+
+    /** Deletes photo files, except those a saved outfit still shows */
+    private suspend fun deleteUnused(files: Collection<String>) {
+        if (files.isEmpty()) return
+        val referenced = db.imageReferenceDao().all().toSet()
+        imageStore.deleteWithThumbs(files.filterNot { it in referenced })
     }
 
     /** 重新计算所有衣物的检索文本（分类改名后调用） */

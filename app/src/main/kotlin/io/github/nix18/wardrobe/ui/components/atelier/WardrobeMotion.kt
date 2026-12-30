@@ -123,7 +123,7 @@ fun rememberMotionAllowed(): Boolean {
 }
 
 /**
- * 安全的周期与持续动效协程（用于猫咪眨眼、微风摆动、传感器监听、以图查重光束巡检等）：
+ * 安全的周期与持续动效协程（用于微风摆动、传感器监听、以图查重光束巡检等）：
  * - 在 Robolectric / createComposeRule 下检测到 [InfiniteAnimationPolicy] 时第 0 帧立即退出；
  * - 在系统无障碍关闭动画（`animator_duration_scale == 0`）时立即退出；
  * - 跟随 [Lifecycle.State.RESUMED] 自动在退后台时挂起并释放传感器，零后台耗电。

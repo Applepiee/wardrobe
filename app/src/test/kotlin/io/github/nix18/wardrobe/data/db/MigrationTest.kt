@@ -6,6 +6,7 @@ import android.database.sqlite.SQLiteDatabase
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import io.github.nix18.wardrobe.core.model.AiTask
+import io.github.nix18.wardrobe.core.model.ColorAdjust
 import io.github.nix18.wardrobe.core.model.GarmentType
 import io.github.nix18.wardrobe.core.model.WornGarment
 import io.github.nix18.wardrobe.core.model.ModelLook
@@ -23,6 +24,7 @@ import org.robolectric.annotation.Config
 import java.io.File
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 /**
  * 数据库迁移：按 Room 导出的旧版本 schema（app/schemas）建库、写入数据，再用当前代码打开。
@@ -196,6 +198,36 @@ class MigrationTest {
             room.aiUsageDao().insert(usage.copy(at = 1, cost = null))
             assertEquals(listOf(AiUsageTotal("TRY_ON", calls = 2, images = 2, tokens = 60, cost = 0.03, unpriced = 1)), room.aiUsageDao().observeTotals(0).first())
             assertEquals(1, room.aiUsageDao().observeTotals(2).first().single().calls)
+        } finally { room.close() }
+    }
+
+    /** Photos from before keep working; whether they are close-ups is still open */
+    @Test
+    fun migrates13To14AndLeavesPhotosUntouched() = runTest {
+        val name = "migration-13.db"
+        val file = context.getDatabasePath(name).apply { parentFile?.mkdirs(); delete() }
+        SQLiteDatabase.openOrCreateDatabase(file, null).use { db ->
+            create(db, version = 13)
+            db.execSQL("INSERT INTO garment_images (id,garmentId,fileName,thumbName,width,height,sortOrder,createdAt,updatedAt) VALUES ('i','g1','images/a.jpg','thumbs/a.jpg',3,4,1,1,1)")
+        }
+        val room = Room.databaseBuilder(context, AppDatabase::class.java, name).addMigrations(*Migrations.ALL).build()
+        try {
+            val dao = room.garmentDao()
+            val old = dao.imagesOf("g1").single().toDomain()
+            assertEquals(listOf("images/a.jpg"), old.files)
+            assertNull(old.adjust)
+            assertNull(old.closeUp)
+            assertEquals("", old.texture)
+
+            val edited = old.copy(fileName = "images/b.jpg", originalFile = "images/a.jpg", adjust = ColorAdjust(0.1f, -0.2f, 0.3f))
+            dao.upsertImages(listOf(edited.toEntity()))
+            assertEquals(edited, dao.imagesOf("g1").single().toDomain())
+            assertTrue(room.imageReferenceDao().all().containsAll(listOf("images/a.jpg", "images/b.jpg")), "the original counts as used")
+
+            // The user's own word is not overruled by a later look at the photo
+            assertEquals(1, dao.setCloseUp("i", true, "ribbed", 5))
+            assertEquals(0, dao.setCloseUp("i", false, "", 6))
+            assertEquals(true to "ribbed", dao.imagesOf("g1").single().toDomain().let { it.closeUp to it.texture })
         } finally { room.close() }
     }
 

@@ -6,6 +6,7 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.ColorMatrixColorFilter
 import android.graphics.ColorSpace
 import android.graphics.ImageDecoder
 import android.graphics.Matrix
@@ -27,7 +28,9 @@ import io.github.nix18.wardrobe.R
 import io.github.nix18.wardrobe.core.ai.ImagePayload
 import io.github.nix18.wardrobe.core.domain.AigcLabel
 import io.github.nix18.wardrobe.core.domain.ImageSignatures
+import io.github.nix18.wardrobe.core.domain.PhotoColors
 import io.github.nix18.wardrobe.core.domain.ReferenceCleaner
+import io.github.nix18.wardrobe.core.model.ColorAdjust
 import io.github.nix18.wardrobe.core.model.Ids
 import io.github.nix18.wardrobe.core.model.ImageSignature
 import io.github.nix18.wardrobe.core.model.NormalizedRect
@@ -100,6 +103,30 @@ class ImageStore @Inject constructor(
     /** 从相册 / 相机 / 分享的 Uri 导入 */
     suspend fun import(uri: Uri): StoredImage = withContext(Dispatchers.IO) {
         saveBitmap(decode(ImageSource.FromUri(uri), MAX_SIDE))
+    }
+
+    /**
+     * Makes a copy of a stored photo with other colors. [original] itself is only read, so every correction starts from
+     * the photo as it was taken, and going back means using that file again.
+     */
+    suspend fun recolor(original: String, adjust: ColorAdjust): StoredImage = withContext(Dispatchers.IO) {
+        if (!exists(original)) throw ImageImportException("Image not found: $original")
+        val source = decode(ImageSource.FromFile(file(original)), MAX_SIDE)
+        val copy = Bitmap.createBitmap(source.width, source.height, Bitmap.Config.ARGB_8888)
+        Canvas(copy).drawBitmap(source, 0f, 0f, Paint().apply { colorFilter = ColorMatrixColorFilter(PhotoColors.matrix(adjust)) })
+        source.recycle()
+        saveBitmap(copy)
+    }
+
+    /** Describes a photo that is already stored */
+    suspend fun stored(fileName: String): StoredImage = withContext(Dispatchers.IO) {
+        if (!exists(fileName)) throw ImageImportException("Image not found: $fileName")
+        val thumbName = thumbOf(fileName)
+        ensureThumbnail(fileName, thumbName)
+        val size = BitmapFactory.Options().apply { inJustDecodeBounds = true }.also { BitmapFactory.decodeFile(file(fileName).path, it) }
+        val thumb = decode(ImageSource.FromFile(file(thumbName)), THUMB_SIDE)
+        StoredImage(fileName.substringAfterLast('/').substringBeforeLast('.'), fileName, thumbName, size.outWidth, size.outHeight, signatureOf(thumb))
+            .also { thumb.recycle() }
     }
 
     /** 解码照片用于本地分析（如姿态检测），不保存 */

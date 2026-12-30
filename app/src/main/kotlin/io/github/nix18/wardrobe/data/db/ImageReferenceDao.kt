@@ -11,6 +11,7 @@ interface ImageReferenceDao {
     @Query("""
         SELECT fileName AS path FROM garment_images WHERE deletedAt IS NULL
         UNION SELECT thumbName FROM garment_images WHERE deletedAt IS NULL
+        UNION SELECT originalFile FROM garment_images WHERE deletedAt IS NULL AND originalFile IS NOT NULL
         UNION SELECT catalogImage FROM garments WHERE deletedAt IS NULL AND catalogImage IS NOT NULL
         UNION SELECT sourceImage FROM body_profiles WHERE deletedAt IS NULL AND sourceImage IS NOT NULL
         UNION SELECT frontImage FROM body_profiles WHERE deletedAt IS NULL AND frontImage IS NOT NULL

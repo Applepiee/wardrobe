@@ -14,6 +14,7 @@ import io.github.nix18.wardrobe.core.ai.CompareSubject
 import io.github.nix18.wardrobe.core.ai.ConnectionTestResult
 import io.github.nix18.wardrobe.core.ai.GarmentAiService
 import io.github.nix18.wardrobe.core.ai.ImagePayload
+import io.github.nix18.wardrobe.core.ai.PhotoLook
 import io.github.nix18.wardrobe.core.ai.RemoteEmbedder
 import io.github.nix18.wardrobe.core.ai.image.ImageGenClient
 import io.github.nix18.wardrobe.core.ai.image.TryOnAiService
@@ -120,6 +121,15 @@ class AiService @Inject constructor(
         return service().analyze(provider, image, taxonomyContext(), hint)
     }
 
+    /** Looks at a photo that was added to an item: is it a close-up, and what does the fabric look like? */
+    suspend fun lookAtPhoto(coverFile: String, photoFile: String, name: String): PhotoLook {
+        val provider = providerFor(AiTask.ANALYZE)
+        val whole = imageStore.readForAi(coverFile, LOOK_COVER_SIDE)
+        val photo = imageStore.readForAi(photoFile, provider.imageMaxSide.coerceAtMost(LOOK_PHOTO_SIDE))
+        log.log("Looking at an added photo → ${provider.name} / ${provider.model}")
+        return service().lookAtPhoto(provider, whole, photo, name)
+    }
+
     suspend fun compare(a: CompareSubject, b: CompareSubject): ComparisonVerdict {
         val provider = providerFor(AiTask.COMPARE)
         log.log("Comparing → ${provider.name} / ${provider.model}")
@@ -181,4 +191,9 @@ class AiService @Inject constructor(
 
     suspend fun probeEmbeddingDimension(config: AiProviderConfig, model: String): Int =
         RemoteEmbedder(config, model, dimension = 1, sendDimensions = false, httpClient = http, usage = usage).probeDimension()
+
+    private companion object {
+        const val LOOK_COVER_SIDE = 512
+        const val LOOK_PHOTO_SIDE = 1024
+    }
 }

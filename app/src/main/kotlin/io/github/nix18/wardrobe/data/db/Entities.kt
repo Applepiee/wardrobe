@@ -11,6 +11,7 @@ import io.github.nix18.wardrobe.core.model.AnalysisStatus
 import io.github.nix18.wardrobe.core.model.ApiFormat
 import io.github.nix18.wardrobe.core.model.AuthStyle
 import io.github.nix18.wardrobe.core.model.BodyGender
+import io.github.nix18.wardrobe.core.model.ColorAdjust
 import io.github.nix18.wardrobe.core.model.GarmentTags
 import io.github.nix18.wardrobe.core.model.GarmentType
 import io.github.nix18.wardrobe.core.model.ModelFamily
@@ -77,6 +78,11 @@ data class GarmentImageEntity(
     val createdAt: Long,
     val updatedAt: Long,
     val deletedAt: Long?,
+    /** Untouched photo behind a color-corrected copy; this and the fields below were added in database version 14 */
+    val originalFile: String? = null,
+    val adjust: ColorAdjust? = null,
+    val closeUp: Boolean? = null,
+    @ColumnInfo(defaultValue = "") val texture: String = "",
 ) {
     // ByteArray 字段需要自定义 equals/hashCode，否则 data class 比较的是引用
     override fun equals(other: Any?): Boolean =

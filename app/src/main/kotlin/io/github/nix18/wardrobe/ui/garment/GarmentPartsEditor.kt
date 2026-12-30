@@ -112,7 +112,7 @@ internal fun PartEditSheet(original: TryOnPart, sources: List<PartImageSource>, 
                 AppTextField(part.wearing.coverage, { part = part.copy(wearing = part.wearing.copy(coverage = it)) }, label = { Text(stringResource(R.string.parts_coverage)) }, modifier = Modifier.fillMaxWidth())
             }
             TagEditor(part.tags, suggestions = { it.examples }, onAdd = { d, value -> part = part.copy(tags = part.tags.with(d, part.tags[d] + value)) },
-                onRemove = { d, value -> part = part.copy(tags = part.tags.with(d, part.tags[d] - value)) }, dimensions = listOf(TagDimension.COLOR, TagDimension.MATERIAL, TagDimension.DETAILS))
+                onRemove = { d, value -> part = part.copy(tags = part.tags.with(d, part.tags[d] - value)) }, dimensions = listOfNotNull(TagDimension.FIT.takeIf { part.type.slot.hasFit }, TagDimension.COLOR, TagDimension.MATERIAL, TagDimension.DETAILS))
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(stringResource(R.string.parts_include_tryon), Modifier.weight(1f))
                 AppSwitch(part.enabled, { part = part.copy(enabled = it) })

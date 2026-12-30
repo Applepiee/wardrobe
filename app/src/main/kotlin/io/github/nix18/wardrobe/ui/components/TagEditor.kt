@@ -59,6 +59,13 @@ fun TagEditor(
                 ) {
                     // 已有的值为柔和主色胶囊，点按删除；颜色与季节维度未满 2 项时直接内联展示 4 个高频快捷候选，免去每次弹窗
                     val currentValues = tags[dimension]
+                    if (dimension == TagDimension.FIT) {
+                        FitPills(currentValues.firstOrNull()) { fit ->
+                            currentValues.forEach { onRemove(dimension, it) }
+                            if (fit != null) onAdd(dimension, fit)
+                        }
+                        return@FlowRow
+                    }
                     currentValues.forEach { value ->
                         TagPill(
                             text = value,
@@ -104,7 +111,17 @@ fun TagEditor(
     }
 }
 
-private val PRIMARY = setOf(TagDimension.CATEGORY, TagDimension.COLOR, TagDimension.SEASON, TagDimension.MATERIAL)
+/** One tap sets how an item fits, a second tap on the same one clears it */
+@Composable
+fun FitPills(selected: String?, onSelect: (String?) -> Unit) {
+    val known = TagDimension.FIT.examples
+    // A word of the user's own, or from an earlier version, stays visible
+    (known + listOfNotNull(selected?.takeIf { it !in known })).forEach { fit ->
+        TagPill(fit, selected = fit == selected, onClick = { onSelect(fit.takeIf { it != selected }) })
+    }
+}
+
+private val PRIMARY = setOf(TagDimension.CATEGORY, TagDimension.FIT, TagDimension.COLOR, TagDimension.SEASON, TagDimension.MATERIAL)
 
 @Composable
 fun AddTagDialog(

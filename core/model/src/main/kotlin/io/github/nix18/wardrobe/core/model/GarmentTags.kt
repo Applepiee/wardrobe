@@ -85,7 +85,7 @@ enum class TagDimension(
     ),
     SEASON("season", "Season", 1.0f, true, listOf("spring", "summer", "autumn", "winter")),
     OCCASION("occasion", "Occasion", 1.0f, true, listOf("everyday", "work", "sport", "date", "formal", "home", "vacation", "party")),
-    FIT("fit", "Fit", 1.0f, false, listOf("slim", "regular", "loose", "oversized")),
+    FIT("fit", "Fit", 1.0f, false, listOf("tight", "slim", "regular", "loose", "oversized")),
     LENGTH("length", "Length", 1.0f, false, listOf("cropped", "regular", "mid-length", "long")),
     NECKLINE("neckline", "Neckline", 0.8f, false, listOf("crew neck", "V-neck", "lapel collar", "stand collar", "turtleneck", "hooded", "off-shoulder", "square neck", "collarless")),
     SLEEVE("sleeve", "Sleeve length", 0.8f, false, listOf("sleeveless", "short sleeve", "elbow-length sleeve", "three-quarter sleeve", "long sleeve")),

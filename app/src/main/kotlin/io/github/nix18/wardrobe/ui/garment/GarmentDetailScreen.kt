@@ -1,5 +1,6 @@
 package io.github.nix18.wardrobe.ui.garment
 
+import android.widget.Toast
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -37,14 +38,17 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -58,7 +62,9 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.nix18.wardrobe.R
 import io.github.nix18.wardrobe.core.model.AnalysisStatus
+import io.github.nix18.wardrobe.core.model.ColorAdjust
 import io.github.nix18.wardrobe.core.model.Garment
+import io.github.nix18.wardrobe.core.model.GarmentImage
 import io.github.nix18.wardrobe.core.model.TagDimension
 import io.github.nix18.wardrobe.data.db.aspectOf
 import io.github.nix18.wardrobe.data.repo.TaxonomySnapshot
@@ -66,6 +72,7 @@ import io.github.nix18.wardrobe.ui.components.ActionSheet
 import io.github.nix18.wardrobe.ui.components.AppIcon
 import io.github.nix18.wardrobe.ui.components.ConfirmDialog
 import io.github.nix18.wardrobe.ui.components.EmptyState
+import io.github.nix18.wardrobe.ui.components.FitPills
 import io.github.nix18.wardrobe.ui.components.ImageLabel
 import io.github.nix18.wardrobe.ui.components.InfoRow
 import io.github.nix18.wardrobe.ui.components.LoadingBox
@@ -114,6 +121,8 @@ fun GarmentDetailScreen(
     }
     var confirmDelete by remember { mutableStateOf(false) }
     var menu by remember { mutableStateOf(false) }
+    var coloring by rememberSaveable { mutableStateOf<String?>(null) }
+    val context = LocalContext.current
     val garment = state.garment
 
     Scaffold(
@@ -172,8 +181,26 @@ fun GarmentDetailScreen(
                 onDrawThumbnail = viewModel::drawThumbnail,
                 onCancelThumbnail = viewModel::cancelThumbnail,
                 onRemoveThumbnail = viewModel::removeThumbnail,
+                onFixColors = { coloring = it.id },
+                onFit = viewModel::setFit,
                 modifier = Modifier.padding(padding),
             )
+        }
+    }
+
+    garment?.images?.firstOrNull { it.id == coloring }?.let { image ->
+        PhotoColorEditor(
+            photo = PhotoToColor(image.id, image.originalFile ?: image.fileName, image.adjust ?: ColorAdjust(), others = garment.images.size - 1),
+            onApply = { adjust, others -> viewModel.recolor(image.id, adjust, others); coloring = null },
+            onDismiss = { coloring = null },
+        )
+    }
+    val photoError by viewModel.photoError.collectAsStateWithLifecycle()
+    photoError?.let { error ->
+        val text = stringResource(R.string.photo_colors_failed, error)
+        LaunchedEffect(error) {
+            Toast.makeText(context, text, Toast.LENGTH_LONG).show()
+            viewModel.consumePhotoError()
         }
     }
 
@@ -202,6 +229,8 @@ internal fun GarmentDetailContent(
     onDrawThumbnail: () -> Unit = {},
     onCancelThumbnail: () -> Unit = {},
     onRemoveThumbnail: () -> Unit = {},
+    onFixColors: ((GarmentImage) -> Unit)? = null,
+    onFit: ((String?) -> Unit)? = null,
 ) {
     Column(modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
         val focus = garment.tryOn.identifiedParts.firstOrNull { it.id == focusedPartId }
@@ -228,6 +257,25 @@ internal fun GarmentDetailContent(
                         stringResource(R.string.detail_image_index, pager.currentPage + 1, images.size),
                         modifier = Modifier.align(Alignment.TopEnd).padding(12.dp),
                     )
+                }
+                val shown = images.getOrNull(pager.currentPage)
+                if (shown?.closeUp == true && pager.currentPage > 0) {
+                    ImageLabel(stringResource(R.string.photo_close_up), Modifier.align(Alignment.TopStart).padding(12.dp))
+                }
+                if (onFixColors != null && shown != null) {
+                    Surface(
+                        onClick = { onFixColors(shown) },
+                        shape = CircleShape,
+                        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.9f),
+                        contentColor = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.align(Alignment.BottomEnd).padding(12.dp),
+                    ) {
+                        Row(Modifier.padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                            AppIcon(R.drawable.ic_palette, null, size = 16.dp)
+                            Spacer(Modifier.width(6.dp))
+                            Text(stringResource(R.string.photo_action_colors), style = MaterialTheme.typography.labelLarge)
+                        }
+                    }
                 }
             }
             if (images.size > 1) {
@@ -261,6 +309,15 @@ internal fun GarmentDetailContent(
             }
             Text(garment.displayName, style = MaterialTheme.typography.titleLarge)
 
+            if (onFit != null && focus == null && garment.hasOneFit) {
+                Spacer(Modifier.height(12.dp))
+                Text(stringResource(R.string.detail_fit), style = MaterialTheme.typography.titleSmall)
+                Spacer(Modifier.height(8.dp))
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    FitPills(garment.tags[TagDimension.FIT].firstOrNull(), onFit)
+                }
+            }
+
             Spacer(Modifier.height(16.dp))
             if (focus == null) GarmentPartsOverview(garment, onEditParts, taxonomy.catalog)
 
@@ -274,7 +331,7 @@ internal fun GarmentDetailContent(
             // 标签：类别、风格与 AI 识别的各维度标签
             val tags = (
                 taxonomy.localizedNames(taxonomy.directCategoryIds(garment)) + taxonomy.localizedNames(garment.styleIds) +
-                    TagDimension.entries.flatMap { garment.tags[it] }
+                    TagDimension.entries.filter { onFit == null || !garment.hasOneFit || it != TagDimension.FIT }.flatMap { garment.tags[it] }
                 ).map { it.trim() }.filter { it.isNotEmpty() }.distinct()
             if (tags.isNotEmpty()) {
                 Spacer(Modifier.height(12.dp))

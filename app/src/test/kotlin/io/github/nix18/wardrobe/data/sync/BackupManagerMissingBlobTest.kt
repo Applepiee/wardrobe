@@ -5,6 +5,7 @@ import android.content.Context
 import android.net.Uri
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
+import io.github.nix18.wardrobe.core.model.ColorAdjust
 import io.github.nix18.wardrobe.core.model.Garment
 import io.github.nix18.wardrobe.core.model.GarmentImage
 import io.github.nix18.wardrobe.data.ai.AiUsageRepository
@@ -22,6 +23,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.json.JsonObject
 import okhttp3.OkHttpClient
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -168,6 +170,28 @@ class BackupManagerMissingBlobTest {
             )
             val importedActiveMissing = backupManager.import(Uri.fromFile(zipFile))
             assertEquals(1, importedActiveMissing.missingImages)
+
+            // 5. A color-corrected photo goes into the backup together with its original
+            val originalPath = "images/original_test_blob.jpg"
+            images.writeBytes(originalPath, images.file(presentPath).readBytes())
+            val edited = db.garmentDao().imagesOf("g1").first { it.id == "img-present" }
+                .copy(originalFile = originalPath, adjust = ColorAdjust(warmth = -0.4f), closeUp = true, texture = "ribbed", updatedAt = deletedAt + 2_000L)
+            db.garmentDao().upsertImages(listOf(edited))
+            assertEquals(2, backupManager.export(Uri.fromFile(zipFile)).images)
+            images.file(originalPath).delete()
+            backupManager.import(Uri.fromFile(zipFile))
+            assertTrue("the original comes back", images.exists(originalPath))
+
+            // 6. An older app sends the photo without the new fields: they stay
+            val record = source.exportRecords().first { it.id == "img-present" }
+            val older = JsonObject((record.payload as JsonObject) - setOf("originalFile", "adjust", "closeUp", "texture"))
+            source.applyRecords(listOf(record.copy(updatedAt = deletedAt + 9_000L, payload = older)))
+            val kept = db.garmentDao().imagesOf("g1").first { it.id == "img-present" }
+            assertEquals(originalPath, kept.originalFile)
+            assertEquals(ColorAdjust(warmth = -0.4f), kept.adjust)
+            assertEquals(true, kept.closeUp)
+            assertEquals("ribbed", kept.texture)
+            assertTrue(images.file(originalPath).delete())
         } finally {
             scope.cancel()
             zipFile.delete()

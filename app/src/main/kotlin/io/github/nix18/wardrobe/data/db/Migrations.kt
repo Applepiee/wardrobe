@@ -124,5 +124,15 @@ object Migrations {
         }
     }
 
-    val ALL = arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13)
+    /** 13 → 14: color-corrected photos that keep their original, and close-ups of the fabric */
+    val MIGRATION_13_14 = object : Migration(13, 14) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL("ALTER TABLE garment_images ADD COLUMN originalFile TEXT")
+            db.execSQL("ALTER TABLE garment_images ADD COLUMN adjust TEXT")
+            db.execSQL("ALTER TABLE garment_images ADD COLUMN closeUp INTEGER")
+            db.execSQL("ALTER TABLE garment_images ADD COLUMN texture TEXT NOT NULL DEFAULT ''")
+        }
+    }
+
+    val ALL = arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14)
 }

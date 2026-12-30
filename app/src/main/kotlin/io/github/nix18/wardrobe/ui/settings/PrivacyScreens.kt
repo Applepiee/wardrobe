@@ -7,8 +7,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Surface
 import androidx.compose.ui.Alignment
-import io.github.nix18.wardrobe.ui.components.atelier.RongrongCatAvatar
-import io.github.nix18.wardrobe.ui.components.atelier.RongrongMood
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
@@ -155,8 +153,6 @@ fun PrivacyConsentDialog(onAgree: () -> Unit, onDisagree: () -> Unit) {
             Modifier.fillMaxWidth().heightIn(max = 380.dp).verticalScroll(rememberScrollState()),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            RongrongCatAvatar(mood = RongrongMood.COZY, purring = true, size = 54.dp)
-            Spacer(Modifier.height(10.dp))
             Text(
                 text,
                 style = MaterialTheme.typography.bodyMedium,

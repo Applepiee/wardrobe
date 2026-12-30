@@ -483,8 +483,6 @@ private fun AiStylistDeckBody(
                     Modifier.padding(horizontal = 14.dp, vertical = 18.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    RongrongCatAvatar(mood = RongrongMood.STYLING, purring = true, size = 44.dp)
-                    Spacer(Modifier.width(12.dp))
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Text(
                             text = stringResource(R.string.v2_stylist_loading),
@@ -1082,8 +1080,6 @@ private fun CardFlipDeckBody(
         Modifier.fillMaxWidth().padding(horizontal = 2.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        RongrongCatAvatar(mood = RongrongMood.COZY, purring = dealRound > 0, size = 34.dp)
-        Spacer(Modifier.width(8.dp))
         Text(
             text = stringResource(R.string.v2_deck_tape_hint),
             style = MaterialTheme.typography.bodySmall,

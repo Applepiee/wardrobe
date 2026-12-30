@@ -1,5 +1,7 @@
 package io.github.nix18.wardrobe.ui.garment
 
+import io.github.nix18.wardrobe.core.model.ColorAdjust
+import io.github.nix18.wardrobe.data.ai.CloseUpReader
 import io.github.nix18.wardrobe.data.catalog.CatalogGenerator
 import android.net.Uri
 import androidx.lifecycle.SavedStateHandle
@@ -29,6 +31,7 @@ import io.github.nix18.wardrobe.data.repo.TaxonomySnapshot
 import io.github.nix18.wardrobe.data.settings.SettingsRepository
 import io.github.nix18.wardrobe.ui.navigation.GarmentEditRoute
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -78,6 +81,10 @@ data class GarmentEditUiState(
     val duplicate: DuplicateHint = DuplicateHint.None,
     val saving: Boolean = false,
     val dirty: Boolean = false,
+    /** Photos being recolored or looked at */
+    val busyPhotos: Set<String> = emptySet(),
+    /** The cover got other colors after the item was recognized, so its color tags may be off */
+    val colorsChanged: Boolean = false,
     val message: String? = null,
 )
 
@@ -97,6 +104,7 @@ class GarmentEditViewModel @Inject constructor(
     private val settings: SettingsRepository,
     private val handoff: DraftHandoff,
     private val catalog: CatalogGenerator,
+    private val closeUps: CloseUpReader,
 ) : ViewModel() {
 
     private val route = savedStateHandle.toRoute<GarmentEditRoute>()
@@ -110,6 +118,7 @@ class GarmentEditViewModel @Inject constructor(
     /** 最近一次识别结果（查重使用） */
     private var lastAnalysis: GarmentAnalysis? = null
     private var analysisJob: Job? = null
+    private val colorJobs = mutableListOf<Job>()
     private var dedupeJob: Job? = null
 
     init {
@@ -167,12 +176,78 @@ class GarmentEditViewModel @Inject constructor(
                 },
             )
         }
+        if (_state.value.aiConfigured && settings.current().autoAnalyze) imported.forEach { lookAt(it.id) }
     }
+
+    /** Finds out whether an added photo is a close-up of the fabric, and what it shows */
+    private fun lookAt(key: String) {
+        val draft = _state.value.draft
+        val cover = draft.images.firstOrNull()?.takeIf { it.key != key } ?: return
+        val photo = draft.images.firstOrNull { it.key == key } ?: return
+        viewModelScope.launch {
+            busy(key) {
+                val seen = closeUps.look(cover.fileName, photo.fileName, draft.name.ifBlank { "clothing item" }) ?: return@busy
+                updateImage(key) { image ->
+                    // The user may have decided in the meantime
+                    val closeUp = image.closeUp ?: seen.closeUp
+                    image.seenAs(closeUp, if (closeUp) seen.texture else "")
+                }
+            }
+        }
+    }
+
+    private suspend fun busy(key: String, block: suspend () -> Unit) {
+        _state.update { it.copy(busyPhotos = it.busyPhotos + key) }
+        try {
+            block()
+        } finally {
+            _state.update { it.copy(busyPhotos = it.busyPhotos - key) }
+        }
+    }
+
+    private fun updateImage(key: String, transform: (DraftImage) -> DraftImage) =
+        editDraft { d -> d.copy(images = d.images.map { if (it.key == key) transform(it) else it }) }
+
+    /** The user's own word on whether this is a close-up. The cover shows the whole item, so another photo takes its place. */
+    fun setCloseUp(key: String, closeUp: Boolean) {
+        val images = _state.value.draft.images
+        if (closeUp && images.firstOrNull()?.key == key) {
+            val whole = images.drop(1).let { rest -> rest.firstOrNull { it.closeUp != true } ?: rest.firstOrNull() } ?: return
+            makeCover(whole.key)
+        }
+        updateImage(key) { it.seenAs(closeUp) }
+        if (!closeUp || !_state.value.aiConfigured) return
+        viewModelScope.launch { if (settings.current().autoAnalyze) lookAt(key) }
+    }
+
+    /** Other colors for a photo, and with [others] for the rest of the photos too; the originals stay as they are */
+    fun recolor(key: String, adjust: ColorAdjust, others: Boolean = false) {
+        val images = _state.value.draft.images.filter { it.key == key || others }
+        colorJobs.removeAll { it.isCompleted }
+        images.forEach { image ->
+            colorJobs += viewModelScope.launch {
+                busy(image.key) {
+                    runCatching { garments.recolor(image, adjust) }
+                        .onSuccess { changed ->
+                            updateImage(image.key) { if (it.untouchedFile == changed.untouchedFile) changed.withLookOf(it) else it }
+                            _state.update { s -> if (s.draft.images.firstOrNull()?.key == image.key && !s.draft.tags.isEmpty()) s.copy(colorsChanged = true) else s }
+                        }
+                        .onFailure { e ->
+                            if (e is CancellationException) throw e
+                            _state.update { it.copy(message = "Couldn't change the photo: ${e.importErrorMessage()}") }
+                        }
+                }
+            }
+        }
+    }
+
+    private fun DraftImage.withLookOf(current: DraftImage): DraftImage = current.closeUp?.let { seenAs(it, current.texture) } ?: this
 
     fun removeImage(key: String) = editDraft { d -> d.copy(images = d.images.filterNot { it.key == key }) }
 
     fun makeCover(key: String) = editDraft { d ->
-        val image = d.images.firstOrNull { it.key == key } ?: return@editDraft d
+        // The cover shows the whole item
+        val image = d.images.firstOrNull { it.key == key }?.let { if (it.closeUp == true) it.seenAs(false) else it } ?: return@editDraft d
         d.copy(images = listOf(image) + d.images.filterNot { it.key == key },
             tryOn = d.tryOn.copy(detected = d.tryOn.identifiedParts.map { it.copy(imageId = it.imageId ?: d.images.firstOrNull()?.key) }))
     }
@@ -289,6 +364,7 @@ class GarmentEditViewModel @Inject constructor(
                 draft = AnalysisMerger.apply(it.draft, analysis, it.taxonomy, overwrite, sourceImageId),
                 analysis = AnalysisUiState.Done(analysis.model),
                 dirty = true,
+                colorsChanged = false,
             )
         }
         if (_state.value.isNew && settings.current().checkDuplicateOnAdd) quickDuplicateCheck(analysis)
@@ -379,8 +455,9 @@ class GarmentEditViewModel @Inject constructor(
         }
         viewModelScope.launch {
             _state.update { it.copy(saving = true) }
+            colorJobs.toList().joinAll()
             val hadThumbnail = route.id?.let { garments.get(it)?.catalogImage } != null
-            runCatching { garments.save(current.draft) }
+            runCatching { garments.save(_state.value.draft) }
                 .onSuccess { saved ->
                     // New items get a thumbnail, and so do items whose thumbnail showed a cover photo that was replaced
                     if (saved.images.isNotEmpty() && (route.id == null || hadThumbnail && saved.catalogImage == null)) catalog.onItemReady(saved.id)
@@ -395,7 +472,7 @@ class GarmentEditViewModel @Inject constructor(
     fun discard() {
         viewModelScope.launch {
             val newImages = _state.value.draft.images.filterIsInstance<DraftImage.New>()
-            imageStore.delete(newImages.flatMap { listOf(it.fileName, it.thumbName) })
+            imageStore.deleteWithThumbs(newImages.flatMap { listOfNotNull(it.fileName, it.originalFile) })
             _events.send(GarmentEditEvent.Discarded)
         }
     }

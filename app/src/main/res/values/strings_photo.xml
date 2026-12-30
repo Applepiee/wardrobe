@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="photo_colors_title">Fix colors</string>
+    <string name="photo_colors_apply">Apply</string>
+    <string name="photo_colors_auto">Auto</string>
+    <string name="photo_colors_pick">Pick white</string>
+    <string name="photo_colors_reset">Reset</string>
+    <string name="photo_colors_warmth">Warmth</string>
+    <string name="photo_colors_cooler">Cooler</string>
+    <string name="photo_colors_warmer">Warmer</string>
+    <string name="photo_colors_tint">Tint</string>
+    <string name="photo_colors_greener">Greener</string>
+    <string name="photo_colors_pinker">Pinker</string>
+    <string name="photo_colors_hue">Hue</string>
+    <string name="photo_colors_hue_hint">Shifts all colors. Only needed when the white balance is right but the item still has the wrong color.</string>
+    <string name="photo_colors_compare">Your original photo is always kept. Touch and hold the picture to see it.</string>
+    <string name="photo_colors_before">Original</string>
+    <string name="photo_colors_pick_hint">Tap something in the photo that is white or grey in real life.</string>
+    <string name="photo_colors_pick_failed">That spot is too dark, too bright or too colorful. Tap another white or grey spot.</string>
+    <string name="photo_colors_auto_failed">Nothing white or grey found in this photo. Use the sliders instead.</string>
+    <string name="photo_colors_auto_good">The white balance already looks right.</string>
+    <plurals name="photo_colors_others">
+        <item quantity="one">Same change for the other photo of this item</item>
+        <item quantity="other">Same change for the other %1$d photos of this item</item>
+    </plurals>
+    <string name="photo_colors_failed">Couldn’t change the photo: %1$s</string>
+    <string name="photo_strip_hint">Tap a photo to fix its colors, or to mark it as a close-up of the fabric.</string>
+    <string name="photo_close_up">Close-up</string>
+    <string name="photo_close_up_seen">What AI sees in the close-up: %1$s</string>
+    <string name="photo_action_colors">Fix colors</string>
+    <string name="photo_action_colors_hint">White balance and hue</string>
+    <string name="photo_action_cover">Use as cover</string>
+    <string name="photo_action_close_up">This is a close-up</string>
+    <string name="photo_action_close_up_hint">AI uses it for the fabric when it draws this item</string>
+    <string name="photo_action_not_close_up">This is not a close-up</string>
+    <string name="photo_action_not_close_up_hint">AI then only uses the cover photo</string>
+    <string name="photo_action_restore">Go back to the original photo</string>
+    <string name="photo_colors_retag">The colors changed. Recognize again to update the color tags.</string>
+    <string name="detail_fit">Fit (AI uses this for thumbnails and try-ons)</string>
+</resources>

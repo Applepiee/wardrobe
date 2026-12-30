@@ -8,14 +8,19 @@ import io.github.nix18.wardrobe.core.ai.image.TryOnAiService
 import io.github.nix18.wardrobe.core.ai.prompt.ImagePrompts
 import io.github.nix18.wardrobe.core.domain.TryOnResolver
 import io.github.nix18.wardrobe.core.model.AiTask
+import io.github.nix18.wardrobe.core.model.Garment
 import io.github.nix18.wardrobe.core.model.Ids
 import io.github.nix18.wardrobe.core.model.LookOverride
 import io.github.nix18.wardrobe.core.model.NormalizedRect
 import io.github.nix18.wardrobe.core.model.Outfit
+import io.github.nix18.wardrobe.core.model.TagDimension
 import io.github.nix18.wardrobe.core.model.TryOnSlot
 import io.github.nix18.wardrobe.core.model.WornGarment
 import io.github.nix18.wardrobe.core.model.referenceDescription
 import io.github.nix18.wardrobe.data.ai.AiService
+import io.github.nix18.wardrobe.data.ai.CloseUpReader
+import io.github.nix18.wardrobe.data.ai.MAX_CLOSE_UPS
+import io.github.nix18.wardrobe.data.ai.closeUpInfo
 import io.github.nix18.wardrobe.data.image.ImageStore
 import io.github.nix18.wardrobe.data.pose.PoseRenderer
 import io.github.nix18.wardrobe.data.pose.PoseRepository
@@ -68,9 +73,10 @@ data class TryOnJob(
  * The garment references are always the original photos. Catalogue thumbnails are drawn by AI and may differ in detail,
  * so they are only for looking at.
  *
- * Reference order: the model's front view, the pose photo or skeleton, the optional background, the garments, and last the
- * model's head close-up as likeness reference. ReferenceBudget divides the places: pose and background are kept, garments
- * that don't fit are combined into a collage, and the close-up is only added when a place is left.
+ * Reference order: the model's front view, the pose photo or skeleton, the optional background, the garments, close-ups of
+ * their fabric, and last the model's head close-up as likeness reference. ReferenceBudget divides the places: pose and
+ * background are kept, garments and fabric close-ups that don't fit are combined into collages, and the head close-up is
+ * only added when a place is left.
  * Tasks share one queue with model images through [ImageTaskRunner] and run one after another.
  */
 @Singleton
@@ -85,6 +91,7 @@ class TryOnGenerator @Inject constructor(
     private val poses: PoseRepository,
     private val backgrounds: BackgroundRepository,
     private val runner: ImageTaskRunner,
+    private val closeUps: CloseUpReader,
 ) {
     /** 排队中、进行中与失败的任务（按提交顺序）；全部成功的任务完成后移出列表 */
     private val _jobs = MutableStateFlow<List<TryOnJob>>(emptyList())
@@ -144,7 +151,8 @@ class TryOnGenerator @Inject constructor(
                         val g = records[selection.garmentId] ?: error("A selected item was deleted")
                         val parts = TryOnResolver.resolveParts(g.tryOn, catalog.garmentTypesOf(g.categoryIds), g.tags)
                         TryOnResolver.selectedParts(parts, selection).map { part ->
-                            WornGarment(g.id, part.type, part.id, part, g.imageFor(part)?.fileName)
+                            val photo = g.imageFor(part)
+                            WornGarment(g.id, part.type, part.id, part.copy(imageId = photo?.id ?: part.imageId), photo?.fileName)
                         }
                     }).also { replace(it) }
                 }
@@ -194,11 +202,14 @@ class TryOnGenerator @Inject constructor(
 
         val snapshot = taxonomy.current()
         // From inner to outer; several garments in one place are numbered as layers
-        val items = numberLayers(job.worn.map { selection ->
+        val records = garments.getMany(job.garmentIds).map { closeUps.prepare(it) }.associateBy { it.id }
+        val worn = job.worn.map { it.copy(sourceFile = currentPhoto(it, records[it.garmentId]) ?: error("The photo of a selected item was removed")) }
+        val items = numberLayers(worn.map { selection ->
             val part = requireNotNull(selection.snapshot)
-            val file = selection.sourceFile ?: error("The photo of a selected item was removed")
+            val file = requireNotNull(selection.sourceFile)
             Item(part.name, file, part.bbox, ImagePrompts.GarmentInfo(part.type.slot,
-                part.referenceDescription(snapshot.catalog.name(part.categoryId)), sourceBox = part.bbox))
+                part.referenceDescription(snapshot.catalog.name(part.categoryId)), sourceBox = part.bbox,
+                fit = records[selection.garmentId].let { if (it != null) it.fitOf(part) else part.tags[TagDimension.FIT].firstOrNull() }))
         })
         if (items.isEmpty()) throw IllegalStateException("The selected items have no photos, so they can't be tried on")
 
@@ -223,7 +234,13 @@ class TryOnGenerator @Inject constructor(
         val look = model.look.with(job.look)
         val head = model.headImage?.takeIf { imageStore.exists(it) }
 
-        val plan = ReferenceBudget.plan(limit, 1, pose != null, background != null, referenceGroups(items).size, head != null)
+        val sent = items.mapTo(HashSet()) { it.file }
+        val details = worn.groupBy { it.garmentId }.flatMap { (id, pieces) ->
+            val names = pieces.mapNotNull { it.snapshot?.name?.ifBlank { null } }.distinct().joinToString(" / ") { "“$it”" }
+            records[id]?.detailPhotos.orEmpty().filter { it.fileName !in sent && imageStore.exists(it.fileName) }.take(MAX_CLOSE_UPS)
+                .map { it.fileName to it.closeUpInfo(names.ifEmpty { "“${records[id]?.displayName}”" }) }
+        }
+        val plan = ReferenceBudget.plan(limit, 1, pose != null, background != null, referenceGroups(items).size, head != null, details.size)
             ?: error("This model can't use the model image, clothes, pose and background together. Remove the pose or background, or choose a service that accepts more reference images")
         val result = ai.tryOnService().tryOn(
             config = provider,
@@ -235,6 +252,8 @@ class TryOnGenerator @Inject constructor(
             identity = head?.takeIf { plan.identity }?.let { imageStore.readForAi(it, HEAD_SIDE) },
             background = background,
             quality = image.quality,
+            closeUps = closeUpReferences(details, plan.closeUpImages),
+            unsentCloseUps = if (plan.closeUpImages == 0) details.map { it.second } else emptyList(),
         )
         return outfits.save(
             Outfit(
@@ -243,7 +262,7 @@ class TryOnGenerator @Inject constructor(
                 bodyProfileId = job.modelId,
                 garmentIds = job.garmentIds,
                 garmentParts = job.worn.filter { it.type != null }.groupBy({ it.garmentId }, { it.type!! }),
-                garmentSelection = job.worn,
+                garmentSelection = worn,
                 note = job.note,
                 frontImage = imageStore.saveGenerated(result.bytes),
                 generatedBy = "${provider.name} · ${provider.model}",
@@ -253,6 +272,16 @@ class TryOnGenerator @Inject constructor(
                 updatedAt = 0,
             ),
         ).id
+    }
+
+    /**
+     * The photo a piece was chosen from, with the colors it has now: they may have been corrected since the try-on was
+     * queued, or since the outfit that is being tried on again was made. Falls back to the saved file when the item or the photo is gone.
+     */
+    private fun currentPhoto(selection: WornGarment, garment: Garment?): String? {
+        val part = selection.snapshot
+        val current = garment?.images?.firstOrNull { it.id == part?.imageId || selection.sourceFile in it.files }?.fileName
+        return listOfNotNull(current, selection.sourceFile, part?.let { garment?.imageFor(it) }?.fileName).firstOrNull { imageStore.exists(it) }
     }
 
     /** 参与试穿的一件衣物：封面照片、AI 识别的衣物位置、提示词中的描述 */
@@ -266,7 +295,7 @@ class TryOnGenerator @Inject constructor(
             val slot = item.info.slot
             val layer = (seen[slot] ?: 0) + 1
             seen[slot] = layer
-            Item(item.name, item.file, item.bbox, ImagePrompts.GarmentInfo(slot, item.info.description, layer, if (slot == TryOnSlot.ACCESSORY) 1 else counts.getValue(slot), item.info.sourceBox))
+            Item(item.name, item.file, item.bbox, ImagePrompts.GarmentInfo(slot, item.info.description, layer, if (slot == TryOnSlot.ACCESSORY) 1 else counts.getValue(slot), item.info.sourceBox, item.info.fit))
         }
     }
 
@@ -291,10 +320,21 @@ class TryOnGenerator @Inject constructor(
         }
     }
 
+    private suspend fun closeUpReferences(details: List<Pair<String, ImagePrompts.CloseUpInfo>>, budget: Int): List<TryOnAiService.CloseUpReference> {
+        if (details.isEmpty() || budget == 0) return emptyList()
+        return TryOnAiService.groupGarments(details.size, budget).map { group ->
+            val members = group.map { details[it] }
+            val image = if (members.size == 1) imageStore.readGarmentForAi(members[0].first, null, CLOSE_UP_SIDE)
+            else imageStore.garmentCollageForAi(members.map { it.first to null }, GARMENT_SIDE)
+            TryOnAiService.CloseUpReference(image, members.map { it.second })
+        }
+    }
+
     private companion object {
         const val TAG = "TryOnGenerator"
         const val BASE_SIDE = 1536
         const val GARMENT_SIDE = 1024
+        const val CLOSE_UP_SIDE = 768
         const val NAME_LENGTH = 60
 
         /** 头肩特写的最长边：脸占画面大部分，1024 足够看清五官 */

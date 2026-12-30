@@ -24,7 +24,7 @@ import androidx.room.TypeConverters
         BackgroundEntity::class,
         AiUsageEntity::class,
     ],
-    version = 13,
+    version = 14,
     exportSchema = true,
 )
 @TypeConverters(Converters::class)

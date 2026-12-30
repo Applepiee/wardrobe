@@ -30,6 +30,9 @@ class CompareSubject(
     val summary: String,
 )
 
+/** What an added photo of an item shows; [texture] describes the fabric when it is a close-up */
+data class PhotoLook(val closeUp: Boolean, val texture: String)
+
 data class ConnectionTestResult(val reply: String, val latencyMs: Long, val model: String?)
 
 /**
@@ -75,6 +78,29 @@ class GarmentAiService(
             styles = resolveStyles(parsed.styles, parsed.tags[TagDimension.STYLE], context.styles),
             model = config.model,
         )
+    }
+
+    /** Tells whether [photo], added to an item that [whole] shows, is a close-up, and describes the fabric in it */
+    suspend fun lookAtPhoto(config: AiProviderConfig, whole: ImagePayload, photo: ImagePayload, name: String): PhotoLook {
+        if (!config.supportsVision) throw AiException(AiException.Kind.UNSUPPORTED, "“${config.name}” has image input turned off")
+        val request = ChatRequest(
+            system = "You look at photos of clothes for a wardrobe app. Output only one json object.",
+            messages = listOf(
+                ChatMessage.user(
+                    ContentPart.Text("Photo A shows the item “$name”:"),
+                    ContentPart.Image(whole.bytes, whole.mimeType),
+                    ContentPart.Text("Photo B was added to the same item:"),
+                    ContentPart.Image(photo.bytes, photo.mimeType),
+                    ContentPart.Text(LOOK_REQUEST),
+                ),
+            ),
+            jsonMode = true,
+        )
+        val json = completeJson(config, request, AiFeature.TAGGING)
+        val closeUp = json.firstOf("close_up", "closeup").asBooleanOrNull()
+            ?: throw AiException(AiException.Kind.PARSE, "The model didn't say what the photo shows")
+        val texture = json["texture"].asStringOrNull().orEmpty().replace(Regex("\\s+"), " ").trim()
+        return PhotoLook(closeUp, if (closeUp) texture.take(MAX_TEXTURE) else "")
     }
 
     suspend fun compare(config: AiProviderConfig, a: CompareSubject, b: CompareSubject): ComparisonVerdict {
@@ -224,6 +250,13 @@ class GarmentAiService(
     }
 
     companion object {
+        private const val MAX_TEXTURE = 400
+
+        private const val LOOK_REQUEST = """What is photo B?
+- close_up: true when B was taken from nearby to show the fabric, texture, print or a small detail, so that most of the item is outside the picture. false when B shows the whole item or most of it, for example its back, or somebody wearing it.
+- texture: only when close_up is true, one or two English sentences (at most 45 words) that let an artist draw this fabric without seeing it: weave or knit, surface (smooth, ribbed, brushed, fuzzy...), thickness, sheen, how fine the pattern is compared with the item, and visible stitching or hardware. Describe what you see; don't guess the fibre and don't name colours. Otherwise an empty string.
+Return json: {"close_up": true, "texture": "..."}"""
+
         /** 数据契约也附在自定义旧模板后，避免“同类仅一件”继续丢失叠穿。 */
         private const val PARTS_CONTRACT = """Final parts contract (takes precedence over any earlier one-per-type rule):
 For a full-body outfit photo, list EVERY independently wearable visible item in parts, including layered tops, outerwear, skirts/underskirts when visibly separate, socks/leg warmers, shoes and bags. Several entries may share garment_type. One pair of socks/shoes is one item. A decorative trim or sewn-on panel is part of its garment, not another garment.

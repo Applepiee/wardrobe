@@ -1,5 +1,6 @@
 package io.github.nix18.wardrobe.ui.garment
 
+import io.github.nix18.wardrobe.core.model.ColorAdjust
 import io.github.nix18.wardrobe.ui.components.localizedName
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
@@ -58,6 +59,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.nix18.wardrobe.R
 import io.github.nix18.wardrobe.core.domain.TagVocabulary
 import io.github.nix18.wardrobe.core.model.GarmentType
+import io.github.nix18.wardrobe.core.model.TagDimension
 import io.github.nix18.wardrobe.core.model.TryOnSpec
 import io.github.nix18.wardrobe.data.repo.DraftImage
 import io.github.nix18.wardrobe.ui.components.ActionSheet
@@ -91,6 +93,7 @@ fun GarmentEditScreen(
     val snackbar = remember { SnackbarHostState() }
     var confirmDiscard by remember { mutableStateOf(false) }
     var confirmReanalyze by remember { mutableStateOf(false) }
+    var coloring by rememberSaveable { mutableStateOf<String?>(null) }
 
     LaunchedEffect(Unit) {
         viewModel.events.collect { event ->
@@ -149,8 +152,12 @@ fun GarmentEditScreen(
                 PhotoStrip(
                     images = state.draft.images,
                     importing = state.importing,
+                    busy = state.busyPhotos,
                     onRemove = viewModel::removeImage,
                     onMakeCover = viewModel::makeCover,
+                    onCloseUp = viewModel::setCloseUp,
+                    onFixColors = { coloring = it },
+                    onRestore = { viewModel.recolor(it, ColorAdjust()) },
                     onCamera = pickers.takePhoto,
                     onGallery = pickers.pickMultiple,
                 )
@@ -257,7 +264,9 @@ fun GarmentEditScreen(
                 FormBlock {
                     TagEditor(
                         tags = state.draft.tags,
-                        dimensions = io.github.nix18.wardrobe.core.model.TagDimension.entries.filter { it != io.github.nix18.wardrobe.core.model.TagDimension.CATEGORY },
+                        // The fit comes first: AI uses it when it draws the item. In an outfit photo every piece has its own
+                        dimensions = listOfNotNull(TagDimension.FIT.takeIf { state.draft.tryOn.identifiedParts.count { it.enabled } <= 1 }) +
+                            TagDimension.entries.filter { it != TagDimension.CATEGORY && it != TagDimension.FIT },
                         suggestions = { TagVocabulary.suggestions(it, state.vocabulary) },
                         onAdd = viewModel::addTag,
                         onRemove = viewModel::removeTag,
@@ -303,6 +312,13 @@ fun GarmentEditScreen(
         }
     }
 
+    state.draft.images.firstOrNull { it.key == coloring }?.let { image ->
+        PhotoColorEditor(
+            photo = PhotoToColor(image.key, image.untouchedFile, image.adjust ?: ColorAdjust(), others = state.draft.images.size - 1),
+            onApply = { adjust, others -> viewModel.recolor(image.key, adjust, others); coloring = null },
+            onDismiss = { coloring = null },
+        )
+    }
     if (confirmDiscard) {
         ConfirmDialog(
             title = stringResource(R.string.edit_discard_title),
@@ -325,17 +341,28 @@ fun GarmentEditScreen(
 }
 
 @Composable
-private fun PhotoStrip(
+internal fun PhotoStrip(
     images: List<DraftImage>,
     importing: Boolean,
     onRemove: (String) -> Unit,
     onMakeCover: (String) -> Unit,
     onCamera: () -> Unit,
     onGallery: () -> Unit,
+    busy: Set<String> = emptySet(),
+    onCloseUp: (String, Boolean) -> Unit = { _, _ -> },
+    onFixColors: (String) -> Unit = {},
+    onRestore: (String) -> Unit = {},
 ) {
     var menu by remember { mutableStateOf(false) }
+    var selected by remember { mutableStateOf<String?>(null) }
+    images.firstOrNull { it.key == selected }?.let { image ->
+        ActionSheet(
+            onDismissRequest = { selected = null },
+            actions = photoActions(image, images, onRemove, onMakeCover, onCloseUp, onFixColors, onRestore),
+        )
+    }
     LazyRow(
-        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 14.dp, bottom = if (images.isEmpty()) 14.dp else 8.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         items(images, key = { it.key }) { image ->
@@ -347,11 +374,16 @@ private fun PhotoStrip(
                     .then(
                         if (isCover) Modifier.border(2.dp, MaterialTheme.extraColors.brand, MaterialTheme.shapes.small) else Modifier,
                     )
-                    .clickable { onMakeCover(image.key) },
+                    .clickable(enabled = image.key !in busy) { selected = image.key },
             ) {
                 LocalImage(image.thumbName, null, Modifier.fillMaxSize())
                 if (isCover) {
                     ImageLabel(stringResource(R.string.edit_cover), Modifier.align(Alignment.BottomStart).padding(6.dp))
+                } else if (image.closeUp == true) {
+                    ImageLabel(stringResource(R.string.photo_close_up), Modifier.align(Alignment.BottomStart).padding(6.dp))
+                }
+                if (image.key in busy) {
+                    CircularProgressIndicator(Modifier.align(Alignment.Center).size(24.dp), strokeWidth = 2.dp, color = MaterialTheme.extraColors.brand)
                 }
                 Surface(
                     shape = CircleShape,
@@ -398,6 +430,42 @@ private fun PhotoStrip(
             }
         }
     }
+    if (images.isNotEmpty()) {
+        val seen = images.drop(1).filter { it.closeUp == true && it.texture.isNotBlank() }
+        Column(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(stringResource(R.string.photo_strip_hint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            seen.forEach {
+                Text(stringResource(R.string.photo_close_up_seen, it.texture), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+    }
+}
+
+/** What can be done with a photo in the strip */
+@Composable
+internal fun photoActions(
+    image: DraftImage,
+    images: List<DraftImage>,
+    onRemove: (String) -> Unit,
+    onMakeCover: (String) -> Unit,
+    onCloseUp: (String, Boolean) -> Unit,
+    onFixColors: (String) -> Unit,
+    onRestore: (String) -> Unit,
+): List<SheetAction> {
+    val isCover = image == images.first()
+    val closeUp = image.closeUp == true && !isCover
+    return listOfNotNull(
+        SheetAction(stringResource(R.string.photo_action_colors), { onFixColors(image.key) }, stringResource(R.string.photo_action_colors_hint)),
+        SheetAction(stringResource(R.string.photo_action_restore), { onRestore(image.key) }).takeIf { image.originalFile != null },
+        SheetAction(stringResource(R.string.photo_action_cover), { onMakeCover(image.key) }).takeIf { !isCover },
+        if (closeUp) {
+            SheetAction(stringResource(R.string.photo_action_not_close_up), { onCloseUp(image.key, false) }, stringResource(R.string.photo_action_not_close_up_hint))
+        } else {
+            SheetAction(stringResource(R.string.photo_action_close_up), { onCloseUp(image.key, true) }, stringResource(R.string.photo_action_close_up_hint))
+                .takeIf { images.size > 1 }
+        },
+        SheetAction(stringResource(R.string.action_delete), { onRemove(image.key) }, destructive = true),
+    )
 }
 
 /** 照片下方的 AI 识别状态行（在照片卡片里，细线分隔） */
@@ -417,9 +485,10 @@ private fun AiRow(state: GarmentEditUiState, onAnalyze: () -> Unit, onOpenAiSett
                 stringResource(R.string.v2_magic_nudge_edit)
             } else {
                 when (val analysis = state.analysis) {
-                    AnalysisUiState.Idle -> stringResource(R.string.edit_ai_idle)
+                    AnalysisUiState.Idle -> stringResource(if (state.colorsChanged) R.string.photo_colors_retag else R.string.edit_ai_idle)
                     AnalysisUiState.Running -> stringResource(R.string.edit_ai_running)
-                    is AnalysisUiState.Done -> stringResource(R.string.edit_ai_done, analysis.model ?: "AI")
+                    is AnalysisUiState.Done ->
+                        if (state.colorsChanged) stringResource(R.string.photo_colors_retag) else stringResource(R.string.edit_ai_done, analysis.model ?: "AI")
                     is AnalysisUiState.Failed -> analysis.message
                 }
             },

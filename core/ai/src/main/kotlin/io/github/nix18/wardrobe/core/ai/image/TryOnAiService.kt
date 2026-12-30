@@ -34,6 +34,9 @@ class TryOnAiService(
     /** One garment reference image: a single item, or a collage of several in reading order */
     class GarmentReference(val image: ImagePayload, val items: List<ImagePrompts.GarmentInfo>, val sharedPhoto: Boolean = false)
 
+    /** One image with a close-up of the fabric, or a collage of several in reading order */
+    class CloseUpReference(val image: ImagePayload, val closeUps: List<ImagePrompts.CloseUpInfo>)
+
     data class TestResult(val image: GeneratedImage, val latencyMs: Long, val text: String?)
 
     /** Try-on pose: the original pose [photo] if there is one, else the rendered [skeleton], plus a [description] */
@@ -50,6 +53,7 @@ class TryOnAiService(
      * @param garments the user's own garment photos, never catalogue thumbnails
      * @param pose null keeps the pose of the model image
      * @param identity the model's head-and-shoulders close-up, sent last
+     * @param closeUps close-up photos of the fabric; [unsentCloseUps] are only described
      */
     suspend fun tryOn(
         config: AiProviderConfig,
@@ -61,12 +65,15 @@ class TryOnAiService(
         identity: ImagePayload? = null,
         background: BackgroundInput? = null,
         quality: ImageQuality? = null,
+        closeUps: List<CloseUpReference> = emptyList(),
+        unsentCloseUps: List<ImagePrompts.CloseUpInfo> = emptyList(),
     ): GeneratedImage {
         if (garments.isEmpty()) throw AiException(AiException.Kind.CONFIG, "Choose at least one item")
         // A pose without an image or description means nothing, so treat it as the default
         val effectivePose = pose?.takeIf { it.photo != null || it.skeleton != null || it.description.isNotBlank() }
         val poseImage = effectivePose?.photo ?: effectivePose?.skeleton
-        val images = listOf(base) + listOfNotNull(poseImage, background?.image) + garments.map { it.image } + listOfNotNull(identity)
+        val images = listOf(base) + listOfNotNull(poseImage, background?.image) + garments.map { it.image } +
+            closeUps.map { it.image } + listOfNotNull(identity)
         val limit = maxInputImages(config)
         if (images.size > limit) {
             throw AiException(AiException.Kind.UNSUPPORTED, "${images.size} reference images are too many: “${config.model}” accepts $limit")
@@ -80,6 +87,8 @@ class TryOnAiService(
             lookChanged = look.changed,
             identity = identity != null,
             scene = background?.description,
+            closeUps = closeUps.map { it.closeUps },
+            unsentCloseUps = unsentCloseUps,
         )
         logger.log("AI try-on${if (effectivePose != null) " with a pose" else ""} → ${config.name} / ${config.model}")
         // Without a chosen pose, an older customised template already says to keep the pose, so don't append the rule
@@ -87,7 +96,10 @@ class TryOnAiService(
         return client(config, AiFeature.TRY_ON).generate(ImageGenRequest(text, images, ImageAspect.PORTRAIT, quality)).first
     }
 
-    /** Turns a garment photo into a shop-style catalogue picture; only used to show the item, never for try-on */
+    /**
+     * Turns a garment photo into a shop-style catalogue picture; only used to show the item, never for try-on.
+     * [closeUps] show the fabric of the same item, one per image.
+     */
     suspend fun catalogPhoto(
         config: AiProviderConfig,
         photo: ImagePayload,
@@ -95,10 +107,13 @@ class TryOnAiService(
         description: String = "",
         parts: List<String> = emptyList(),
         quality: ImageQuality? = null,
+        closeUps: List<CloseUpReference> = emptyList(),
+        fit: String? = null,
     ): GeneratedImage {
         logger.log("Catalog thumbnail → ${config.name} / ${config.model}")
-        val text = prompt(config, AiTask.CATALOG, ImagePrompts.forCatalog(name, description, parts))
-        return client(config, AiFeature.THUMBNAIL).generate(ImageGenRequest(text, listOf(photo), ImageAspect.SQUARE, quality)).first
+        val text = prompt(config, AiTask.CATALOG, ImagePrompts.forCatalog(name, description, parts, closeUps.flatMap { it.closeUps }, fit))
+        return client(config, AiFeature.THUMBNAIL)
+            .generate(ImageGenRequest(text, listOf(photo) + closeUps.map { it.image }, ImageAspect.SQUARE, quality)).first
     }
 
     /** Makes an empty background from a photo when a background template is created */

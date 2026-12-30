@@ -129,13 +129,7 @@ import io.github.nix18.wardrobe.ui.components.SectionHeader
 import io.github.nix18.wardrobe.ui.components.TagPill
 import io.github.nix18.wardrobe.ui.components.atelier.AtelierBackdrop
 import io.github.nix18.wardrobe.ui.components.atelier.BreezePreset
-import io.github.nix18.wardrobe.ui.components.atelier.InteractiveRongrong
-import io.github.nix18.wardrobe.ui.components.atelier.LocalRongrongWhisper
 import io.github.nix18.wardrobe.ui.components.atelier.OutfitDeckSheet
-import io.github.nix18.wardrobe.ui.components.atelier.RongrongCatAvatar
-import io.github.nix18.wardrobe.ui.components.atelier.RongrongEvent
-import io.github.nix18.wardrobe.ui.components.atelier.RongrongMood
-import io.github.nix18.wardrobe.ui.components.atelier.RongrongScene
 import io.github.nix18.wardrobe.ui.components.atelier.SafePeriodicMotionEffect
 import io.github.nix18.wardrobe.ui.components.atelier.TactilePreset
 import io.github.nix18.wardrobe.ui.components.atelier.atelierFrame
@@ -322,14 +316,12 @@ internal fun TryOnContent(
     val listState = rememberLazyListState()
     val coroutineScope = rememberCoroutineScope()
     val haptic = LocalHapticFeedback.current
-    val whisper = LocalRongrongWhisper.current
     var buttonSent by remember(dispatchToken) { mutableStateOf(dispatchToken > 0 && dispatchedEvent != null) }
     var bannerVisible by remember(dispatchToken) { mutableStateOf(dispatchToken > 0 && dispatchedEvent != null) }
 
     LaunchedEffect(dispatchToken) {
         if (dispatchToken <= 0 || dispatchedEvent == null) return@LaunchedEffect
         runCatching { haptic.performHapticFeedback(HapticFeedbackType.LongPress) }
-        whisper?.onEvent(RongrongEvent.TRYON_DISPATCH, RongrongScene.TRY_ON)
         delay(2600)
         buttonSent = false
         delay(1600)
@@ -397,11 +389,6 @@ internal fun TryOnContent(
                         scrolledContainerColor = androidx.compose.ui.graphics.Color.Transparent,
                     ),
                     actions = {
-                        InteractiveRongrong(
-                            mood = if (state.job?.running == true) RongrongMood.STYLING else null,
-                            scene = RongrongScene.TRY_ON,
-                            spriteSize = 42.dp,
-                        )
                         IconButton(onClick = actions.onManageModels) {
                             AppIcon(R.drawable.ic_mannequin, stringResource(R.string.tryon_manage_models))
                         }
@@ -509,7 +496,6 @@ internal fun TryOnContent(
                                     modifier = Modifier
                                         .tactileClickable(preset = TactilePreset.PetalPill, clipShape = CircleShape) {
                                             showStylistDeck = true
-                                            whisper?.onEvent(RongrongEvent.INSPIRATION_OPEN, RongrongScene.TRY_ON)
                                         },
                                 ) {
                                     Row(
@@ -535,11 +521,7 @@ internal fun TryOnContent(
                     GarmentPicker(
                         state = state,
                         onSlot = actions.onSlot,
-                        onToggle = { g ->
-                            val wasSelected = g.id in state.selection[g.slot].orEmpty()
-                            actions.onToggle(g)
-                            if (!wasSelected) whisper?.onEvent(RongrongEvent.TRYON_PICK_GARMENT, RongrongScene.TRY_ON)
-                        },
+                        onToggle = actions.onToggle,
                         onMoveLayer = actions.onMoveLayer,
                         onTakeOff = actions.onTakeOff,
                         onOpenWardrobe = actions.onOpenWardrobe,
@@ -1676,11 +1658,7 @@ internal fun TryOnDispatchedBanner(
             modifier = Modifier.padding(start = 12.dp, end = 8.dp, top = 9.dp, bottom = 9.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            RongrongCatAvatar(
-                mood = RongrongMood.STYLING,
-                purring = true,
-                size = 36.dp,
-            )
+            AppIcon(R.drawable.ic_hanger, null, tint = extra.brand, size = 24.dp)
             Spacer(Modifier.width(10.dp))
             Column(Modifier.weight(1f)) {
                 Text(

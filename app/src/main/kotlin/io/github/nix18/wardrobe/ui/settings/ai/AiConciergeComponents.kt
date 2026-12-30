@@ -79,8 +79,6 @@ import io.github.nix18.wardrobe.ui.components.AppIcon
 import io.github.nix18.wardrobe.ui.components.AppTextField
 import io.github.nix18.wardrobe.ui.components.NoticeCard
 import io.github.nix18.wardrobe.ui.components.atelier.BreezeContentSwitch
-import io.github.nix18.wardrobe.ui.components.atelier.RongrongCatAvatar
-import io.github.nix18.wardrobe.ui.components.atelier.RongrongMood
 import io.github.nix18.wardrobe.ui.components.atelier.SafePeriodicMotionEffect
 import io.github.nix18.wardrobe.ui.components.atelier.TactilePreset
 import io.github.nix18.wardrobe.ui.components.atelier.atelierFrame
@@ -1326,7 +1324,7 @@ fun SparkleCelebrationDialog(
                         }
                     }
                 }
-                RongrongCatAvatar(mood = RongrongMood.HEART, purring = true, size = 62.dp)
+                AppIcon(R.drawable.ic_check, null, tint = extra.brand, size = 48.dp)
             }
 
             Text(

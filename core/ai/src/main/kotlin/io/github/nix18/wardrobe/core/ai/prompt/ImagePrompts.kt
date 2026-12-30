@@ -48,7 +48,7 @@ object ImagePrompts {
         AiTask.MODEL_CREATE to modelDocumentation("Body measurements"),
         AiTask.MODEL_CLEANUP to modelDocumentation("Body measurements (the photo takes priority)"),
         AiTask.CATALOG to listOf(
-            ITEM to "Name and description of the garment, from AI tagging",
+            ITEM to "Name and description of the garment, from AI tagging, and what the photos show when there is a close-up",
         ),
     )
 
@@ -93,9 +93,15 @@ object ImagePrompts {
 
     /**
      * One garment. When several are worn in the same [slot], [layer] counts from the inside out (from 1)
-     * and [layers] is the total for that slot.
+     * and [layers] is the total for that slot. [fit] is the Fit tag, for example "loose".
      */
-    class GarmentInfo(val slot: TryOnSlot, val description: String, val layer: Int = 1, val layers: Int = 1, val sourceBox: NormalizedRect? = null)
+    class GarmentInfo(val slot: TryOnSlot, val description: String, val layer: Int = 1, val layers: Int = 1, val sourceBox: NormalizedRect? = null, val fit: String? = null)
+
+    /**
+     * A close-up photo of the fabric of [item]. [texture] says what it shows, if known.
+     * [sure] is false when nobody checked that the photo really is a close-up.
+     */
+    class CloseUpInfo(val item: String, val texture: String = "", val sure: Boolean = true)
 
     /** Try-on pose. With [hasImage] a pose photo or skeleton follows Image 1; otherwise only [description] is sent. */
     class PoseHint(val hasImage: Boolean, val description: String, val photo: Boolean = false)
@@ -106,6 +112,8 @@ object ImagePrompts {
      * @param lookChanged true when [look] was changed for this try-on and differs from the model image
      * @param identity whether the model's head-and-shoulders close-up is attached last
      * @param scene description of the chosen background, whose image follows the pose; null for none
+     * @param closeUps close-ups of the fabric, sent right after the garments; several in one list share a collage
+     * @param unsentCloseUps close-ups there was no room for: only their description goes along
      */
     fun forTryOn(
         garments: List<GarmentImage>,
@@ -116,6 +124,8 @@ object ImagePrompts {
         lookChanged: Boolean = false,
         identity: Boolean = false,
         scene: String? = null,
+        closeUps: List<List<CloseUpInfo>> = emptyList(),
+        unsentCloseUps: List<CloseUpInfo> = emptyList(),
     ): Map<String, String> {
         val lines = mutableListOf(
             imageLine(1, "the model base image (front view, full body). Keep this person's appearance and body" + if (pose == null) " and pose" else ""),
@@ -126,7 +136,11 @@ object ImagePrompts {
         val sceneIndex = if (scene != null) index++ else null
         if (sceneIndex != null) lines += imageLine(sceneIndex, ScenePrompts.ROLE)
         garments.forEach { lines += garmentLines(it, index++) }
+        closeUps.forEach { lines += closeUpLines(it, index++) }
         if (identity) lines += imageLine(index, IDENTITY_ROLE)
+        if (closeUps.isNotEmpty()) lines += CLOSE_UP_RULE
+        if (garments.any { image -> image.items.any { it.fit != null } }) lines += FIT_RULE
+        unsentCloseUps.filter { it.texture.isNotBlank() }.forEach { lines += "Fabric of ${it.item}, seen from nearby: ${it.texture}" }
 
         val items = garments.flatMap { it.items }
         val lookText = LookPrompts.look(look, gender)
@@ -168,6 +182,22 @@ object ImagePrompts {
         }.joinToString("\n")
     }
 
+    private fun closeUpLines(closeUps: List<CloseUpInfo>, index: Int): String =
+        if (closeUps.size == 1) {
+            imageLine(index, closeUpLine(closeUps.single()))
+        } else {
+            imageLine(index, "a collage of ${closeUps.size} fabric close-ups, left to right, top to bottom") + "\n" +
+                closeUps.mapIndexed { i, closeUp -> "   ${i + 1}. " + closeUpLine(closeUp) }.joinToString("\n")
+        }
+
+    private fun closeUpLine(closeUp: CloseUpInfo): String {
+        val role = if (closeUp.sure) "close-up of the fabric of ${closeUp.item}" else "another photo of ${closeUp.item}, probably a close-up of its fabric"
+        return "$role: the same item as above, not an extra garment" + if (closeUp.texture.isBlank()) "" else ". It shows: ${closeUp.texture}"
+    }
+
+    private const val CLOSE_UP_RULE = "How to use the close-ups: they are magnified. Take from them only the weave or knit, surface, thickness, sheen, stitching and " +
+        "the fine detail of the print, and draw these at their real, small scale on the garment. Colour, cut, length and proportions follow the photo of the whole item."
+
     private fun sourceRegion(box: NormalizedRect?): String {
         if (box == null) return ""
         val coordinates = listOf(box.left, box.top, box.right, box.bottom).joinToString(", ") { String.format(Locale.US, "%.3f", it) }
@@ -176,8 +206,21 @@ object ImagePrompts {
 
     private fun garmentLine(item: GarmentInfo): String {
         val layer = if (item.layers <= 1) "" else " (layer ${item.layer} of ${item.layers}, inside to outside)"
-        return slotName(item.slot) + layer + " — " + item.description
+        return slotName(item.slot) + layer + " — " + item.description + item.fit?.let { ". Fit: ${fit(it)}" }.orEmpty()
     }
+
+    /** Image models know what a garment looks like when it is loose; the word alone is easily overlooked */
+    private fun fit(tag: String): String = when (tag.trim().lowercase(Locale.ROOT)) {
+        "tight" -> "tight — skin-tight, stretched smoothly over the body with no spare fabric"
+        "slim" -> "slim — follows the body closely with very little spare room"
+        "regular" -> "regular — a little room between fabric and body, neither clinging nor baggy"
+        "loose" -> "loose — hangs away from the body with clearly visible room and soft folds, not clinging anywhere"
+        "oversized" -> "oversized — deliberately much too big for the body, very wide and roomy"
+        else -> tag.trim()
+    }
+
+    private const val FIT_RULE = "Where a fit is given, the item must sit that way on this model's body, even if its photo suggests otherwise " +
+        "(it may lie flat, hang on a hanger or be worn by somebody else). The cut and length stay as in the photo."
 
     private fun slotName(slot: TryOnSlot): String = when (slot) {
         TryOnSlot.TOP -> "top"
@@ -269,14 +312,31 @@ object ImagePrompts {
         NOTE to noteLine(note),
     )
 
-    /** [name] and [description] come from AI tagging; [parts] lists the pieces when one photo shows a whole outfit */
-    fun forCatalog(name: String, description: String, parts: List<String> = emptyList()): Map<String, String> = mapOf(
-        ITEM to if (parts.size > 1) {
+    /**
+     * [name] and [description] come from AI tagging; [parts] lists the pieces when one photo shows a whole outfit.
+     * [closeUps] follow the photo of the whole item, one image each. [fit] is the Fit tag of a single piece.
+     */
+    fun forCatalog(
+        name: String,
+        description: String,
+        parts: List<String> = emptyList(),
+        closeUps: List<CloseUpInfo> = emptyList(),
+        fit: String? = null,
+    ): Map<String, String> {
+        val item = if (parts.size > 1) {
             "Items (arrange all ${parts.size} neatly together as one outfit): " + parts.joinToString("; ")
         } else {
             "Item: " + listOf(name, description).filter { it.isNotBlank() }.joinToString(". ").ifBlank { "the main garment in Image 1" }
-        },
-    )
+        }
+        val shape = fit?.let { "Fit when worn: ${fit(it)}. Let the shape of the garment show this." }
+        val images = if (closeUps.isEmpty()) {
+            emptyList()
+        } else {
+            listOf(imageLine(1, "the whole item")) + closeUps.mapIndexed { i, closeUp -> closeUpLines(listOf(closeUp), i + 2) } +
+                "$CLOSE_UP_RULE Show the item once, as a whole: no inset and no separate picture of the fabric."
+        }
+        return mapOf(ITEM to (listOfNotNull(item, shape) + images).joinToString("\n"))
+    }
 
     /**
      * Layout of the model reference sheet: ModelSheet cuts it into two equal columns, so there must be empty space
@@ -333,7 +393,7 @@ Requirements:
 1. Keep the model's face, facial features, hairstyle and hair length, skin tone and body proportions (it must clearly be the same person). {{scene}}
 2. {{pose_rule}}
 3. {{wardrobe}}
-Reproduce each garment faithfully: style, colour (with no colour cast from the lighting or photo style), pattern, printed text, fabric texture, length and fit. It must be worn naturally at a realistic size, with folds and soft shading that follow the body.
+Reproduce each garment faithfully: style, colour (as in its photo, even if the text names another one, and with no colour cast from the lighting or photo style), pattern, printed text, fabric texture, length and fit. It must be worn naturally at a realistic size, with folds and soft shading that follow the body.
 4. If a reference image contains a person, hanger, background or other objects, take every selected labelled garment; do not put anything else the person in the reference is wearing (e.g. the top, skirt or trousers under a jacket, shoes, accessories) on the model.
 5. {{styling}}
 6. Show the person whole from head to feet, facing the camera, ${LookPrompts.CAMERA}. No text, watermark or border.
@@ -380,7 +440,7 @@ Requirements:
 Requirements:
 1. Show only the garment itself, front view, complete and centred with an even margin: tops, outerwear and dresses filled out as if on an invisible mannequin, trousers and skirts laid straight, shoes and bags as a neat product shot, shoes as a pair.
 2. Remove any person, body part, hanger, furniture, floor and background clutter.
-3. Keep it the SAME garment: exact colour, print, printed text and logos, fabric texture, cut, length, buttons, zips, pockets and stitching. Straighten creases, but do not redesign, add or leave out anything.
+3. Keep it the SAME garment: exact colour (as in Image 1, even if the text names another one), print, printed text and logos, fabric texture, cut, length, buttons, zips, pockets and stitching. Straighten creases, but do not redesign, add or leave out anything.
 4. Plain, evenly lit warm off-white background (#F7F4EF) with a very soft shadow under the garment.
 5. No text, price, label, watermark, border or props."""
 }

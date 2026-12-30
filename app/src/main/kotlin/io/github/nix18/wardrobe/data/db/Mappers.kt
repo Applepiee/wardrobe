@@ -84,6 +84,10 @@ fun GarmentImageEntity.toDomain() = GarmentImage(
     } else {
         null
     },
+    originalFile = originalFile,
+    adjust = adjust,
+    closeUp = closeUp,
+    texture = texture,
     createdAt = createdAt,
     updatedAt = updatedAt,
     deletedAt = deletedAt,
@@ -99,6 +103,10 @@ fun GarmentImage.toEntity() = GarmentImageEntity(
     sortOrder = sortOrder,
     dHash = signature?.dHash,
     colorHistogram = signature?.colorHistogram?.let { VectorCodec.encode(it.toFloatArray()) },
+    originalFile = originalFile,
+    adjust = adjust,
+    closeUp = closeUp,
+    texture = texture,
     createdAt = createdAt,
     updatedAt = updatedAt,
     deletedAt = deletedAt,

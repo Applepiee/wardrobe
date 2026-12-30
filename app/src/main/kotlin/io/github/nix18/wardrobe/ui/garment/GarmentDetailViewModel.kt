@@ -8,16 +8,21 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.navigation.toRoute
 import dagger.hilt.android.lifecycle.HiltViewModel
+import io.github.nix18.wardrobe.core.model.ColorAdjust
 import io.github.nix18.wardrobe.core.model.Garment
 import io.github.nix18.wardrobe.data.image.ImageStore
+import io.github.nix18.wardrobe.data.image.importErrorMessage
 import io.github.nix18.wardrobe.data.repo.GarmentRepository
 import io.github.nix18.wardrobe.data.repo.TaxonomyRepository
 import io.github.nix18.wardrobe.data.repo.TaxonomySnapshot
 import io.github.nix18.wardrobe.ui.navigation.GarmentDetailRoute
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
@@ -77,6 +82,39 @@ class GarmentDetailViewModel @Inject constructor(
         garment?.takeIf { it.images.isNotEmpty() }
             ?.let { CatalogThumbnail(it.catalogImage, jobs[id], canDraw = list.any { p -> p.apiFormat.generatesImages }) }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    private val _photoError = MutableStateFlow<String?>(null)
+
+    /** Why the last color correction failed */
+    val photoError: StateFlow<String?> = _photoError.asStateFlow()
+
+    fun consumePhotoError() {
+        _photoError.value = null
+    }
+
+    /** Other colors for one photo, or with [others] for all photos of the item; the originals stay as they are */
+    fun recolor(imageId: String, adjust: ColorAdjust, others: Boolean) {
+        viewModelScope.launch {
+            try {
+                // Finish even when the page is left right after "Apply"
+                withContext(NonCancellable) {
+                    val before = garments.get(id) ?: return@withContext
+                    val saved = garments.recolor(id, before.images.filter { it.id == imageId || others }.associate { it.id to adjust })
+                    // The thumbnail showed the old colors, so it is drawn again
+                    if (before.catalogImage != null && saved != null && saved.catalogImage == null) catalog.onItemReady(id)
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.w(TAG, "changing the colors failed", e)
+                _photoError.value = e.importErrorMessage()
+            }
+        }
+    }
+
+    fun setFit(fit: String?) {
+        viewModelScope.launch { garments.setFit(id, fit) }
+    }
 
     fun drawThumbnail() = catalog.generate(id)
 

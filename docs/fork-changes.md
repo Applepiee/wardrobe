@@ -14,6 +14,26 @@ A try-on makes one front-view image with one request. A model consists of a clos
 
 After an item is recognized, the app draws a shop-style picture of it for the wardrobe cards. Items added earlier can be done in one go from the wardrobe page or the cost page. A thumbnail is only a picture on a card: thumbnails and try-ons are both made from your own photo (`ReferencePhotoTest` checks this).
 
+## Correcting the colors of a photo
+
+**Fix colors** on an item's page, or a tap on a photo while editing, opens an editor for white balance and hue: automatic, by tapping something white or grey, or with sliders. The correction is one color matrix (`PhotoColors`), so the preview is exactly what gets saved.
+
+The photo as it was taken is never changed. The corrected version is a separate file, every correction starts from the original again, and "Go back to the original photo" uses that file. Backups and sync include both. Correcting the cover photo removes its catalog thumbnail, which was drawn in the old colors; with automatic thumbnails on, a new one is drawn.
+
+## Close-ups of the fabric
+
+An item can have a photo of the whole piece and close-ups of its fabric. The text model looks once at each added photo, decides whether it is a close-up and describes the fabric. Thumbnails and try-ons then get both photos and the description, with the instruction to take the texture from the close-up and color and shape from the whole photo. At most 2 close-ups per item are sent. Without a text model, the added photo is sent without a description. A tap on the photo while editing corrects a wrong guess. Items with one photo work as before.
+
+A close-up is an extra picture the image service bills as input.
+
+## Fit
+
+Every piece of clothing has one-tap buttons for its fit (tight, slim, regular, loose, oversized) on its page and while editing; in an outfit photo each piece has its own. The recognition fills it in, and thumbnails and try-ons are told what it means.
+
+## No cat
+
+The animated cat companion and its speech bubbles are gone.
+
 ## Suggest tab
 
 The AI reads the list of what you own (texts, no photos) and suggests 4 to 6 types of clothing to buy, each with the pieces it goes with. "Search shops" opens a Google Shopping search.

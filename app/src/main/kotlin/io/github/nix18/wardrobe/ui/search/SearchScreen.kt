@@ -118,12 +118,6 @@ import io.github.nix18.wardrobe.ui.components.rememberImagePickers
 import io.github.nix18.wardrobe.ui.components.atelier.AtelierBackdrop
 import io.github.nix18.wardrobe.ui.components.atelier.BreezeContentSwitch
 import io.github.nix18.wardrobe.ui.components.atelier.BreezePreset
-import io.github.nix18.wardrobe.ui.components.atelier.InteractiveRongrong
-import io.github.nix18.wardrobe.ui.components.atelier.LocalRongrongWhisper
-import io.github.nix18.wardrobe.ui.components.atelier.RongrongCatAvatar
-import io.github.nix18.wardrobe.ui.components.atelier.RongrongEvent
-import io.github.nix18.wardrobe.ui.components.atelier.RongrongMood
-import io.github.nix18.wardrobe.ui.components.atelier.RongrongScene
 import io.github.nix18.wardrobe.ui.components.atelier.SafePeriodicMotionEffect
 import io.github.nix18.wardrobe.ui.components.atelier.TactilePreset
 import io.github.nix18.wardrobe.ui.components.atelier.atelierFrame
@@ -176,7 +170,6 @@ fun SearchScreen(
 /**
  * 搜索页法式织带双模顶栏：
  * - 中央为带手工金线针脚的亚麻胶囊切换器（保持 `search_tab_tags` 与 `search_tab_image` 纯净原文以保障自动化无障碍定位）；
- * - 右侧为悬浮无挤占陪伴小猫「绒绒」。
  */
 @Composable
 internal fun AtelierSearchTopBar(
@@ -201,11 +194,6 @@ internal fun AtelierSearchTopBar(
                     onSelect = onSelect,
                 )
             }
-            Spacer(Modifier.width(6.dp))
-            InteractiveRongrong(
-                scene = RongrongScene.SEARCH,
-                spriteSize = 38.dp,
-            )
         }
     }
 }
@@ -330,7 +318,6 @@ private fun TagSearchContent(
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
-    val whisper = LocalRongrongWhisper.current
     LaunchedEffect(state.message) {
         state.message?.let { snackbar.showSnackbar(it); viewModel.consumeMessage() }
     }
@@ -347,17 +334,10 @@ private fun TagSearchContent(
             onDismissSuggestion = viewModel::dismissSuggestion,
             onClear = viewModel::clear,
             onToggleTag = viewModel::toggleTag,
-            onToggleCategory = { id ->
-                viewModel.toggleCategory(id)
-                whisper?.onEvent(RongrongEvent.CATEGORY_SWITCH, RongrongScene.SEARCH)
-            },
+            onToggleCategory = viewModel::toggleCategory,
             onToggleStyle = viewModel::toggleStyle,
             onToggleLocation = viewModel::toggleLocation,
-            onToggleFavorites = {
-                val turningOn = !state.favoritesOnly
-                viewModel.toggleFavorites()
-                if (turningOn) whisper?.onEvent(RongrongEvent.FAVORITE_ON, RongrongScene.SEARCH)
-            },
+            onToggleFavorites = viewModel::toggleFavorites,
         ),
     )
 }
@@ -981,12 +961,8 @@ private fun DuplicateCheckContent(
     viewModel: DuplicateCheckViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
-    val whisper = LocalRongrongWhisper.current
     val pickers = rememberImagePickers { uris ->
-        uris.firstOrNull()?.let { picked ->
-            whisper?.onEvent(RongrongEvent.DEDUPE_CHECK, RongrongScene.SEARCH)
-            viewModel.check(picked)
-        }
+        uris.firstOrNull()?.let(viewModel::check)
     }
 
     DuplicateCheckBody(
@@ -1271,7 +1247,7 @@ private fun AtelierDedupeNeedAiStage(onOpenAiSettings: () -> Unit) {
 
 /**
  * 以图查重空态「双叠拍立得寻宝书桌」：
- * - 底层为斜贴水彩针线篮相卡，前层为可随风微晃、内嵌轻摇黄铜放大镜与招手小猫的取景拍立得；
+ * - 底层为斜贴水彩针线篮相卡，前层为可随风微晃、内嵌轻摇黄铜放大镜的取景拍立得；
  * - 下方配两张手工缝线触感动作卡（拍照查重 / 选相册截图）。
  */
 @Composable
@@ -1380,10 +1356,11 @@ private fun AtelierDedupeEmptyStage(
                                 },
                             contentAlignment = Alignment.Center,
                         ) {
-                            RongrongCatAvatar(
-                                mood = RongrongMood.STYLING,
-                                waving = true,
-                                size = 56.dp,
+                            AppIcon(
+                                R.drawable.ic_hanger,
+                                null,
+                                tint = extra.brand.copy(alpha = 0.7f),
+                                size = 40.dp,
                                 modifier = Modifier.offset(x = (-6).dp, y = 6.dp),
                             )
                             val rose = extra.brand

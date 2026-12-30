@@ -54,8 +54,6 @@ import androidx.compose.ui.unit.dp
 import io.github.nix18.wardrobe.R
 import io.github.nix18.wardrobe.ui.components.AppIcon
 import io.github.nix18.wardrobe.ui.components.atelier.AtelierBackdrop
-import io.github.nix18.wardrobe.ui.components.atelier.RongrongCatAvatar
-import io.github.nix18.wardrobe.ui.components.atelier.RongrongMood
 import io.github.nix18.wardrobe.ui.components.atelier.atelierFrame
 import io.github.nix18.wardrobe.ui.components.atelier.rememberMotionAllowed
 import io.github.nix18.wardrobe.ui.theme.extraColors
@@ -113,15 +111,6 @@ internal fun DrawerContent(
     val extra = MaterialTheme.extraColors
     val motionAllowed = rememberMotionAllowed()
     val shouldAnimate = animateEntrance && motionAllowed
-    val headerTilt = remember { Animatable(if (shouldAnimate) -5f else 0f) }
-
-    LaunchedEffect(shouldAnimate) {
-        if (shouldAnimate) {
-            headerTilt.animateTo(0f, spring(dampingRatio = 0.44f, stiffness = 260f))
-        } else {
-            headerTilt.snapTo(0f)
-        }
-    }
 
     Column(
         Modifier
@@ -168,13 +157,6 @@ internal fun DrawerContent(
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
-                    RongrongCatAvatar(
-                        mood = if (taskCount > 0) RongrongMood.STYLING else RongrongMood.COZY,
-                        purring = shouldAnimate,
-                        waving = shouldAnimate,
-                        size = 46.dp,
-                        modifier = Modifier.graphicsLayer { rotationZ = headerTilt.value },
-                    )
                 }
             }
         }

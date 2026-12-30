@@ -20,10 +20,6 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import io.github.nix18.wardrobe.ui.components.atelier.LocalBreezePhysics
-import io.github.nix18.wardrobe.ui.components.atelier.LocalRongrongWhisper
-import io.github.nix18.wardrobe.ui.components.atelier.RongrongScene
-import io.github.nix18.wardrobe.ui.components.atelier.RongrongWhisperController
-import io.github.nix18.wardrobe.ui.components.atelier.RongrongWhisperHost
 import io.github.nix18.wardrobe.ui.components.atelier.TactilePreset
 import io.github.nix18.wardrobe.ui.components.atelier.atelierFrame
 import io.github.nix18.wardrobe.ui.components.atelier.rememberBreezePhysicsState
@@ -133,11 +129,7 @@ fun WardrobeAppRoot(viewModel: MainViewModel) {
     val settings by viewModel.settings.collectAsStateWithLifecycle()
     WardrobeTheme(themeMode = settings.themeMode, dynamicColor = settings.dynamicColor) {
         val breezePhysics = rememberBreezePhysicsState()
-        val whisperController = remember { RongrongWhisperController() }
-        CompositionLocalProvider(
-            LocalBreezePhysics provides breezePhysics,
-            LocalRongrongWhisper provides whisperController,
-        ) {
+        CompositionLocalProvider(LocalBreezePhysics provides breezePhysics) {
         val navController = rememberNavController()
         val context = LocalContext.current
         val scope = rememberCoroutineScope()
@@ -153,15 +145,6 @@ fun WardrobeAppRoot(viewModel: MainViewModel) {
         val backStackEntry by navController.currentBackStackEntryAsState()
         val destination = backStackEntry?.destination
         val current = TopLevelDestination.entries.firstOrNull { destination.isOn(it) }
-        LaunchedEffect(current) {
-            when (current) {
-                TopLevelDestination.WARDROBE -> whisperController.onTopLevelChanged(RongrongScene.WARDROBE)
-                TopLevelDestination.SEARCH -> whisperController.onTopLevelChanged(RongrongScene.SEARCH)
-                TopLevelDestination.TRY_ON -> whisperController.onTopLevelChanged(RongrongScene.TRY_ON)
-                TopLevelDestination.SETTINGS -> whisperController.onTopLevelChanged(RongrongScene.ME)
-                TopLevelDestination.SHOPPING, null -> whisperController.onLeaveTopLevel()
-            }
-        }
 
         // 底栏中间的添加按钮：拍照 / 相册（同一件衣物）/ 批量导入（每张一件）
         var showAddSheet by remember { mutableStateOf(false) }
@@ -215,27 +198,22 @@ fun WardrobeAppRoot(viewModel: MainViewModel) {
             gesturesEnabled = drawerState.isOpen,
             drawerContent = { AppDrawer(taskCount = taskCount, onEntry = onDrawerItem, visible = drawerVisible) },
         ) {
-            RongrongWhisperHost(
-                controller = whisperController,
-                modifier = Modifier.fillMaxSize(),
-            ) {
-                // 底栏由各顶级页面自己放在底部（见 AppNavHost 的 TopLevelPage），二级页面推入时整页覆盖
-                AppNavHost(
-                    navController = navController,
-                    onNavigateTopLevel = { navController.navigateTopLevel(it) },
-                    onOpenDrawer = { scope.launch { drawerState.open() } },
-                    onOpenDedupe = openDedupe,
-                    modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background),
-                    bottomBar = { destination ->
-                        BottomBar(
-                            current = destination,
-                            onSelect = { if (it != destination) navController.navigateTopLevel(it) },
-                            onAdd = { showAddSheet = true },
-                            badges = mapOf(TopLevelDestination.SETTINGS to taskCount),
-                        )
-                    },
-                )
-            }
+            // 底栏由各顶级页面自己放在底部（见 AppNavHost 的 TopLevelPage），二级页面推入时整页覆盖
+            AppNavHost(
+                navController = navController,
+                onNavigateTopLevel = { navController.navigateTopLevel(it) },
+                onOpenDrawer = { scope.launch { drawerState.open() } },
+                onOpenDedupe = openDedupe,
+                modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background),
+                bottomBar = { destination ->
+                    BottomBar(
+                        current = destination,
+                        onSelect = { if (it != destination) navController.navigateTopLevel(it) },
+                        onAdd = { showAddSheet = true },
+                        badges = mapOf(TopLevelDestination.SETTINGS to taskCount),
+                    )
+                },
+            )
         }
 
         // 首次打开或隐私政策更新后：同意才能使用，不同意则退出

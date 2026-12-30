@@ -2,10 +2,17 @@ package io.github.nix18.wardrobe.data.catalog
 
 import android.util.Log
 import io.github.nix18.wardrobe.core.ai.AiException
+import io.github.nix18.wardrobe.core.ai.image.GeneratedImage
+import io.github.nix18.wardrobe.core.ai.image.TryOnAiService
 import io.github.nix18.wardrobe.core.model.AiTask
 import io.github.nix18.wardrobe.core.model.AnalysisStatus
 import io.github.nix18.wardrobe.core.model.Garment
+import io.github.nix18.wardrobe.core.model.GarmentImage
+import io.github.nix18.wardrobe.core.model.TagDimension
 import io.github.nix18.wardrobe.data.ai.AiService
+import io.github.nix18.wardrobe.data.ai.CloseUpReader
+import io.github.nix18.wardrobe.data.ai.MAX_CLOSE_UPS
+import io.github.nix18.wardrobe.data.ai.closeUpInfo
 import io.github.nix18.wardrobe.data.image.ImageStore
 import io.github.nix18.wardrobe.data.repo.GarmentRepository
 import io.github.nix18.wardrobe.data.settings.SettingsRepository
@@ -43,7 +50,8 @@ data class CatalogJob(
 ) : ImageProgress
 
 /**
- * Draws a shop-catalog picture of an item from its cover photo and shows it on the wardrobe cards.
+ * Draws a shop-catalog picture of an item from its cover photo, together with close-ups of the fabric if there are any,
+ * and shows it on the wardrobe cards.
  * The photo itself stays untouched, and it is the photo that try-ons use.
  */
 @Singleton
@@ -54,6 +62,7 @@ class CatalogGenerator @Inject constructor(
     private val garments: GarmentRepository,
     private val settings: SettingsRepository,
     private val runner: ImageTaskRunner,
+    private val closeUps: CloseUpReader,
 ) {
     private val _jobs = MutableStateFlow<Map<String, CatalogJob>>(emptyMap())
     val jobs: StateFlow<Map<String, CatalogJob>> = _jobs.asStateFlow()
@@ -86,26 +95,18 @@ class CatalogGenerator @Inject constructor(
             try {
                 garments.get(garmentId)?.let { item -> update(garmentId) { it.copy(name = item.displayName, photo = item.coverImage?.thumbName) } }
                 runner.runQuick(onStart = { update(garmentId) { it.copy(step = StepState.Running) } }) {
-                    // Read again: the item may have changed while waiting
-                    val garment = garments.get(garmentId) ?: return@runQuick
-                    val cover = garment.coverImage ?: error("This item has no photo")
-                    val service = ai.imageServiceFor(AiTask.CATALOG)
-                    val photo = images.readGarmentForAi(cover.fileName, garment.tryOn.bbox.takeIf { shownParts(garment).size <= 1 }, PHOTO_SIDE)
-                    val picture = waitingForRateLimit {
-                        ai.tryOnService().catalogPhoto(
-                            config = service.config,
-                            photo = photo,
-                            name = garment.displayName,
-                            description = garment.tags.description,
-                            parts = shownParts(garment),
-                            quality = service.quality,
-                        )
-                    }
-                    withContext(NonCancellable) {
-                        val saved = images.saveGenerated(picture.bytes).also { file = it }
-                        // The cover may have been replaced while the picture was drawn
-                        val current = garments.get(garmentId)?.coverImage?.id == cover.id
-                        if (current && garments.setCatalogImage(garmentId, saved)) file = null
+                    repeat(DRAWINGS) {
+                        // Read again: the item may have changed while waiting
+                        val garment = garments.get(garmentId)?.let { closeUps.prepare(it) } ?: return@runQuick
+                        val cover = garment.coverImage ?: error("This item has no photo")
+                        val picture = draw(garment, cover)
+                        // The cover may have been replaced or got other colors in the meantime: draw the new one then
+                        if (garments.get(garmentId)?.coverImage?.fileName != cover.fileName) return@repeat
+                        withContext(NonCancellable) {
+                            val saved = images.saveGenerated(picture.bytes).also { file = it }
+                            if (garments.setCatalogImage(garmentId, saved)) file = null
+                        }
+                        return@runQuick
                     }
                 }
                 _jobs.update { it - garmentId }
@@ -124,6 +125,26 @@ class CatalogGenerator @Inject constructor(
         }
         running[garmentId] = job
         job.start()
+    }
+
+    private suspend fun draw(garment: Garment, cover: GarmentImage): GeneratedImage {
+        val service = ai.imageServiceFor(AiTask.CATALOG)
+        val photo = images.readGarmentForAi(cover.fileName, garment.tryOn.bbox.takeIf { shownParts(garment).size <= 1 }, PHOTO_SIDE)
+        val details = garment.detailPhotos.filter { images.exists(it.fileName) }
+            .take(minOf(MAX_CLOSE_UPS, TryOnAiService.maxInputImages(service.config) - 1))
+            .map { TryOnAiService.CloseUpReference(images.readGarmentForAi(it.fileName, null, CLOSE_UP_SIDE), listOf(it.closeUpInfo("the item"))) }
+        return waitingForRateLimit {
+            ai.tryOnService().catalogPhoto(
+                config = service.config,
+                photo = photo,
+                name = garment.displayName,
+                description = garment.tags.description,
+                parts = shownParts(garment),
+                quality = service.quality,
+                closeUps = details,
+                fit = garment.tags[TagDimension.FIT].firstOrNull()?.takeIf { garment.hasOneFit },
+            )
+        }
     }
 
     fun cancel(garmentId: String) {
@@ -168,6 +189,12 @@ class CatalogGenerator @Inject constructor(
 
         /** Enough detail for a small picture, and fewer input tokens than the full photo */
         const val PHOTO_SIDE = 768
+
+        /** A close-up only has to show the fabric */
+        const val CLOSE_UP_SIDE = 512
+
+        /** Once more when the photo changed while it was drawn */
+        const val DRAWINGS = 2
         val RECOGNIZING = setOf(AnalysisStatus.PENDING, AnalysisStatus.RUNNING)
         val STOP_KINDS = setOf(AiException.Kind.AUTH, AiException.Kind.CONFIG, AiException.Kind.UNSUPPORTED, AiException.Kind.NOT_FOUND)
         const val RATE_LIMIT_WAITS = 5

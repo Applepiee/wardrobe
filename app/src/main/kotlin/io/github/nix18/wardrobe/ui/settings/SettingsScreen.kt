@@ -11,10 +11,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import io.github.nix18.wardrobe.ui.components.atelier.AtelierBackdrop
-import io.github.nix18.wardrobe.ui.components.atelier.InteractiveRongrong
 import io.github.nix18.wardrobe.ui.components.atelier.MiniLookbookStrip
-import io.github.nix18.wardrobe.ui.components.atelier.RongrongMood
-import io.github.nix18.wardrobe.ui.components.atelier.RongrongScene
 import io.github.nix18.wardrobe.ui.components.atelier.TactilePreset
 import io.github.nix18.wardrobe.ui.components.atelier.atelierFrame
 import io.github.nix18.wardrobe.ui.components.atelier.tactileClickable
@@ -348,12 +345,11 @@ internal class MeActions(
 internal fun MeContent(state: SettingsOverview, actions: MeActions, language: AppLanguage = AppLanguage.SYSTEM) {
     val onNavigate = actions.onNavigate
     var geekAiExpanded by remember { mutableStateOf(false) }
-    val busyTasks = state.analysisTasks + state.imageTasks
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
-        topBar = { MeTopBar(actions.onOpenDrawer, busyTasks > 0) },
+        topBar = { MeTopBar(actions.onOpenDrawer) },
     ) { padding ->
         Column(Modifier.padding(padding).fillMaxSize().verticalScroll(rememberScrollState())) {
             OverviewCard(state, actions)
@@ -517,7 +513,7 @@ internal fun MeContent(state: SettingsOverview, actions: MeActions, language: Ap
 }
 
 @Composable
-private fun MeTopBar(onOpenDrawer: () -> Unit, tailorBusy: Boolean) {
+private fun MeTopBar(onOpenDrawer: () -> Unit) {
     AtelierBackdrop(Modifier.fillMaxWidth()) {
         Row(
             Modifier
@@ -543,11 +539,6 @@ private fun MeTopBar(onOpenDrawer: () -> Unit, tailorBusy: Boolean) {
                     overflow = TextOverflow.Ellipsis,
                 )
             }
-            InteractiveRongrong(
-                mood = if (tailorBusy) RongrongMood.STYLING else null,
-                scene = RongrongScene.ME,
-                spriteSize = 44.dp,
-            )
         }
     }
 }

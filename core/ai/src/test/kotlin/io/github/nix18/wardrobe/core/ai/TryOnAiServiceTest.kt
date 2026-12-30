@@ -113,6 +113,66 @@ class TryOnAiServiceTest {
         assertFalse(prompt.any { it in '\u4e00'..'\u9fff' }, "no Chinese in the prompt")
     }
 
+    /** Close-ups come after the garments, name the item they belong to, and never count as clothes */
+    @Test
+    fun tryOn_closeUpsShowTheFabricOfAnItemThatIsAlreadyThere() = runTest {
+        server.enqueue(okImage())
+        service().tryOn(
+            config = config(),
+            base = image(1),
+            garments = listOf(TryOnAiService.GarmentReference(image(2), listOf(ImagePrompts.GarmentInfo(TryOnSlot.TOP, "grey jumper")))),
+            identity = image(5),
+            closeUps = listOf(
+                TryOnAiService.CloseUpReference(image(3), listOf(ImagePrompts.CloseUpInfo("“grey jumper”", "Chunky cable knit."))),
+                TryOnAiService.CloseUpReference(image(4), listOf(ImagePrompts.CloseUpInfo("“jeans”", sure = false), ImagePrompts.CloseUpInfo("“coat”", "Boiled wool."))),
+            ),
+            unsentCloseUps = listOf(ImagePrompts.CloseUpInfo("“scarf”", "Fine rib."), ImagePrompts.CloseUpInfo("“hat”")),
+        )
+        val body = takeBody()
+        assertEquals(listOf(1, 2, 3, 4, 5), body.images())
+        val prompt = body.prompt()
+        assertContains(prompt, "Image 3: close-up of the fabric of “grey jumper”: the same item as above, not an extra garment. It shows: Chunky cable knit.")
+        assertContains(prompt, "Image 4: a collage of 2 fabric close-ups")
+        assertContains(prompt, "1. another photo of “jeans”, probably a close-up of its fabric")
+        assertContains(prompt, "2. close-up of the fabric of “coat”")
+        assertContains(prompt, "Image 5: a head-and-shoulders close-up of the same model")
+        assertContains(prompt, "they are magnified")
+        assertContains(prompt, "Fabric of “scarf”, seen from nearby: Fine rib.")
+        assertFalse(prompt.contains("“hat”"), "nothing to say about it")
+        assertContains(prompt, "exactly 1 separate item")
+    }
+
+    @Test
+    fun theFitTagIsSpelledOut() {
+        val worn = listOf(
+            one(ImagePrompts.GarmentInfo(TryOnSlot.TOP, "white tee", fit = "Loose")),
+            one(ImagePrompts.GarmentInfo(TryOnSlot.BOTTOM, "jeans", fit = "boxy")),
+            one(ImagePrompts.GarmentInfo(TryOnSlot.SHOES, "sneakers")),
+        )
+        val images = ImagePrompts.forTryOn(worn, "").getValue(ImagePrompts.IMAGES)
+        assertContains(images, "top — white tee. Fit: loose — hangs away from the body")
+        assertContains(images, "bottoms — jeans. Fit: boxy")
+        assertContains(images, "Where a fit is given")
+        assertFalse(ImagePrompts.forTryOn(worn.takeLast(1), "").getValue(ImagePrompts.IMAGES).contains("Fit", ignoreCase = false))
+        assertContains(ImagePrompts.forCatalog("Tee", "", fit = "tight").getValue(ImagePrompts.ITEM), "Fit when worn: tight — skin-tight")
+    }
+
+    @Test
+    fun catalogPhoto_sendsTheCloseUpAlong() = runTest {
+        repeat(2) { server.enqueue(okImage()) }
+        val closeUp = TryOnAiService.CloseUpReference(image(8), listOf(ImagePrompts.CloseUpInfo("the item", "Chunky cable knit.")))
+        service().catalogPhoto(config(), image(9), "Jumper", closeUps = listOf(closeUp))
+        val with = takeBody()
+        assertEquals(listOf(9, 8), with.images())
+        assertContains(with.prompt(), "Image 1: the whole item")
+        assertContains(with.prompt(), "Image 2: close-up of the fabric of the item")
+        assertContains(with.prompt(), "Show the item once, as a whole")
+        service().catalogPhoto(config(), image(9), "Jumper")
+        val without = takeBody()
+        assertEquals(listOf(9), without.images())
+        assertFalse(without.prompt().contains("close-up"), "an item with one photo is drawn as before")
+    }
+
     @Test
     fun tryOn_withoutPoseKeepsTheModelsPose() = runTest {
         server.enqueue(okImage())

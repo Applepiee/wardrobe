@@ -109,6 +109,13 @@ interface GarmentDao {
     @Query("UPDATE garments SET catalogImage = :file, updatedAt = :now WHERE id = :id AND deletedAt IS NULL")
     suspend fun setCatalogImage(id: String, file: String?, now: Long): Int
 
+    /** What looking at an added photo showed; a photo the user judged in the meantime stays as it is */
+    @Query(
+        "UPDATE garment_images SET closeUp = :closeUp, texture = :texture, updatedAt = :now " +
+            "WHERE id = :imageId AND deletedAt IS NULL AND (closeUp IS NULL OR closeUp = :closeUp)",
+    )
+    suspend fun setCloseUp(imageId: String, closeUp: Boolean, texture: String, now: Long): Int
+
     @Query("UPDATE garments SET locationId = :locationId, updatedAt = :now WHERE id IN (:ids)")
     suspend fun moveToLocation(ids: List<String>, locationId: String?, now: Long)
 

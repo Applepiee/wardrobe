@@ -39,6 +39,28 @@ data class Garment(
     fun imageFor(part: TryOnPart): GarmentImage? =
         if (part.imageId == null) coverImage else images.firstOrNull { it.id == part.imageId }
 
+    /**
+     * Photos that show the fabric from close by; they are sent along with the photo of the whole item when AI draws it.
+     * A photo nobody has looked at yet ([GarmentImage.closeUp] is null) counts too, unless a piece was recognized in it.
+     */
+    val detailPhotos: List<GarmentImage>
+        get() {
+            val cover = coverImage?.id
+            val recognized = tryOn.detected.mapNotNullTo(HashSet()) { it.imageId }
+            return images.filter { it.id != cover && (it.closeUp == true || it.closeUp == null && it.id !in recognized) }
+                .sortedBy { it.sortOrder }
+        }
+
+    /** Whether one fit describes the whole item. In a photo of an outfit, every piece has its own. */
+    val hasOneFit: Boolean
+        get() = tryOn.identifiedParts.filter { it.enabled }.let { it.isEmpty() || it.size == 1 && it.single().type.slot.hasFit }
+
+    /** How [part] fits when worn, for example "loose"; null when nobody said */
+    fun fitOf(part: TryOnPart): String? {
+        val tags = if (tryOn.identifiedParts.count { it.enabled } <= 1) tags else part.tags
+        return tags[TagDimension.FIT].firstOrNull()?.takeIf { part.type.slot.hasFit }
+    }
+
     val primaryCategoryId: String? get() = categoryIds.firstOrNull()
 
     val displayName: String
@@ -61,10 +83,33 @@ data class GarmentImage(
     val height: Int,
     val sortOrder: Int = 0,
     val signature: ImageSignature? = null,
+    /** The photo as it was taken, when [fileName] is a copy with corrected colors; it is never changed or replaced */
+    val originalFile: String? = null,
+    /** How [fileName] was made from [originalFile] */
+    val adjust: ColorAdjust? = null,
+    /** Shows the fabric from close by instead of the whole item; null while nobody has looked */
+    val closeUp: Boolean? = null,
+    /** What a close-up shows, in words for the image model */
+    val texture: String = "",
     val createdAt: Long,
     override val updatedAt: Long,
     override val deletedAt: Long? = null,
-) : SyncEntity
+) : SyncEntity {
+    val files: List<String> get() = listOfNotNull(fileName, originalFile)
+}
+
+/** White balance and hue correction of a photo. Every value runs from -1 to 1, and 0 leaves the photo as it is. */
+@Serializable
+data class ColorAdjust(
+    /** Cooler (bluer) to warmer (yellower) */
+    val warmth: Float = 0f,
+    /** Greener to pinker */
+    val tint: Float = 0f,
+    /** Turns all colors around the color wheel */
+    val hue: Float = 0f,
+) {
+    val isNeutral: Boolean get() = warmth == 0f && tint == 0f && hue == 0f
+}
 
 /**
  * 轻量的图像指纹：
