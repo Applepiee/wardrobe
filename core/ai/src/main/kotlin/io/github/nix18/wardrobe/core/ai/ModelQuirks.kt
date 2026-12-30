@@ -13,9 +13,11 @@ internal data class ModelQuirks(
     val supportsTemperature: Boolean,
     /** Responses 接口是否附带 store=false（仅 OpenAI 官方确定支持） */
     val sendStoreFalse: Boolean,
+    /** Thinking less keeps gpt-6-luna fast and cheap, and these tasks are simple; "Extra parameters" can override it */
+    val reasoningEffort: String? = null,
 ) {
     companion object {
-        private val openAiReasoning = Regex("(^|/)(o\\d|gpt-5)")
+        private val openAiReasoning = Regex("(^|/)(o\\d|gpt-[5-9])")
 
         fun of(config: AiProviderConfig): ModelQuirks {
             val model = config.model.lowercase()
@@ -26,6 +28,7 @@ internal data class ModelQuirks(
                 maxTokensField = if (family == ModelFamily.GPT) "max_completion_tokens" else "max_tokens",
                 supportsTemperature = !isOpenAiReasoning,
                 sendStoreFalse = isOfficialOpenAi,
+                reasoningEffort = "low".takeIf { isOfficialOpenAi && model.startsWith("gpt-6-luna") },
             )
         }
     }

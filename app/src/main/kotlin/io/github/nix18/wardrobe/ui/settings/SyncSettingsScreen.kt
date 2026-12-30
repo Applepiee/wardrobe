@@ -1,10 +1,8 @@
 package io.github.nix18.wardrobe.ui.settings
 
-import dagger.hilt.android.qualifiers.ApplicationContext
-import android.content.Context
-import io.github.nix18.wardrobe.ui.components.localizedLabel
 import android.app.Activity
 import android.app.PendingIntent
+import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -13,7 +11,6 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import io.github.nix18.wardrobe.ui.components.TagPill
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -62,6 +59,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
+import dagger.hilt.android.qualifiers.ApplicationContext
 import io.github.nix18.wardrobe.R
 import io.github.nix18.wardrobe.core.model.SyncBackendType
 import io.github.nix18.wardrobe.core.model.SyncConfig
@@ -76,13 +74,14 @@ import io.github.nix18.wardrobe.ui.components.AppTextField
 import io.github.nix18.wardrobe.ui.components.FormBlock
 import io.github.nix18.wardrobe.ui.components.FormCard
 import io.github.nix18.wardrobe.ui.components.FormSwitchRow
-import io.github.nix18.wardrobe.ui.components.FormValueRow
 import io.github.nix18.wardrobe.ui.components.LoadingBox
 import io.github.nix18.wardrobe.ui.components.NoticeCard
 import io.github.nix18.wardrobe.ui.components.SegmentedChoice
 import io.github.nix18.wardrobe.ui.components.SubPageTopBar
+import io.github.nix18.wardrobe.ui.components.TagPill
+import io.github.nix18.wardrobe.ui.components.formatDateTime
+import io.github.nix18.wardrobe.ui.components.localizedLabel
 import io.github.nix18.wardrobe.work.WorkScheduler
-import java.text.DateFormat
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -552,7 +551,7 @@ fun SyncSettingsScreen(onBack: () -> Unit, viewModel: SyncSettingsViewModel = hi
                         Text(
                             stringResource(
                                 R.string.sync_last,
-                                DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT).format(Date(at)),
+                                formatDateTime(at),
                                 state.lastSyncMessage.orEmpty(),
                             ),
                             style = MaterialTheme.typography.bodySmall,

@@ -38,7 +38,7 @@ class BodyProfileRepository @Inject constructor(
         val existing = profile.id.takeIf { it.isNotEmpty() }?.let { dao.get(it)?.toDomain() }
         val saved = profile.copy(
             id = profile.id.ifEmpty { Ids.newId() },
-            name = profile.name.trim().ifEmpty { "我的模特" },
+            name = profile.name.trim().ifEmpty { "My model" },
             appearance = profile.appearance.trim(),
             sourceImage = existing?.sourceImage ?: profile.sourceImage,
             frontImage = existing?.frontImage ?: profile.frontImage,
@@ -85,8 +85,8 @@ class BodyProfileRepository @Inject constructor(
         if (dao.countAll() > 0) return
         val now = System.currentTimeMillis()
         val seeds = listOf(
-            Triple("body-default-female", "标准女性 160/84A", BodyGender.FEMALE) to (160f to 52f),
-            Triple("body-default-male", "标准男性 170/88A", BodyGender.MALE) to (170f to 63f),
+            Triple("body-default-female", "Standard woman · 160 cm", BodyGender.FEMALE) to (160f to 52f),
+            Triple("body-default-male", "Standard man · 170 cm", BodyGender.MALE) to (170f to 63f),
         )
         dao.upsertAll(
             seeds.mapIndexed { index, (meta, hw) ->
@@ -134,7 +134,7 @@ class OutfitRepository @Inject constructor(
         val now = System.currentTimeMillis()
         val saved = outfit.copy(
             id = outfit.id.ifEmpty { Ids.newId() },
-            name = outfit.name.trim().ifEmpty { "未命名搭配" },
+            name = outfit.name.trim().ifEmpty { "Unnamed outfit" },
             createdAt = if (outfit.createdAt == 0L) now else outfit.createdAt,
             updatedAt = now,
         )

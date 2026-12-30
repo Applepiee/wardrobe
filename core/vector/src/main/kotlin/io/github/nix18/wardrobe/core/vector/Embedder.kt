@@ -24,7 +24,7 @@ interface DocumentEmbedder {
  */
 class HashingEmbedder(override val dimension: Int = 1024) : DocumentEmbedder {
 
-    override val id: String = "hash-v1-$dimension"
+    override val id: String = "hash-v2-$dimension"
 
     override suspend fun embed(documents: List<TagDocument>): List<FloatArray> = documents.map(::embedOne)
 

@@ -1,5 +1,6 @@
 package io.github.nix18.wardrobe.ui.garment
 
+import io.github.nix18.wardrobe.data.catalog.CatalogGenerator
 import android.net.Uri
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
@@ -95,6 +96,7 @@ class GarmentEditViewModel @Inject constructor(
     private val dedupe: DuplicateCheckService,
     private val settings: SettingsRepository,
     private val handoff: DraftHandoff,
+    private val catalog: CatalogGenerator,
 ) : ViewModel() {
 
     private val route = savedStateHandle.toRoute<GarmentEditRoute>()
@@ -159,7 +161,7 @@ class GarmentEditViewModel @Inject constructor(
                 dirty = it.dirty || imported.isNotEmpty(),
                 draft = it.draft.copy(images = it.draft.images + imported.map { stored -> DraftImage.New(stored) }),
                 message = if (failures.isNotEmpty()) {
-                    "有 ${failures.size} 张图片读取失败：${failures.distinct().joinToString("；")}"
+                    "Couldn't read ${failures.size} image(s): ${failures.distinct().joinToString("; ")}"
                 } else {
                     it.message
                 },
@@ -260,7 +262,7 @@ class GarmentEditViewModel @Inject constructor(
 
     fun analyze(overwrite: Boolean) {
         val cover = _state.value.draft.images.firstOrNull() ?: run {
-            _state.update { it.copy(message = "请先添加照片") }
+            _state.update { it.copy(message = "Add a photo first") }
             return
         }
         analysisJob?.cancel()
@@ -268,7 +270,7 @@ class GarmentEditViewModel @Inject constructor(
             _state.update { it.copy(analysis = AnalysisUiState.Running) }
             try {
                 val analysis = ai.analyzeFile(cover.fileName)
-                check(_state.value.draft.images.any { it.key == cover.key }) { "识别来源照片已移除，请重新识别当前照片" }
+                check(_state.value.draft.images.any { it.key == cover.key }) { "The photo used for recognition was removed. Recognize the current photos again" }
                 applyAnalysis(analysis, overwrite, cover.key)
             } catch (e: CancellationException) {
                 throw e
@@ -297,7 +299,7 @@ class GarmentEditViewModel @Inject constructor(
     /** 本地向量快速匹配（不调用 AI） */
     private suspend fun quickDuplicateCheck(analysis: GarmentAnalysis) {
         val candidates = runCatching { dedupe.quickCandidates(analysis, excludeId = _state.value.draft.id) }.getOrElse {
-            _state.update { s -> s.copy(duplicate = DuplicateHint.Failed(it.message ?: "查重失败")) }
+            _state.update { s -> s.copy(duplicate = DuplicateHint.Failed(it.message ?: "The duplicate check failed")) }
             return
         }
         if (candidates.isEmpty()) {
@@ -334,10 +336,10 @@ class GarmentEditViewModel @Inject constructor(
                                 val g = byId[c.garmentId] ?: return@forEach
                                 results[g.id] = DuplicateCandidateUi(g.id, g.displayName, g.coverImage?.thumbName, c.tagScore, c.imageScore)
                             }
-                            _state.update { it.copy(duplicate = DuplicateHint.Checking("找到 ${results.size} 个候选，开始 AI 比对…")) }
+                            _state.update { it.copy(duplicate = DuplicateHint.Checking("Found ${results.size} candidates, comparing with AI…")) }
                         }
                         is DedupeProgress.Comparing -> _state.update {
-                            it.copy(duplicate = DuplicateHint.Checking("AI 比对中 ${progress.index + 1}/${progress.total}…"))
+                            it.copy(duplicate = DuplicateHint.Checking("Comparing with AI ${progress.index + 1}/${progress.total}…"))
                         }
                         is DedupeProgress.Compared -> {
                             val id = progress.result.candidate.garmentId
@@ -352,13 +354,13 @@ class GarmentEditViewModel @Inject constructor(
                                 ),
                             )
                         }
-                        else -> _state.update { it.copy(duplicate = DuplicateHint.Checking("正在匹配…")) }
+                        else -> _state.update { it.copy(duplicate = DuplicateHint.Checking("Matching…")) }
                     }
                 }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                val message = (e as? AiException)?.userMessage ?: e.message ?: "查重失败"
+                val message = (e as? AiException)?.userMessage ?: e.message ?: "The duplicate check failed"
                 _state.update { it.copy(duplicate = DuplicateHint.Failed(message)) }
             }
         }
@@ -372,17 +374,20 @@ class GarmentEditViewModel @Inject constructor(
         val current = _state.value
         if (current.saving) return
         if (current.draft.images.isEmpty() && current.draft.name.isBlank()) {
-            _state.update { it.copy(message = "请至少添加一张照片或填写名称") }
+            _state.update { it.copy(message = "Add at least one photo or enter a name") }
             return
         }
         viewModelScope.launch {
             _state.update { it.copy(saving = true) }
+            val hadThumbnail = route.id?.let { garments.get(it)?.catalogImage } != null
             runCatching { garments.save(current.draft) }
                 .onSuccess { saved ->
+                    // New items get a thumbnail, and so do items whose thumbnail showed a cover photo that was replaced
+                    if (saved.images.isNotEmpty() && (route.id == null || hadThumbnail && saved.catalogImage == null)) catalog.onItemReady(saved.id)
                     _state.update { it.copy(saving = false, dirty = false) }
                     _events.send(GarmentEditEvent.Saved(saved.id))
                 }
-                .onFailure { e -> _state.update { it.copy(saving = false, message = "保存失败：${e.message}") } }
+                .onFailure { e -> _state.update { it.copy(saving = false, message = "Couldn't save: ${e.message}") } }
         }
     }
 

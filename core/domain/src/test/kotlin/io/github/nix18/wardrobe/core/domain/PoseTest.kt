@@ -2,7 +2,6 @@ package io.github.nix18.wardrobe.core.domain
 
 import io.github.nix18.wardrobe.core.model.PoseJoint
 import io.github.nix18.wardrobe.core.model.PoseSkeleton
-import io.github.nix18.wardrobe.core.model.TryOnView
 import org.junit.Test
 import kotlin.math.abs
 import kotlin.math.hypot
@@ -58,32 +57,8 @@ class PoseTest {
             p.skeleton.points.filterNotNull().forEach { pt ->
                 assertTrue(pt.x in 0f..1f && pt.y in 0f..1f, "${p.id} 超出画布：$pt")
             }
-            assertTrue(p.description.isNotBlank() && p.descriptionEn.isNotBlank(), p.id)
-            assertTrue(p.skeleton.hasDepth, "${p.id} 需要深度才能推算侧面、背面")
-            TryOnView.entries.forEach { view ->
-                val projected = assertNotNull(PoseViews.project(p.skeleton, view), "${p.id}/$view")
-                projected.points.filterNotNull().forEach { pt -> assertTrue(pt.x in 0f..1f && pt.y in 0f..1f, "${p.id}/$view 超出画布：$pt") }
-            }
+            assertTrue(p.description.isNotBlank(), p.id)
         }
-    }
-
-    @Test
-    fun sideAndBackViewsAreRotationsOfTheFrontSkeleton() {
-        val walk = PosePresets.get("pose-walk")!!.skeleton
-        val side = PoseViews.project(walk, TryOnView.SIDE)!!
-        // 侧面朝画面左侧：在前面的右脚比在后面的左脚更靠左，鼻尖在颈部左边
-        assertTrue(side[PoseJoint.RIGHT_ANKLE]!!.x < side[PoseJoint.LEFT_ANKLE]!!.x)
-        assertTrue(side[PoseJoint.NOSE]!!.x < side[PoseJoint.NECK]!!.x)
-        assertNull(side[PoseJoint.RIGHT_EAR], "背对镜头一侧的耳朵被挡住")
-        // 高度不变
-        assertEquals(walk[PoseJoint.LEFT_KNEE]!!.y, side[PoseJoint.LEFT_KNEE]!!.y)
-
-        val handOnHip = PosePresets.get("pose-hand-hip")!!.skeleton
-        val back = PoseViews.project(handOnHip, TryOnView.BACK)!!
-        // 背面左右镜像：叉腰的右手肘从画面左侧到了右侧，看不到脸
-        assertTrue(handOnHip[PoseJoint.RIGHT_ELBOW]!!.x < 0.5f && back[PoseJoint.RIGHT_ELBOW]!!.x > 0.5f)
-        assertNull(back[PoseJoint.NOSE])
-        assertNotNull(back[PoseJoint.LEFT_EAR])
     }
 
     @Test
@@ -99,33 +74,13 @@ class PoseTest {
         assertTrue(PoseFitter.distance(wave, mirrored.mirrored()) < 1e-5f, "翻转两次还原")
     }
 
-    @Test
-    fun sideViewMarksTheFarSideLimbs() {
-        assertTrue(PoseJoint.RIGHT_WRIST in PoseViews.farJoints(TryOnView.SIDE))
-        assertTrue(PoseJoint.LEFT_WRIST !in PoseViews.farJoints(TryOnView.SIDE))
-        assertTrue(PoseViews.farJoints(TryOnView.FRONT).isEmpty())
-        assertTrue(PoseViews.farJoints(TryOnView.BACK).isEmpty())
-    }
-
     /** 说明文字只写“右手”时模型常按观看者的左右理解，内置动作要写明在画面哪一侧 */
     @Test
     fun asymmetricPresetDescriptionsNameTheImageSide() {
         listOf("pose-hand-hip", "pose-one-pocket", "pose-walk", "pose-wave", "pose-cross-legs", "pose-hand-head").forEach { id ->
             val p = PosePresets.get(id)!!
-            assertTrue("画面" in p.description, id)
-            assertTrue("side of the image" in p.descriptionEn, id)
+            assertTrue("side of the image" in p.description, id)
         }
-    }
-
-    @Test
-    fun flatSkeletonsHaveAnExactBackTurnWithoutGuessingDepth() {
-        val flat = PoseSkeleton(PosePresets.get("pose-stand")!!.skeleton.points.map { it?.copy(z = null) })
-        assertEquals(flat, PoseViews.project(flat, TryOnView.FRONT))
-        assertNull(PoseViews.project(flat, TryOnView.SIDE))
-        val back = assertNotNull(PoseViews.project(flat, TryOnView.BACK))
-        assertEquals(flat[PoseJoint.RIGHT_WRIST]!!.y, back[PoseJoint.RIGHT_WRIST]!!.y)
-        assertTrue(back[PoseJoint.RIGHT_WRIST]!!.x > back[PoseJoint.LEFT_WRIST]!!.x)
-        assertNull(back[PoseJoint.RIGHT_WRIST]!!.z)
     }
 
     @Test

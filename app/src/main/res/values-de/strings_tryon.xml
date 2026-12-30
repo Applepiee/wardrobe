@@ -2,7 +2,6 @@
 <resources>
     <!-- 模特列表 -->
     <string name="body_list_title">Modelle</string>
-    <string name="body_list_hint">KI virtuelle Anprobe verwendet Front-, Seiten- und Rückseitenbilder in voller Länge. Wählen Sie eine Voreinstellung, um ein Modell zu generieren, oder laden Sie Ihr eigenes Foto hoch und lassen Sie KI eine saubere Referenz in voller Länge erzeugen.</string>
     <string name="body_add">Add-Modell</string>
     <string name="body_empty_title">Noch keine Modelle</string>
     <string name="body_empty_message">Fügen Sie ein voreingestelltes Modell hinzu oder laden Sie ein Foto von sich hoch.</string>
@@ -13,7 +12,6 @@
     <string name="body_delete_message">Die Bilder des Modells werden entfernt. Bestehende virtuelle Anprobe-Ergebnisse werden beibehalten.</string>
     <string name="body_no_image">Keine Modellbilder</string>
     <string name="body_add_presets">Voreingestelltes Modell</string>
-    <string name="body_add_presets_hint">KI erzeugt ein Kopf-Schulter-Porträt und Vorder-, Seiten- und Rückseitenansichten aus dem ausgewählten Körper und Aussehen in einer Anfrage.</string>
     <string name="body_add_custom">Custom-Modell</string>
     <string name="body_add_custom_desc">Laden Sie Ihr eigenes Foto für eine saubere Referenz in voller Länge hoch oder generieren Sie ein Modell aus Ihren Messungen und Ihrem Aussehen.</string>
 
@@ -45,10 +43,8 @@
     <string name="body_appearance">Beschreibung des Aussehens</string>
     <string name="body_appearance_hint">Alter, Frisur, Hautton, Gesamtbild und andere Details für KI Generation. Standard: %1$s</string>
     <string name="body_section_images">Modellbilder</string>
-    <string name="body_images_hint">Diese drei Ansichten dienen als virtuelle Anprobe-Referenzen. KI erzeugt sie und ein Kopf-Schulter-Porträt in einer Anfrage (in der Regel 20-90 Sekunden).</string>
     <string name="body_generate_all">Modell mit KI erzeugen</string>
     <string name="body_head_title">Flächenbezug</string>
-    <string name="body_head_desc">Ein Kopf-Schulter-Porträt, das neben den drei Ansichten erzeugt wird. Es hilft, Gesichtsdetails und Ähnlichkeiten in virtuelle Anprobe-Bildern zu bewahren.</string>
     <string name="body_section_look">Aussehen</string>
     <string name="body_look_hint">Diese Einstellungen steuern Make-up, Ausdruck und Beleuchtung. Virtuelle Anprobe verwenden sie standardmäßig mit optionalen Überschreibungen. Regenerieren Sie das Modell, um seine Bilder zu aktualisieren.</string>
     <string name="look_makeup">Make-up</string>
@@ -58,12 +54,8 @@
     <string name="body_generate_from_photo">Generieren von meinem Foto</string>
     <string name="body_photo_title">Wie sollte dieses Foto verwendet werden?</string>
     <string name="body_photo_cleanup">Generieren Sie ein sauberes Full-Length-Modell mit KI (empfohlen)</string>
-    <string name="body_photo_cleanup_desc">Halten Sie das Gesicht und die Körperform, mit einer Standardhaltung, Basiskleidung und einem einfachen Hintergrund. Erzeugen Sie ein Porträt und drei Ansichten zusammen.</string>
-    <string name="body_photo_direct">Verwendung als Front Base Image</string>
-    <string name="body_photo_direct_desc">Verwenden Sie ein in voller Länge vorderes Foto mit einem einfachen Hintergrund. KI erzeugt nur die Seiten- und Rückansichten.</string>
     <string name="body_view_replace">Ersetzen Sie durch ein Foto (kein KI)</string>
     <string name="body_view_clear">klar</string>
-    <string name="body_need_image_provider">Fügen Sie einen Bilderzeugungsdienst hinzu, bevor Sie Modelle oder virtuelle Anprobe erstellen, z. B. Doubao Seedream, Qwen Image oder Gemini.</string>
     <string name="body_add_image_provider">Add-Service</string>
     <string name="body_generation_started">Die Generation begann. Sie können diesen Bildschirm verlassen.</string>
     <string name="body_busy">Dieses Modell wird erstellt. Bitte warten Sie.</string>
@@ -94,7 +86,6 @@
     <string name="pose_default">Standard</string>
     <string name="pose_from_photo">Erstellen aus einem Foto</string>
     <string name="pose_hint_default">Der Standard verwendet die ursprüngliche Haltung des Modells. Berühren und halten Sie eine Pose, um es in der Vorschau anzuzeigen, oder erstellen Sie Ihre eigene Vorlage aus einem Foto.</string>
-    <string name="pose_hint_selected">Verwenden Sie die Pose „%1$s. Jede Ansicht verwendet ihr passendes Skelett, wobei aus der Pose Seiten- und Rückansichten abgeleitet werden.</string>
     <string name="pose_use">Verwenden Sie diese Pose</string>
     <string name="pose_custom_title">Meine Pose</string>
     <string name="pose_name">Name</string>
@@ -109,23 +100,16 @@
     <string name="pose_mirror">Flip horizontal</string>
     <string name="pose_mirror_hint">Spiegel-Selfies und Frontkamerafotos können umgekehrt werden. Drehen Sie das Foto um, bevor Sie es bei Bedarf speichern.</string>
     <string name="pose_saved">Pose gespeichert und ausgewählt für diese virtuelle Anprobe</string>
-    <string name="tryon_views">Views zu generieren</string>
     <string name="tryon_note">Zusätzliche Anweisungen (fakultativ)</string>
     <string name="tryon_note_placeholder">z.B. den Mantel aufknöpfen oder das Hemd in die Hose stecken</string>
     <string name="tryon_generate">virtuelle Anprobe erzeugen</string>
-    <string name="tryon_generate_cost">Bildanfragen: %1$d · Geschätzte Zeit: %2$d–%3$d Sekunden</string>
     <string name="tryon_look">Make-up und Ausdruck</string>
     <string name="tryon_look_follow">Modelleinstellungen verwenden</string>
     <string name="tryon_look_follow_value">Modelleinstellungen verwenden · %1$s</string>
     <string name="tryon_look_hint">Änderungen gelten nur für diese virtuelle Anprobe. Andere Erscheinungsbildeinstellungen stammen aus dem Modell.</string>
     <string name="tryon_look_reset">Verwenden Sie alle Modelleinstellungen</string>
-    <string name="tryon_together">Gemeinsam in einem Bild erzeugen</string>
-    <string name="tryon_together_desc">Die ausgewählten Ansichten werden zusammen generiert und beschnitten, wodurch Posen und Kleidungsstückdetails in einer Anfrage mit einer geringeren Auflösung pro Ansicht konsistent bleiben.</string>
-    <string name="tryon_together_sets">Die ausgewählten Ansichten werden in einer Anforderung generiert, um Posen und Kleidungsstückdetails konsistent zu halten.</string>
-    <string name="tryon_generate_cost_set">Bilder in einer Anfrage: %1$d · Geschätzte Zeit: %2$d–%3$d Sekunden</string>
     <string name="tryon_need_model_image">Das ausgewählte Modell hat noch keine Bilder</string>
     <string name="tryon_need_garment">Wählen Sie mindestens ein Kleidungsstück</string>
-    <string name="tryon_need_view">Wählen Sie mindestens eine Ansicht aus</string>
     <string name="tryon_busy">Eine identische virtuelle Anprobe ist bereits in der Warteschlange oder läuft</string>
     <string name="body_job_queued">Bildaufgaben laufen in der Reihenfolge.</string>
     <string name="tryon_queued">In der Warteschlange wird die Generierung nach Abschluss früherer Aufgaben gestartet.</string>
@@ -134,13 +118,11 @@
     <string name="tryon_other_tasks">Weitere Bildaufgaben: %1$d · Hintergrundaufgaben anzeigen ›</string>
     <string name="tryon_progress_running">Generieren Sie Ihren virtuelle Anprobe</string>
     <string name="tryon_progress_done">Generation vollständig</string>
-    <string name="tryon_progress_partial">Einige Views konnten nicht generiert werden</string>
     <string name="tryon_progress_failed">Generation ist gescheitert</string>
     <string name="tryon_step_pending">Warten</string>
     <string name="tryon_step_running">Erzeugung...</string>
     <string name="tryon_step_done">Vollständig</string>
     <string name="tryon_view_result">Sichtergebnis</string>
-    <string name="tryon_retry_failed">Retry fehlgeschlagene Ansichten (%1$d)</string>
     <string name="tryon_history">Virtuelle Anprobe Geschichte</string>
     <string name="tryon_history_empty">Generierte virtuelle Anprobe-Bilder erscheinen hier</string>
 
@@ -149,7 +131,7 @@
     <string name="outfit_share">Anteil</string>
     <string name="outfit_share_title">Share virtuelle Anprobe Ergebnis</string>
     <string name="outfit_save">Speichern zu Fotos</string>
-    <string name="outfit_saved">Gespeichert in Bilder/小衣柜</string>
+    <string name="outfit_saved">Gespeichert in Pictures/Wardrobe</string>
     <string name="outfit_save_failed">Konnte nicht speichern: %1$s</string>
     <string name="outfit_save_unsupported">Verwenden Sie auf dieser Android-Version Share, um Bilder zu speichern</string>
     <string name="outfit_delete_title">Löschen Sie dieses virtuelle Anprobe?</string>
@@ -164,7 +146,5 @@
     <string name="outfit_not_found">Virtuelle Anprobe nicht gefunden</string>
     <string name="outfit_model_deleted">(gelöscht)</string>
     <string name="pose_source_photo">Pose Source Foto</string>
-    <string name="pose_photo_reference_hint">Virtuelle Anprobe verwendet das Quellpose-Foto und lokal berechnete Rückansichtsgeometrie. Gesichtsausdruck und Kleidungsstücke stammen aus dem Modell und den von Ihnen ausgewählten Gegenständen.</string>
-    <string name="pose_legacy_hint">Ältere Posen speichern nur Gelenkpositionen. Seiten- und Rückansichten werden geschätzt. Stellen Sie die Pose vom Originalfoto wieder her, falls erforderlich, um Gesten und Kniebeugen zu erhalten.</string>
     <string name="tryon_selection_changed">Einige Stücke haben sich geändert oder sind nicht mehr verfügbar. Überprüfen Sie die ausgewählten Kleidungsstücke, bevor Sie es erneut anprobieren.</string>
 </resources>

@@ -6,7 +6,7 @@
     <string name="search_hint">Search by name or tap mood &amp; color tags below</string>
     <string name="search_hint_ai">Describe a vibe, e.g. “soft white dress for a sunny gallery date”…</string>
     <string name="search_ai_understand">Interpret search with AI</string>
-    <string name="search_result_count">Found %1$d lovely matches</string>
+    <string name="search_result_count">Lovely matches: %1$d</string>
     <string name="search_matched">Matched: %1$s</string>
     <string name="search_empty_title">Couldn\'t spot a match in this corner</string>
     <string name="search_empty_message">Try loosening a tag or two, or describe it another way~</string>

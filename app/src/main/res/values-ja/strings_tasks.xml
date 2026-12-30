@@ -20,14 +20,10 @@
     <string name="tasks_failed_unknown">認識の失敗</string>
     <string name="tasks_kind_tryon">バーチャル試着</string>
     <string name="tasks_kind_model">モデル画像</string>
-    <string name="tasks_retry_views">Retry %1$dビュー</string>
-    <string name="tasks_view_partial">生成された画像を表示</string>
     <string name="tasks_analysis_empty_title">タスクをタグ付けしない</string>
     <string name="tasks_analysis_empty_message">衣服を追加すると、AIは背景のカテゴリ、色、スタイルを認識します。 成功したタスクは削除されます。</string>
     <string name="tasks_images_empty_title">画像生成のタスクは不要</string>
-    <string name="tasks_images_empty_message">バーチャル試着とモデル生成タスクは、このキューから実行されます。 成功したタスクは削除され、結果はバーチャル試着の歴史やモデルに表示されます。</string>
     <string name="tasks_analysis_footer">成功したタスクはリストを自動的に残します。 キャンセルした場合は、衣服は認識されず、編集画面から後で認識することができます。</string>
-    <string name="tasks_images_footer">画像生成タスクは順番に実行され、成功したときにリストを残します。 バックエンドタスクはメモリで保持されます。 Androidがアプリを閉じた場合、それらを再び提出してください。</string>
     <string name="tasks_stalled">AIサービスのエラー後に認識が乱用します。 キューされた衣服の設定を確認し、認証を再起動します。</string>
     <string name="tasks_resume">認識の開始</string>
     <string name="tasks_setup_ai">設定</string>

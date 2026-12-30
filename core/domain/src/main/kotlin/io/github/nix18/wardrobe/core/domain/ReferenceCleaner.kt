@@ -34,7 +34,7 @@ object ReferenceCleaner {
     /** 一张图：[pixels] 按行存放的 ARGB */
     class Image(val pixels: IntArray, val width: Int, val height: Int) {
         init {
-            require(width > 0 && height > 0 && pixels.size == width * height) { "图片尺寸与像素数不符" }
+            require(width > 0 && height > 0 && pixels.size == width * height) { "The image size does not match its pixel count" }
         }
     }
 

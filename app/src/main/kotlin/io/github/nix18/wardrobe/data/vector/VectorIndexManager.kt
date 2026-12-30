@@ -1,5 +1,6 @@
 package io.github.nix18.wardrobe.data.vector
 
+import io.github.nix18.wardrobe.data.ai.AiUsageRepository
 import android.util.Log
 import io.github.nix18.wardrobe.core.ai.RemoteEmbedder
 import io.github.nix18.wardrobe.core.model.Garment
@@ -53,6 +54,7 @@ class VectorIndexManager @Inject constructor(
     private val settings: SettingsRepository,
     private val providers: AiProviderRepository,
     private val http: OkHttpClient,
+    private val usage: AiUsageRepository,
     @param:ApplicationScope private val scope: CoroutineScope,
 ) {
     private val mutex = Mutex()
@@ -100,9 +102,9 @@ class VectorIndexManager @Inject constructor(
     private fun createEmbedder(embedding: EmbeddingSettings, provider: AiProviderConfig?): DocumentEmbedder {
         if (embedding.mode == EmbeddingMode.REMOTE) {
             if (provider != null && embedding.model.isNotBlank() && embedding.dimension > 0) {
-                return RemoteEmbedder(provider, embedding.model, embedding.dimension, embedding.sendDimensions, http)
+                return RemoteEmbedder(provider, embedding.model, embedding.dimension, embedding.sendDimensions, http, usage = usage)
             }
-            Log.w(TAG, "远程 Embedding 配置不完整，回退到本地向量化")
+            Log.w(TAG, "The remote embedding setup is incomplete, using the on-device one")
         }
         return HashingEmbedder(LOCAL_DIMENSION)
     }

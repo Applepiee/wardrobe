@@ -152,7 +152,7 @@ data class AiProviderEditUiState(
         get() {
             val text = form.extraBody.trim()
             if (text.isEmpty()) return null
-            return if (runCatching { LenientJson.parseToJsonElement(text) as? JsonObject }.getOrNull() == null) "不是合法的 JSON 对象" else null
+            return if (runCatching { LenientJson.parseToJsonElement(text) as? JsonObject }.getOrNull() == null) "Not a valid JSON object" else null
         }
 
     val canSave: Boolean
@@ -240,11 +240,11 @@ class AiProviderEditViewModel @Inject constructor(
             _state.update { it.copy(fetchingModels = true, modelsError = null) }
             try {
                 val models = ai.listModels(config)
-                _state.update { it.copy(fetchingModels = false, models = models, modelsError = if (models.isEmpty()) "没有返回模型" else null) }
+                _state.update { it.copy(fetchingModels = false, models = models, modelsError = if (models.isEmpty()) "No models returned" else null) }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                val message = (e as? AiException)?.userMessage ?: e.message ?: "获取失败"
+                val message = (e as? AiException)?.userMessage ?: e.message ?: "Couldn't load"
                 _state.update { it.copy(fetchingModels = false, modelsError = message) }
             }
         }
@@ -259,7 +259,7 @@ class AiProviderEditViewModel @Inject constructor(
             _state.update { it.copy(saving = true) }
             runCatching { repository.save(current.form.toConfig()) }
                 .onSuccess { _events.send(ProviderEditEvent.Saved) }
-                .onFailure { e -> _state.update { it.copy(saving = false, message = "保存失败：${e.message}") } }
+                .onFailure { e -> _state.update { it.copy(saving = false, message = "Couldn't save: ${e.message}") } }
         }
     }
 }

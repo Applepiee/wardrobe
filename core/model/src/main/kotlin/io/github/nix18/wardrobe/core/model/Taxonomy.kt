@@ -4,9 +4,9 @@ import kotlinx.serialization.Serializable
 
 /** 用户可编辑的分类体系：类别 / 风格 / 存放位置共用一张表 */
 enum class TaxonomyKind(val label: String) {
-    CATEGORY("类别"),
-    STYLE("风格"),
-    LOCATION("存放位置"),
+    CATEGORY("Category"),
+    STYLE("Style"),
+    LOCATION("Storage location"),
 }
 
 @Serializable
@@ -32,69 +32,74 @@ object DefaultTaxonomy {
     private data class Seed(val id: String, val name: String, val type: GarmentType = GarmentType.NONE, val note: String = "")
 
     private val categories = listOf(
-        Seed("cat-top", "上衣", GarmentType.TOP),
-        Seed("cat-shirt", "衬衫", GarmentType.TOP),
-        Seed("cat-knit", "针织毛衣", GarmentType.TOP),
-        Seed("cat-hoodie", "卫衣", GarmentType.TOP),
-        Seed("cat-outer", "外套", GarmentType.OUTERWEAR),
-        Seed("cat-pants", "裤装", GarmentType.PANTS),
-        Seed("cat-shorts", "短裤", GarmentType.SHORTS),
-        Seed("cat-skirt", "半身裙", GarmentType.SKIRT),
-        Seed("cat-dress", "连衣裙", GarmentType.DRESS),
-        Seed("cat-shoes", "鞋履", GarmentType.SHOES),
-        Seed("cat-hat", "帽子", GarmentType.HAT),
-        Seed("cat-bag", "包袋", GarmentType.ACCESSORY),
-        Seed("cat-accessory", "配饰", GarmentType.ACCESSORY),
-        Seed("cat-home", "内衣家居", GarmentType.NONE),
+        Seed("cat-top", "Tops", GarmentType.TOP),
+        Seed("cat-shirt", "Shirts", GarmentType.TOP),
+        Seed("cat-knit", "Knitwear", GarmentType.TOP),
+        Seed("cat-hoodie", "Hoodies", GarmentType.TOP),
+        Seed("cat-outer", "Outerwear", GarmentType.OUTERWEAR),
+        Seed("cat-pants", "Trousers", GarmentType.PANTS),
+        Seed("cat-shorts", "Shorts", GarmentType.SHORTS),
+        Seed("cat-skirt", "Skirts", GarmentType.SKIRT),
+        Seed("cat-dress", "Dresses", GarmentType.DRESS),
+        Seed("cat-shoes", "Footwear", GarmentType.SHOES),
+        Seed("cat-hat", "Hats", GarmentType.HAT),
+        Seed("cat-bag", "Bags", GarmentType.ACCESSORY),
+        Seed("cat-accessory", "Accessories", GarmentType.ACCESSORY),
+        Seed("cat-home", "Underwear and loungewear", GarmentType.NONE),
     )
 
     /** 后续版本新增的默认风格：新安装直接写入；已有数据的设备通过 [addedLater] 补上一次（需声明在 styles 之前） */
     private val addedStyles = listOf(
-        Seed("style-avantgarde", "前卫"),
-        Seed("style-dark", "暗黑"),
-        Seed("style-techwear", "机能"),
-        Seed("style-neutral", "中性"),
-        Seed("style-japanese", "日系"),
-        Seed("style-french", "法式"),
+        Seed("style-avantgarde", "Avant-garde"),
+        Seed("style-dark", "Dark"),
+        Seed("style-techwear", "Techwear"),
+        Seed("style-neutral", "Gender-neutral"),
+        Seed("style-japanese", "Japanese-inspired"),
+        Seed("style-french", "French-inspired"),
     )
 
     private val addedCategories = listOf(
-        Seed("cat-headband", "发箍", GarmentType.ACCESSORY),
-        Seed("cat-hairclip", "发夹", GarmentType.ACCESSORY),
-        Seed("cat-hairtie", "发圈", GarmentType.ACCESSORY),
-        Seed("cat-hair", "发饰", GarmentType.ACCESSORY),
-        Seed("cat-socks", "袜子", GarmentType.ACCESSORY),
-        Seed("cat-legwarmers", "腿套", GarmentType.ACCESSORY),
-        Seed("cat-necklace", "项链", GarmentType.ACCESSORY),
-        Seed("cat-earrings", "耳饰", GarmentType.ACCESSORY),
-        Seed("cat-bracelet", "手饰", GarmentType.ACCESSORY),
-        Seed("cat-belt", "腰带", GarmentType.ACCESSORY),
-        Seed("cat-scarf", "围巾", GarmentType.ACCESSORY),
-        Seed("cat-unclassified", "未分类"),
+        Seed("cat-headband", "Headbands", GarmentType.ACCESSORY),
+        Seed("cat-hairclip", "Hair clips", GarmentType.ACCESSORY),
+        Seed("cat-hairtie", "Hair ties", GarmentType.ACCESSORY),
+        Seed("cat-hair", "Hair accessories", GarmentType.ACCESSORY),
+        Seed("cat-socks", "Socks", GarmentType.ACCESSORY),
+        Seed("cat-legwarmers", "Leg warmers", GarmentType.ACCESSORY),
+        Seed("cat-necklace", "Necklaces", GarmentType.ACCESSORY),
+        Seed("cat-earrings", "Earrings", GarmentType.ACCESSORY),
+        Seed("cat-bracelet", "Wrist accessories", GarmentType.ACCESSORY),
+        Seed("cat-belt", "Belts", GarmentType.ACCESSORY),
+        Seed("cat-scarf", "Scarves", GarmentType.ACCESSORY),
+        Seed("cat-unclassified", "Uncategorized"),
     )
 
     private val styles = listOf(
-        Seed("style-casual", "休闲"),
-        Seed("style-commute", "通勤"),
-        Seed("style-minimal", "简约"),
-        Seed("style-sport", "运动"),
-        Seed("style-street", "街头"),
-        Seed("style-vintage", "复古"),
-        Seed("style-elegant", "优雅"),
-        Seed("style-sweet", "甜美"),
-        Seed("style-preppy", "学院"),
-        Seed("style-business", "商务"),
-        Seed("style-outdoor", "户外"),
-        Seed("style-vacation", "度假"),
+        Seed("style-casual", "Casual"),
+        Seed("style-commute", "Workwear"),
+        Seed("style-minimal", "Minimalist"),
+        Seed("style-sport", "Sport"),
+        Seed("style-street", "Streetwear"),
+        Seed("style-vintage", "Vintage"),
+        Seed("style-elegant", "Elegant"),
+        Seed("style-sweet", "Sweet"),
+        Seed("style-preppy", "Preppy"),
+        Seed("style-business", "Business"),
+        Seed("style-outdoor", "Outdoor"),
+        Seed("style-vacation", "Vacation"),
     ) + addedStyles
 
     private val locations = listOf(
-        Seed("loc-wardrobe-hang", "衣柜·挂衣区"),
-        Seed("loc-wardrobe-drawer", "衣柜·抽屉"),
-        Seed("loc-shoe-cabinet", "鞋柜"),
-        Seed("loc-storage-box", "收纳箱"),
-        Seed("loc-off-season", "换季收纳"),
+        Seed("loc-wardrobe-hang", "Wardrobe · Hanging section"),
+        Seed("loc-wardrobe-drawer", "Wardrobe · Drawer"),
+        Seed("loc-shoe-cabinet", "Shoe cabinet"),
+        Seed("loc-storage-box", "Storage box"),
+        Seed("loc-off-season", "Off-season storage"),
     )
+
+    /** English name of a built-in item, or null */
+    fun englishName(id: String): String? = names[id]
+
+    private val names by lazy { all(0).associate { it.id to it.name } }
 
     fun all(now: Long): List<TaxonomyItem> =
         (categories + addedCategories).toItems(TaxonomyKind.CATEGORY, now) +

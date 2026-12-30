@@ -95,7 +95,7 @@
     <string name="provider_test">Test connection</string>
     <string name="provider_test_ok">Connected (%1$d ms): %2$s</string>
     <string name="provider_section_concurrency">Concurrency and retries</string>
-    <string name="provider_concurrency_hint">Maximum concurrent requests to the same service across tasks, including tagging, try-on, and embeddings. Bulk tagging and multiple try-on views honor this limit. Rate limits (429), server errors (5xx), and network errors trigger retries with exponential backoff or the server’s requested delay.</string>
+    <string name="provider_concurrency_hint">Maximum concurrent requests to the same service across tasks, including tagging, try-on, and embeddings. Bulk tagging and thumbnails honor this limit. Rate limits (429), server errors (5xx), and network errors trigger retries with exponential backoff or the server’s requested delay.</string>
     <string name="provider_concurrency">Maximum concurrent requests</string>
     <string name="provider_retries">Retry attempts</string>
     <string name="provider_retries_default">Default: %1$d</string>

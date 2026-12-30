@@ -17,7 +17,7 @@ class BackgroundRepository @Inject constructor(private val dao: BackgroundDao, p
     suspend fun get(id: String?): BackgroundTemplate? = BackgroundPresets.get(id) ?: id?.let { dao.get(it)?.toDomain() }
     suspend fun create(name: String, image: String, sourceImage: String?): BackgroundTemplate {
         val now = System.currentTimeMillis()
-        return BackgroundTemplate(Ids.newId(), name.trim().take(30).ifBlank { "我的背景" }, image,
+        return BackgroundTemplate(Ids.newId(), name.trim().take(30).ifBlank { "My background" }, image,
             sourceImage = sourceImage, createdAt = now, updatedAt = now).also { dao.upsert(it.toEntity()) }
     }
     suspend fun rename(id: String, name: String) {

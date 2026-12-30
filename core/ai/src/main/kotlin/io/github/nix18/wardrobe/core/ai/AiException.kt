@@ -11,32 +11,36 @@ class AiException(
 ) : Exception(message, cause) {
 
     enum class Kind(val hint: String) {
-        CONFIG("配置不完整"),
-        AUTH("鉴权失败，请检查 API Key 与鉴权方式"),
-        RATE_LIMIT("请求过于频繁或额度不足"),
-        BAD_REQUEST("请求被拒绝，请检查模型名、接口格式与额外参数"),
-        NOT_FOUND("接口地址或模型不存在，请检查 Base URL 与模型名"),
-        SERVER("服务端异常，请稍后重试"),
-        NETWORK("网络连接失败"),
-        TIMEOUT("请求超时：本机等待时间已到，可在服务配置中调大超时时间"),
+        CONFIG("The setup is incomplete"),
+        AUTH("Sign-in was rejected. Check the API key and authentication method"),
+        RATE_LIMIT("Too many requests, or your credit has run out"),
+        BAD_REQUEST("The request was rejected. Check the model name, API format and extra parameters"),
+        NOT_FOUND("The address or model doesn't exist. Check the Base URL and model name"),
+        SERVER("The AI service had an error. Try again later"),
+        NETWORK("Network connection failed"),
+        TIMEOUT("Timed out: this device stopped waiting. You can raise the timeout in the service settings"),
         /** 服务商或中转网关自己的超时（408 / 504 / 524 等），与本机的超时设置无关 */
-        SERVER_TIMEOUT("服务端超时：服务商或中转网关在出结果前结束了请求，调大本机超时无效"),
-        EMPTY_RESPONSE("模型没有返回内容"),
-        PARSE("无法解析模型输出"),
-        UNSUPPORTED("当前模型不支持该能力"),
+        SERVER_TIMEOUT("Server timeout: the provider or its gateway ended the request before there was a result. Raising the timeout on this device won't help"),
+        EMPTY_RESPONSE("The model returned nothing"),
+        PARSE("The model's reply couldn't be read"),
+        UNSUPPORTED("This model doesn't support that"),
     }
 
     val retryable: Boolean
         get() = kind == Kind.RATE_LIMIT || kind == Kind.SERVER || kind == Kind.NETWORK || kind == Kind.TIMEOUT ||
             kind == Kind.SERVER_TIMEOUT
 
+    /** The account has no credit left. OpenAI answers this with 429 as well, but unlike a rate limit, waiting doesn't help */
+    val outOfCredit: Boolean
+        get() = httpStatus == 402 || OUT_OF_CREDIT.any { responseBody.orEmpty().contains(it, ignoreCase = true) }
+
     /** 面向用户的完整提示 */
     val userMessage: String
         get() = buildString {
             append(kind.hint)
-            httpStatus?.let { append("（HTTP ").append(it).append('）') }
+            httpStatus?.let { append(" (HTTP ").append(it).append(')') }
             val detail = message.orEmpty()
-            if (detail.isNotBlank() && detail != kind.hint) append("：").append(detail.take(300))
+            if (detail.isNotBlank() && detail != kind.hint) append(": ").append(detail.take(300))
         }
 
     companion object {
@@ -54,13 +58,15 @@ class AiException(
                 else -> Kind.BAD_REQUEST
             }
             val message = if (kind == Kind.SERVER_TIMEOUT && elapsedSeconds != null) {
-                "第 $elapsedSeconds 秒时" + (if (status == 499) "服务端中断了请求" else "服务端返回超时") + (if (detail.isNotBlank()) "：$detail" else "")
+                "After $elapsedSeconds s, " + (if (status == 499) "the server ended the request" else "the server reported a timeout") + (if (detail.isNotBlank()) ": $detail" else "")
             } else {
                 detail
             }
             val retryAfter = retryAfterHeader?.trim()?.toLongOrNull()?.let { it * 1000 }
             return AiException(kind, message, status, body.take(4000), retryAfter)
         }
+
+        private val OUT_OF_CREDIT = listOf("insufficient_quota", "billing_hard_limit_reached", "exceeded your current quota")
 
         private val TIMEOUT_WORDS = Regex("timed?[ _-]?out|deadline|超时", RegexOption.IGNORE_CASE)
 

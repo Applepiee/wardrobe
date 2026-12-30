@@ -54,7 +54,7 @@ class BackupManager @Inject constructor(
         val localBlobs = source.localBlobNames()
         val missingBlobs = mutableListOf<String>()
         var exportedImages = 0
-        val out = context.contentResolver.openOutputStream(target) ?: throw IOException("无法写入备份文件")
+        val out = context.contentResolver.openOutputStream(target) ?: throw IOException("Can't write the backup file")
         ZipOutputStream(out.buffered()).use { zip ->
             zip.putNextEntry(ZipEntry(SyncSnapshot.FILE_NAME))
             zip.write(SyncSnapshot.encode(snapshot))
@@ -85,7 +85,7 @@ class BackupManager @Inject constructor(
         var snapshot: SyncSnapshot? = null
         val writtenBlobs = mutableSetOf<String>()
         val localBlobs = source.localBlobNames()
-        val input = context.contentResolver.openInputStream(sourceUri) ?: throw IOException("无法读取备份文件")
+        val input = context.contentResolver.openInputStream(sourceUri) ?: throw IOException("Can't read the backup file")
         ZipInputStream(input.buffered()).use { zip ->
             while (true) {
                 val entry = zip.nextEntry ?: break
@@ -103,7 +103,7 @@ class BackupManager @Inject constructor(
                 zip.closeEntry()
             }
         }
-        val backup = snapshot ?: throw IOException("备份文件中缺少 ${SyncSnapshot.FILE_NAME}")
+        val backup = snapshot ?: throw IOException("The backup file has no ${SyncSnapshot.FILE_NAME}")
         val merge = SnapshotMerger.merge(source.exportRecords(), backup.records, System.currentTimeMillis())
         if (merge.toApplyLocally.isNotEmpty()) source.applyRecords(merge.toApplyLocally)
         source.ensureThumbnails()

@@ -163,7 +163,6 @@
     <string name="v2_tryon_biu_btn_queued">ビュッ♪ 順番待ちに追加 ✨</string>
     <string name="v2_tryon_biu_toast_title">ビュッ♪ 試着リクエストを送信しました ✨</string>
     <string name="v2_tryon_biu_toast_queued_title">ビュッ♪ 試着キューに追加しました ✨</string>
-    <string name="v2_tryon_biu_toast_sub">%1$s · %2$d アングルを描画中</string>
     <string name="v2_tryon_biu_view_progress">進捗を見る</string>
     <string name="v2_tryon_outfit_applied">✨ 選んだコーデをモデルに着せ替えました</string>
     <string name="v2_wizard_tab_standard">従量 / 無料入門</string>

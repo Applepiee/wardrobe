@@ -38,7 +38,7 @@ data class DuplicateCheckUiState(
     val duplicates: List<DuplicateCandidateUi> get() = candidates.filter { it.verdict?.same == true }
 
     companion object {
-        fun initialSteps() = listOf(DedupeStep("识别标签"), DedupeStep("向量匹配"), DedupeStep("AI 成对比对"))
+        fun initialSteps() = listOf(DedupeStep("Recognize tags"), DedupeStep("Find similar items"), DedupeStep("Compare with AI"))
     }
 }
 
@@ -95,7 +95,7 @@ class DuplicateCheckViewModel @Inject constructor(
                     results[g.id] = DuplicateCandidateUi(g.id, g.displayName, g.coverImage?.thumbName, c.tagScore, c.imageScore)
                 }
                 _state.update { it.copy(candidates = results.values.toList()) }
-                step(1, StepStatus.DONE, if (results.isEmpty()) "没有相似的衣物" else "找到 ${results.size} 个候选")
+                step(1, StepStatus.DONE, if (results.isEmpty()) "No similar items" else "${results.size} candidates found")
                 if (results.isNotEmpty()) step(2, StepStatus.RUNNING)
             }
             is DedupeProgress.Comparing -> step(2, StepStatus.RUNNING, "${progress.index + 1} / ${progress.total}")
@@ -118,8 +118,8 @@ class DuplicateCheckViewModel @Inject constructor(
                         candidates = sorted,
                         steps = s.steps.mapIndexed { i, step ->
                             when {
-                                i == 2 && results.isEmpty() -> step.copy(status = StepStatus.DONE, detail = "无需比对")
-                                i == 2 -> step.copy(status = StepStatus.DONE, detail = "已比对 $compared 个")
+                                i == 2 && results.isEmpty() -> step.copy(status = StepStatus.DONE, detail = "Nothing to compare")
+                                i == 2 -> step.copy(status = StepStatus.DONE, detail = "$compared compared")
                                 else -> step
                             }
                         },

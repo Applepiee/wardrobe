@@ -62,8 +62,8 @@ class ImageImportException(message: String, cause: Throwable? = null) : IOExcept
 
 /** 导入失败时展示给用户的原因 */
 fun Throwable.importErrorMessage(): String = when (this) {
-    is ImageImportException -> message ?: "无法读取图片"
-    is OutOfMemoryError -> "图片太大，内存不足"
+    is ImageImportException -> message ?: "Can't read the image"
+    is OutOfMemoryError -> "The image is too large for the available memory"
     else -> message ?: javaClass.simpleName
 }
 
@@ -176,7 +176,7 @@ class ImageStore @Inject constructor(
      * 避免细碎的颗粒被下一代生成放大成脸上的网格、斜纹。
      */
     suspend fun readForAi(fileName: String, maxSide: Int): ImagePayload = withContext(Dispatchers.IO) {
-        if (!exists(fileName)) throw ImageImportException("图片不存在：$fileName")
+        if (!exists(fileName)) throw ImageImportException("Image not found: $fileName")
         val bitmap = if (isAiGeneratedImage(fileName)) {
             // AI 生成的图片：按保存时的分辨率解码，去掉格纹（旧版本保存、没有清理过的图片也在这里补上）、去颗粒后抗锯齿缩放
             cleanForReference(decode(ImageSource.FromFile(file(fileName)), MAX_SIDE), maxSide, grain = true)
@@ -189,43 +189,11 @@ class ImageStore @Inject constructor(
         ImagePayload(bytes, "image/jpeg", bitmap.width, bitmap.height).also { bitmap.recycle() }
     }
 
-    /**
-     * 几个视角一起生成试穿图时的底图：各视角的模特图按同样的高度 [height] 并排拼成一张横版图，每格 3:4
-     * （不是 3:4 的照片居中放进格子，空出的部分用该图左上角的背景色填满）。AI 生成的图片与 [readForAi] 一样清理后再拼
-     */
-    suspend fun viewSheetForAi(fileNames: List<String>, height: Int): ImagePayload = withContext(Dispatchers.IO) {
-        val cell = height * 3 / 4
-        val sheet = Bitmap.createBitmap(cell * fileNames.size, height, Bitmap.Config.ARGB_8888)
-        val canvas = Canvas(sheet)
-        val paint = Paint(Paint.FILTER_BITMAP_FLAG)
-        fileNames.forEachIndexed { index, fileName ->
-            if (!exists(fileName)) throw ImageImportException("图片不存在：$fileName")
-            val bitmap = if (isAiGeneratedImage(fileName)) {
-                cleanForReference(decode(ImageSource.FromFile(file(fileName)), MAX_SIDE), height, grain = true)
-            } else {
-                val decoded = decode(ImageSource.FromFile(file(fileName)), height * 2)
-                resizeSmooth(decoded, height).also { if (it !== decoded) decoded.recycle() }
-            }
-            val scale = minOf(cell.toFloat() / bitmap.width, height.toFloat() / bitmap.height)
-            val w = bitmap.width * scale
-            val h = bitmap.height * scale
-            val left = index * cell.toFloat()
-            canvas.drawRect(RectF(left, 0f, left + cell, height.toFloat()), Paint().apply { color = bitmap.getPixel(0, 0) })
-            canvas.drawBitmap(bitmap, null, RectF(left + (cell - w) / 2f, (height - h) / 2f, left + (cell + w) / 2f, (height + h) / 2f), paint)
-            bitmap.recycle()
-        }
-        val bytes = compress(sheet, REFERENCE_QUALITY)
-        ImagePayload(bytes, "image/jpeg", sheet.width, sheet.height).also { sheet.recycle() }
-    }
-
     /** 按原分辨率（上限 [SHEET_SOURCE_SIDE]）解码模型返回的模特设定图，交给 ModelSheet 切开；不清理，切开后逐张清理 */
     suspend fun decodeSheet(bytes: ByteArray): ReferenceCleaner.Image = withContext(Dispatchers.IO) {
         val bitmap = decode(ImageSource.FromBytes(bytes), SHEET_SOURCE_SIDE)
         bitmap.toCleanerImage().also { bitmap.recycle() }
     }
-
-    /** 像素图转为位图（交给本机姿态检测等），调用方负责回收 */
-    fun bitmapOf(image: ReferenceCleaner.Image): Bitmap = image.toBitmap()
 
     /** 保存从设定图切出的一张：去格纹、抗锯齿缩放后保存（不去颗粒），返回原图相对路径 */
     suspend fun saveGenerated(image: ReferenceCleaner.Image): String = withContext(Dispatchers.IO) {
@@ -318,7 +286,7 @@ class ImageStore @Inject constructor(
             val labelled = if (aiGenerated) labelledCopy(fileName) else null
             resolver.openOutputStream(uri)?.use { out ->
                 if (labelled != null) out.write(labelled) else file(fileName).inputStream().use { it.copyTo(out) }
-            } ?: throw IOException("无法写入相册")
+            } ?: throw IOException("Can't save to the gallery")
             resolver.update(uri, ContentValues().apply { put(MediaStore.Images.Media.IS_PENDING, 0) }, null, null)
             true
         } catch (e: IOException) {
@@ -328,7 +296,7 @@ class ImageStore @Inject constructor(
     }
 
     private fun loadCropped(fileName: String, bbox: NormalizedRect?, maxSide: Int): Bitmap {
-        if (!exists(fileName)) throw ImageImportException("图片不存在：$fileName")
+        if (!exists(fileName)) throw ImageImportException("Image not found: $fileName")
         val full = decode(ImageSource.FromFile(file(fileName)), MAX_SIDE)
         val rect = bbox?.takeIf { it.isValid() } ?: return scaleDown(full, maxSide).also { if (it !== full) full.recycle() }
         // 外扩 6%，避免框得太紧切掉衣角
@@ -488,7 +456,7 @@ class ImageStore @Inject constructor(
             bitmap
         } else {
             bitmap.copy(Bitmap.Config.ARGB_8888, false).also { bitmap.recycle() }
-                ?: throw ImageImportException("图片颜色格式无法转换")
+                ?: throw ImageImportException("The image's color format can't be converted")
         }
         if (!argb.hasAlpha()) return argb
         val opaque = Bitmap.createBitmap(argb.width, argb.height, Bitmap.Config.ARGB_8888)
@@ -504,14 +472,14 @@ class ImageStore @Inject constructor(
     private fun failure(source: ImageSource, cause: Throwable?): ImageImportException {
         val mime = (source as? ImageSource.FromUri)?.let { runCatching { context.contentResolver.getType(it.uri) }.getOrNull() }
         val reason = when {
-            cause is OutOfMemoryError -> "图片太大，内存不足"
+            cause is OutOfMemoryError -> "The image is too large for the available memory"
             cause is FileNotFoundException || cause is SecurityException ->
-                "无法打开图片文件（可能是云端照片尚未下载，或访问授权已失效，请重新选择）"
-            mime != null && !mime.startsWith("image/") -> "不是图片文件（$mime）"
+                "Can't open the image. It may not be downloaded from the cloud yet, or access has expired. Choose it again"
+            mime != null && !mime.startsWith("image/") -> "Not an image file ($mime)"
             mime != null && (mime.contains("heic") || mime.contains("heif")) && Build.VERSION.SDK_INT < Build.VERSION_CODES.P ->
-                "当前系统不支持 HEIC 格式，请先在相册中转换为 JPG"
-            mime != null -> "无法解码该图片（$mime）"
-            else -> "无法解码该图片"
+                "This device can't open HEIC. Convert the photo to JPG in your gallery first"
+            mime != null -> "Can't decode this image ($mime)"
+            else -> "Can't decode this image"
         }
         Log.w(TAG, "decode failed: $source, mime=$mime", cause)
         return ImageImportException(reason, cause)
@@ -543,11 +511,11 @@ class ImageStore @Inject constructor(
             ReferenceCleaner.clean(bitmap.toCleanerImage(), maxSide, grain)
         } catch (e: OutOfMemoryError) {
             // 清理需要几份整图大小的数组；内存不足时退回普通缩放，不影响生成
-            Log.w(TAG, "清理图片时内存不足，跳过清理", e)
+            Log.w(TAG, "Not enough memory to clean the image, skipped", e)
             return scaleDown(bitmap, maxSide).also { if (it !== bitmap) bitmap.recycle() }
         }
         bitmap.recycle()
-        if (result.lattices.isNotEmpty()) Log.i(TAG, "去除格纹：${result.lattices}")
+        if (result.lattices.isNotEmpty()) Log.i(TAG, "Removed lattice pattern: ${result.lattices}")
         return result.image.toBitmap()
     }
 
@@ -603,7 +571,7 @@ class ImageStore @Inject constructor(
      * 依据《人工智能生成合成内容标识办法》：提供下载、导出等功能时，文件中应含显式标识。
      */
     private fun labelledCopy(fileName: String): ByteArray {
-        if (!exists(fileName)) throw ImageImportException("图片不存在：$fileName")
+        if (!exists(fileName)) throw ImageImportException("Image not found: $fileName")
         val source = decode(ImageSource.FromFile(file(fileName)), MAX_SIDE)
         val marked = drawAiMark(source)
         if (marked !== source) source.recycle()
@@ -700,6 +668,6 @@ class ImageStore @Inject constructor(
         /** AI 生成图片的存储质量，与人物参考图的发送质量：见 [saveBitmap]、[readForAi] */
         private const val GENERATED_QUALITY = 95
         private const val REFERENCE_QUALITY = 95
-        private const val GALLERY_DIR = "小衣柜"
+        private const val GALLERY_DIR = "Wardrobe"
     }
 }

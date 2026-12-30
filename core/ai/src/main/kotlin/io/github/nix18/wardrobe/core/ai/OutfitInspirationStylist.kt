@@ -54,8 +54,9 @@ object OutfitInspirationStylist {
         allItems: List<ClosetStylistItem>,
         wish: String,
         pinnedIds: Set<String> = emptySet(),
+        limit: Int = MAX_CATALOG_ITEMS,
     ): List<ClosetStylistItem> {
-        if (allItems.size <= MAX_CATALOG_ITEMS) return allItems
+        if (allItems.size <= limit) return allItems
         val wishTokens = extractWishTokens(wish)
         return allItems
             .sortedWith(
@@ -76,11 +77,19 @@ object OutfitInspirationStylist {
                     }
                     .thenByDescending { it.favorite },
             )
-            .take(MAX_CATALOG_ITEMS)
+            .take(limit)
+    }
+
+    /** The app is translated into Chinese and Japanese; every other device language shows it in English */
+    private fun languageOf(tag: String): String = when {
+        tag.startsWith("zh-Hant", ignoreCase = true) || tag.startsWith("zh-TW", ignoreCase = true) || tag.startsWith("zh-HK", ignoreCase = true) -> "Traditional Chinese"
+        tag.startsWith("zh", ignoreCase = true) -> "Simplified Chinese"
+        tag.startsWith("ja", ignoreCase = true) -> "Japanese"
+        else -> "English"
     }
 
     fun buildSystemPrompt(languageTag: String): String = """
-You are a warm, tasteful personal wardrobe stylist for a fashion-loving woman.
+You are a warm, tasteful personal wardrobe stylist.
 Your job is to curate 2 to 3 wearable, flattering outfit combinations strictly from the user's actual closet catalog.
 
 Rules:
@@ -91,7 +100,7 @@ Rules:
    - Avoid putting two incompatible one-piece dresses in the same outfit.
 3. If `pinned_ids` are provided, EVERY proposed outfit should include those pinned pieces as the centerpiece and style harmoniously around them.
 4. Make the 2-3 outfits genuinely distinct in silhouette, color mood, or layering idea.
-5. Write `title`, `vibe`, and `reason` in the language matching `$languageTag` (use warm, encouraging fashion-journal phrasing; if `zh` or `zh-CN`, use Simplified Chinese; if `zh-TW`/`zh-Hant`, use Traditional Chinese).
+5. Write `title`, `vibe`, and `reason` in ${languageOf(languageTag)}, with warm, encouraging fashion-journal phrasing.
 6. Output ONLY a valid JSON object matching this exact schema:
 {
   "outfits": [
@@ -105,26 +114,29 @@ Rules:
 }
 """.trimIndent()
 
+    /** The closet as one compact line per item */
+    fun catalogLines(catalog: List<ClosetStylistItem>): String = catalog.joinToString("\n") { item ->
+        val attrs = buildList {
+            add("slot=${item.slot}")
+            if (item.categories.isNotEmpty()) add("cat=${item.categories.joinToString("/")}")
+            if (item.colors.isNotEmpty()) add("color=${item.colors.joinToString("/")}")
+            if (item.seasons.isNotEmpty()) add("season=${item.seasons.joinToString("/")}")
+            if (item.styles.isNotEmpty()) add("style=${item.styles.joinToString("/")}")
+            if (item.materials.isNotEmpty()) add("mat=${item.materials.joinToString("/")}")
+            if (item.occasions.isNotEmpty()) add("occ=${item.occasions.joinToString("/")}")
+            if (item.favorite) add("fav=yes")
+            if (item.description.isNotBlank()) add("desc=${item.description.take(48)}")
+        }.joinToString(", ")
+        "- id=\"${item.id}\" | name=\"${item.name.ifBlank { "Unnamed item" }}\" | $attrs"
+    }
+
     fun buildUserPrompt(
         catalog: List<ClosetStylistItem>,
         wish: String,
         pinnedIds: List<String>,
     ): String {
-        val cleanWish = wish.trim().ifEmpty { "日常好看、配色舒服协调的穿搭灵感" }
-        val lines = catalog.joinToString("\n") { item ->
-            val attrs = buildList {
-                add("slot=${item.slot}")
-                if (item.categories.isNotEmpty()) add("cat=${item.categories.joinToString("/")}")
-                if (item.colors.isNotEmpty()) add("color=${item.colors.joinToString("/")}")
-                if (item.seasons.isNotEmpty()) add("season=${item.seasons.joinToString("/")}")
-                if (item.styles.isNotEmpty()) add("style=${item.styles.joinToString("/")}")
-                if (item.materials.isNotEmpty()) add("mat=${item.materials.joinToString("/")}")
-                if (item.occasions.isNotEmpty()) add("occ=${item.occasions.joinToString("/")}")
-                if (item.favorite) add("fav=yes")
-                if (item.description.isNotBlank()) add("desc=${item.description.take(48)}")
-            }.joinToString(", ")
-            "- id=\"${item.id}\" | name=\"${item.name.ifBlank { "未命名单品" }}\" | $attrs"
-        }
+        val cleanWish = wish.trim().ifEmpty { "Everyday outfits that look good, with colors that work well together" }
+        val lines = catalogLines(catalog)
         val pinBlock = if (pinnedIds.isNotEmpty()) {
             "\nMust-include pinned garment IDs (pinned_ids): ${pinnedIds.joinToString(", ")}"
         } else {
@@ -162,7 +174,7 @@ Return JSON with 2 to 3 outfit proposals now.
 
             val title = obj.str("title")
                 ?: obj.str("name")
-                ?: "灵感穿搭 ${proposals.size + 1}"
+                ?: "Outfit ${proposals.size + 1}"
             val vibe = obj.str("vibe")
                 ?: obj.str("mood")
                 ?: obj.str("style")

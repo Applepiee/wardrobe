@@ -22,7 +22,7 @@ class GenerationKeeper @Inject constructor(
     @param:ApplicationScope private val scope: CoroutineScope,
 ) {
     /** 是否有生图任务在排队或运行 */
-    val busy: Flow<Boolean> = combine(runner.current, runner.waiting) { current, waiting -> current != null || waiting.isNotEmpty() }
+    val busy: Flow<Boolean> = combine(runner.current, runner.waiting, runner.quick) { current, waiting, quick -> current != null || waiting.isNotEmpty() || quick > 0 }
         .distinctUntilChanged()
 
     fun start() {
@@ -37,7 +37,7 @@ class GenerationKeeper @Inject constructor(
             ContextCompat.startForegroundService(context, Intent(context, GenerationService::class.java))
         } catch (e: Exception) {
             // Android 12 起应用在后台时不能启动前台服务：生成照常进行，只是切到后台后可能被系统中断
-            Log.w("GenerationKeeper", "无法启动生图前台服务", e)
+            Log.w("GenerationKeeper", "Can't start the image generation service", e)
         }
     }
 }

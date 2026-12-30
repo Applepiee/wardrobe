@@ -19,6 +19,11 @@ data class Garment(
     val price: Double? = null,
     val favorite: Boolean = false,
     val images: List<GarmentImage> = emptyList(),
+    /**
+     * Catalog-style picture drawn by AI from the photos, shown on the wardrobe cards. Only for looking at:
+     * try-on and recognition always use the real photos in [images].
+     */
+    val catalogImage: String? = null,
     /** AI 识别状态（批量导入时为 PENDING，由后台任务依次处理） */
     val aiStatus: AnalysisStatus = AnalysisStatus.NONE,
     val aiError: String? = null,
@@ -38,8 +43,8 @@ data class Garment(
 
     val displayName: String
         get() = name.ifBlank {
-            tags[TagDimension.COLOR].firstOrNull().orEmpty() + tags[TagDimension.CATEGORY].firstOrNull().orEmpty()
-        }.ifBlank { "未命名衣物" }
+            listOfNotNull(tags[TagDimension.COLOR].firstOrNull(), tags[TagDimension.CATEGORY].firstOrNull()).joinToString(" ")
+        }.ifBlank { "Unnamed item" }
 }
 
 /**
@@ -74,11 +79,11 @@ data class ImageSignature(
 )
 
 enum class AnalysisStatus(val label: String) {
-    NONE("未识别"),
-    PENDING("等待识别"),
-    RUNNING("识别中"),
-    DONE("已识别"),
-    FAILED("识别失败"),
+    NONE("Not recognized"),
+    PENDING("Waiting to recognize"),
+    RUNNING("Recognizing"),
+    DONE("Recognized"),
+    FAILED("Recognition failed"),
 }
 
 /**
@@ -147,4 +152,6 @@ data class GarmentSummary(
     val coverAspect: Float? = null,
     /** 照片包含的各件衣物，列表明确显示多件而不是把整套当成一件。 */
     val parts: List<TryOnPart> = emptyList(),
+    /** [thumbName] is the AI-drawn catalog picture instead of a photo */
+    val catalogThumb: Boolean = false,
 )

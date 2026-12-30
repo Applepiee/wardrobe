@@ -3,12 +3,11 @@ package io.github.nix18.wardrobe.data.background
 import android.net.Uri
 import io.github.nix18.wardrobe.core.model.AiTask
 import io.github.nix18.wardrobe.core.model.Ids
-import io.github.nix18.wardrobe.core.model.TryOnView
 import io.github.nix18.wardrobe.data.ai.AiService
 import io.github.nix18.wardrobe.data.image.ImageStore
 import io.github.nix18.wardrobe.data.tasks.ImageTaskRunner
+import io.github.nix18.wardrobe.data.tryon.ImageProgress
 import io.github.nix18.wardrobe.data.tryon.StepState
-import io.github.nix18.wardrobe.data.tryon.ViewsProgress
 import io.github.nix18.wardrobe.data.tryon.toUserMessage
 import io.github.nix18.wardrobe.di.ApplicationScope
 import kotlinx.coroutines.CancellationException
@@ -33,9 +32,8 @@ data class BackgroundJob(
     val sourceImage: String? = null,
     val extract: Boolean = true,
     val queued: Boolean = true,
-    override val error: String? = null,
-    override val views: Map<TryOnView, StepState> = mapOf(TryOnView.FRONT to StepState.Pending),
-) : ViewsProgress
+    override val step: StepState = StepState.Pending,
+) : ImageProgress
 
 /** 创建时一次提取，之后所有试穿复用空场景。与模特/试穿共用队列、前台保活、取消和重试。 */
 @Singleton
@@ -54,7 +52,7 @@ class BackgroundGenerator @Inject constructor(
     private val sources = ConcurrentHashMap<String, Uri>()
 
     fun start(uri: Uri, name: String, extract: Boolean): String {
-        val job = BackgroundJob(Ids.newId(), name.trim().take(30).ifBlank { "我的背景" }, extract = extract)
+        val job = BackgroundJob(Ids.newId(), name.trim().take(30).ifBlank { "My background" }, extract = extract)
         sources[job.id] = uri
         _jobs.update { it + job }
         launch(job)
@@ -64,7 +62,7 @@ class BackgroundGenerator @Inject constructor(
     fun retry(id: String) {
         if (running[id]?.isActive == true) return
         val job = _jobs.value.firstOrNull { it.id == id } ?: return
-        val next = job.copy(queued = true, error = null, views = mapOf(TryOnView.FRONT to StepState.Pending))
+        val next = job.copy(queued = true, step = StepState.Pending)
         update(next)
         launch(next)
     }
@@ -86,10 +84,10 @@ class BackgroundGenerator @Inject constructor(
             try {
                 val prepare: suspend () -> Unit = {
                     source = source ?: images.import(requireNotNull(sources[initial.id])).fileName
-                    update(initial.copy(sourceImage = source, queued = false, views = mapOf(TryOnView.FRONT to StepState.Running)))
+                    update(initial.copy(sourceImage = source, queued = false, step = StepState.Running))
                     val file = if (initial.extract) {
-                        val service = ai.tryOnService()
-                        val result = service.extractBackground(ai.providerFor(AiTask.TRY_ON), images.readForAi(requireNotNull(source), 1280))
+                        val image = ai.imageServiceFor(AiTask.TRY_ON, preset = AiTask.MODEL_CREATE)
+                        val result = ai.tryOnService().extractBackground(image.config, images.readForAi(requireNotNull(source), 1280), image.quality)
                         images.saveGenerated(result.bytes).also { generated = it }
                     } else requireNotNull(source)
                     currentCoroutineContext().ensureActive()
@@ -102,7 +100,7 @@ class BackgroundGenerator @Inject constructor(
                         sources.remove(initial.id)
                     }
                 }
-                val onStart = { update(initial.copy(queued = false, views = mapOf(TryOnView.FRONT to StepState.Running))) }
+                val onStart = { update(initial.copy(queued = false, step = StepState.Running)) }
                 if (initial.extract) runner.run(initial.id, onStart, prepare)
                 else {
                     // 直接保存空场景只做本地 IO，不触发生图的通知权限和前台服务。
@@ -112,8 +110,7 @@ class BackgroundGenerator @Inject constructor(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                update(initial.copy(sourceImage = source, queued = false, error = e.toUserMessage(),
-                    views = mapOf(TryOnView.FRONT to StepState.Failed(e.toUserMessage()))))
+                update(initial.copy(sourceImage = source, queued = false, step = StepState.Failed(e.toUserMessage())))
             } finally {
                 running.remove(initial.id)
                 if (!committed) withContext(NonCancellable) {

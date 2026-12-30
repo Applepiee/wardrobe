@@ -163,7 +163,6 @@
     <string name="v2_tryon_biu_btn_queued">Zisch~ In Warteschlange ✨</string>
     <string name="v2_tryon_biu_toast_title">Zisch~ Anprobe gestartet ✨</string>
     <string name="v2_tryon_biu_toast_queued_title">Zisch~ Zur Warteschlange hinzugefügt ✨</string>
-    <string name="v2_tryon_biu_toast_sub">%1$s · %2$d Ansicht(en) werden erstellt</string>
     <string name="v2_tryon_biu_view_progress">Fortschritt</string>
     <string name="v2_tryon_outfit_applied">✨ Ausgewähltes Outfit angelegt</string>
     <string name="v2_wizard_tab_standard">Verbrauch / Gratis</string>

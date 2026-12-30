@@ -31,14 +31,15 @@ class RequestLimiter {
 
 /**
  * 失败重试策略：
- * - 限流（429）、服务端错误（5xx）、网络错误会重试；
+ * - 限流（429，余额用完除外）、服务端错误（5xx）、网络错误会重试；
  * - 超时（本机或服务端）按 [AiProviderConfig.effectiveRetryOnTimeout]（图像服务默认不重试：服务端可能已经生成并计费）；
  * - 鉴权、参数错误等重试也不会成功，直接失败。
  */
 object RetryPolicy {
 
     fun shouldRetry(e: AiException, config: AiProviderConfig): Boolean = when (e.kind) {
-        AiException.Kind.RATE_LIMIT, AiException.Kind.SERVER, AiException.Kind.NETWORK -> true
+        AiException.Kind.RATE_LIMIT -> !e.outOfCredit
+        AiException.Kind.SERVER, AiException.Kind.NETWORK -> true
         // 服务端超时时服务商可能仍在生成并计费，与本机超时一样按设置决定
         AiException.Kind.TIMEOUT, AiException.Kind.SERVER_TIMEOUT -> config.effectiveRetryOnTimeout
         else -> false
@@ -64,13 +65,13 @@ internal suspend fun <T> AiProviderConfig.withRetries(logger: AiLogger, block: s
             return block()
         } catch (e: AiException) {
             if (attempt >= maxRetries || !RetryPolicy.shouldRetry(e, this)) {
-                logger.log("失败：${e.userMessage}")
+                logger.log("Failed: ${e.userMessage}")
                 throw e
             }
             attempt++
             val wait = RetryPolicy.delayMs(attempt, e)
             // 记下完整原因（含已等待的秒数）：只有最后一次失败会单独记录，之前每次失败的原因只在这里
-            logger.log("第 $attempt/$maxRetries 次重试（${e.userMessage}），${wait}ms 后开始")
+            logger.log("Retry $attempt/$maxRetries (${e.userMessage}) starts in ${wait}ms")
             delay(wait)
         }
     }

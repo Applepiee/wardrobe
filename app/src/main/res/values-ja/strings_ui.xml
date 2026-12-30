@@ -6,7 +6,6 @@
     <string name="background_task_count">背景タスク:%1$d・進捗状況を見る</string>
     <string name="background_choose">背景の選択</string>
     <string name="background_choose_tryon">バーチャル試着の背景を選択してください</string>
-    <string name="background_fixed_camera">3つのビューは同じ背景を使用します。カメラはモデルが回転するように固定されています。</string>
     <string name="background_default_short">デフォルトライトグレー</string>
     <string name="background_add_photo">写真から追加</string>
     <string name="background_queued">キューイング...</string>
@@ -27,8 +26,6 @@
     <string name="background_remove_off_notice">シーンが空いている場合は、このをオフにします。</string>
     <string name="background_extract_notice">バーチャル試着 AIプロバイダに写真を送って、空の背景を一度に生成します。 その後、結果を編集することなく、将来のバーチャル試着のためにそれを再利用します。</string>
     <string name="background_keep_notice">元の写真を保存します。 バーチャル試着 で使用するときにのみ AI プロバイダに行きます。</string>
-    <string name="pose_rear_turn">バックビューターン参照</string>
-    <string name="pose_rear_turn_hint">視野角だけが変化します。 同じ手と足をキープしてください。 バックビューは既にオンになっているので、それを反転する必要はありません。 奥行きはまだ単一の写真から劣っている必要があります。</string>
     <string name="background_extraction">背景抽出</string>
     <string name="background_retry_extract">再試行抽出</string>
     <string name="edit_outfit">編集衣料</string>

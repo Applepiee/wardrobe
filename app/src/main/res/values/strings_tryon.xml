@@ -2,7 +2,7 @@
 <resources>
     <!-- 模特列表 -->
     <string name="body_list_title">Models</string>
-    <string name="body_list_hint">AI try-on uses full-length front, side, and back base images. Choose a preset to generate a model or upload your own photo and have AI generate a clean full-length reference.</string>
+    <string name="body_list_hint">AI try-on starts from a full-length front image of a model. Generate one from a preset, or upload your own photo and let AI turn it into a clean full-length image.</string>
     <string name="body_add">Add model</string>
     <string name="body_empty_title">No models yet</string>
     <string name="body_empty_message">Add a preset model or upload a photo of yourself.</string>
@@ -13,7 +13,7 @@
     <string name="body_delete_message">The model’s images will be removed. Existing try-on results will be kept.</string>
     <string name="body_no_image">No model images</string>
     <string name="body_add_presets">Preset model</string>
-    <string name="body_add_presets_hint">AI generates a head-and-shoulders portrait and front, side, and back views from the selected body and appearance in one request.</string>
+    <string name="body_add_presets_hint">AI draws a full-length front image and a face reference from the selected body and appearance in one request.</string>
     <string name="body_add_custom">Custom model</string>
     <string name="body_add_custom_desc">Upload your own photo for a clean full-length reference or generate a model from your measurements and appearance.</string>
 
@@ -45,10 +45,10 @@
     <string name="body_appearance">Appearance description</string>
     <string name="body_appearance_hint">Age, hairstyle, skin tone, overall look, and other details for AI generation. Default: %1$s</string>
     <string name="body_section_images">Model images</string>
-    <string name="body_images_hint">These three views serve as try-on references. AI generates them and a head-and-shoulders portrait in one request (usually 20–90 seconds). Provider charges apply. Generation continues in the background.</string>
+    <string name="body_images_hint">Try-ons start from this front image. AI draws it together with a face reference in one request, usually in 20–90 seconds. Your AI provider charges for this. Generation continues in the background.</string>
     <string name="body_generate_all">Generate model with AI</string>
     <string name="body_head_title">Face reference</string>
-    <string name="body_head_desc">A head-and-shoulders portrait generated alongside the three views. It helps preserve facial detail and likeness in try-on images.</string>
+    <string name="body_head_desc">A head-and-shoulders portrait, drawn together with the front image. It helps keep the face recognizable in try-ons.</string>
     <string name="body_section_look">Appearance</string>
     <string name="body_look_hint">These settings control makeup, expression, and lighting. Try-ons use them by default, with optional overrides. Regenerate the model to update its images.</string>
     <string name="look_makeup">Makeup</string>
@@ -58,12 +58,12 @@
     <string name="body_generate_from_photo">Generate from my photo</string>
     <string name="body_photo_title">How should this photo be used?</string>
     <string name="body_photo_cleanup">Generate a clean full-length model with AI (recommended)</string>
-    <string name="body_photo_cleanup_desc">Keep the face and body shape, using a standard stance, basic clothing, and a plain background. Generate a portrait and three views together.</string>
-    <string name="body_photo_direct">Use as the front base image</string>
-    <string name="body_photo_direct_desc">Use a full-length front photo with a plain background. AI generates only the side and back views.</string>
+    <string name="body_photo_cleanup_desc">Keeps the face and body shape, with a standard stance, basic clothing and a plain background.</string>
+    <string name="body_photo_direct">Use the photo as it is (no AI)</string>
+    <string name="body_photo_direct_desc">Works best with a full-length front photo with a plain background.</string>
     <string name="body_view_replace">Replace with a photo (no AI)</string>
     <string name="body_view_clear">Clear</string>
-    <string name="body_need_image_provider">Add an image generation service before generating models or try-ons, such as Doubao Seedream, Qwen Image, or Gemini.</string>
+    <string name="body_need_image_provider">Add an image generation service before generating models or try-ons, such as OpenAI Images.</string>
     <string name="body_add_image_provider">Add service</string>
     <string name="body_generation_started">Generation started. You can leave this screen.</string>
     <string name="body_busy">This model is being generated. Please wait.</string>
@@ -94,7 +94,7 @@
     <string name="pose_default">Default</string>
     <string name="pose_from_photo">Create from a photo</string>
     <string name="pose_hint_default">The default uses the model’s original stance. Touch and hold a pose to preview it, or create your own template from a photo.</string>
-    <string name="pose_hint_selected">Use the “%1$s” pose. Each view uses its matching skeleton, with side and back views inferred from the pose.</string>
+    <string name="pose_hint_selected">Uses the “%1$s” pose.</string>
     <string name="pose_use">Use this pose</string>
     <string name="pose_custom_title">My pose</string>
     <string name="pose_name">Name</string>
@@ -109,23 +109,17 @@
     <string name="pose_mirror">Flip horizontally</string>
     <string name="pose_mirror_hint">Mirror selfies and front-camera photos can be reversed. Flip the photo before saving if needed.</string>
     <string name="pose_saved">Pose saved and selected for this try-on</string>
-    <string name="tryon_views">Views to generate</string>
     <string name="tryon_note">Additional instructions (optional)</string>
     <string name="tryon_note_placeholder">e.g. Button up the coat or tuck the shirt into the trousers</string>
     <string name="tryon_generate">Generate try-on</string>
-    <string name="tryon_generate_cost">Image requests: %1$d · Estimated time: %2$d–%3$d seconds</string>
+    <string name="tryon_generate_cost">One front-view image · about %1$s plus the input photos · usually 20–80 seconds</string>
     <string name="tryon_look">Makeup and expression</string>
     <string name="tryon_look_follow">Use model settings</string>
     <string name="tryon_look_follow_value">Use model settings · %1$s</string>
     <string name="tryon_look_hint">Changes apply only to this try-on. Other appearance settings come from the model.</string>
     <string name="tryon_look_reset">Use all model settings</string>
-    <string name="tryon_together">Generate together in one image</string>
-    <string name="tryon_together_desc">The selected views are generated together and cropped. This keeps poses and garment details consistent in one request, with lower resolution per view.</string>
-    <string name="tryon_together_sets">This service supports image sets. The selected views are generated in one request to keep poses and garment details consistent.</string>
-    <string name="tryon_generate_cost_set">Images in one request: %1$d · Estimated time: %2$d–%3$d seconds</string>
     <string name="tryon_need_model_image">The selected model has no images yet</string>
     <string name="tryon_need_garment">Select at least one garment</string>
-    <string name="tryon_need_view">Select at least one view</string>
     <string name="tryon_busy">An identical try-on is already queued or running</string>
     <string name="body_job_queued">Queued. Image tasks run in order.</string>
     <string name="tryon_queued">Added to the queue. Generation starts after earlier tasks finish.</string>
@@ -134,13 +128,11 @@
     <string name="tryon_other_tasks">Other image tasks: %1$d · View background tasks ›</string>
     <string name="tryon_progress_running">Generating your try-on</string>
     <string name="tryon_progress_done">Generation complete</string>
-    <string name="tryon_progress_partial">Some views could not be generated</string>
     <string name="tryon_progress_failed">Generation failed</string>
     <string name="tryon_step_pending">Waiting</string>
     <string name="tryon_step_running">Generating…</string>
     <string name="tryon_step_done">Complete</string>
     <string name="tryon_view_result">View result</string>
-    <string name="tryon_retry_failed">Retry failed views (%1$d)</string>
     <string name="tryon_history">Try-on history</string>
     <string name="tryon_history_empty">Generated try-on images appear here</string>
 
@@ -149,7 +141,7 @@
     <string name="outfit_share">Share</string>
     <string name="outfit_share_title">Share try-on result</string>
     <string name="outfit_save">Save to photos</string>
-    <string name="outfit_saved">Saved to Pictures/小衣柜</string>
+    <string name="outfit_saved">Saved to Pictures/Wardrobe</string>
     <string name="outfit_save_failed">Could not save: %1$s</string>
     <string name="outfit_save_unsupported">On this Android version, use Share to save images</string>
     <string name="outfit_delete_title">Delete this try-on?</string>
@@ -164,7 +156,9 @@
     <string name="outfit_not_found">Try-on not found</string>
     <string name="outfit_model_deleted">(deleted)</string>
     <string name="pose_source_photo">Pose source photo</string>
-    <string name="pose_photo_reference_hint">Try-on uses the source pose photo and locally calculated back-view geometry. Facial appearance and garments come from the model and items you select.</string>
-    <string name="pose_legacy_hint">Older poses store only joint positions. Side and back views are estimated. Recreate the pose from the original photo if needed to preserve gestures and knee bends.</string>
+    <string name="pose_photo_reference_hint">The try-on follows this photo for the pose only. Face and clothes come from the model and the items you select.</string>
+    <string name="pose_legacy_hint">This older pose stores only joint positions. Create it again from the original photo to keep gestures and knee bends.</string>
     <string name="tryon_selection_changed">Some pieces have changed or are no longer available. Review the selected garments before trying on again.</string>
+    <string name="tryon_options">Finishing touches</string>
+    <string name="tryon_generate_time">One front-view image · usually 20–80 seconds</string>
 </resources>

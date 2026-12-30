@@ -7,59 +7,29 @@ import kotlin.math.min
 import kotlin.math.roundToInt
 
 /**
- * 模特设定图的切分（纯 Kotlin，便于在 JVM 上测试）。
+ * Cuts a model reference sheet apart (pure Kotlin, so it can be tested on the JVM).
  *
- * 生成模特时一次调用画出一张横版设定图：从左到右四个等宽的列，依次是头肩特写、正面全身、侧面全身、背面全身，纯色背景。
- * 同一次生成画出的几个视角天然是同一个人、同一身衣服（多视图设定图 turnaround sheet 的做法），
- * 不再由正面形象逐个改出侧面、背面，每个视角都只经过一代生成。这里把它切成单独的图：
- * 1. 背景色取画面边缘的中位数；在缩小的副本上标出与背景色差异明显的像素（前景）；
- * 2. 统计每一列的前景像素数，在四等分线附近找没有前景的空隙作为切线（贯穿上下的细分隔线当作背景）；
- *    空隙不明显时，四等分线本身落在空白处也可以用；切线穿过人物时放弃；
- * 3. 全身的三个视角保持同样的缩放：取整列的全部高度，左右按边缘像素延伸补成 3:4，以人物外接框的中心为画面中心
- *    （模型画的人常偏在列的一侧，按列居中时正面人物偏左约 5%，试穿图随底图一起偏）。延伸只从人物外接框外侧留一点边开始：
- *    特写画得很宽时，浅灰 T 恤与背景太接近、不算前景，切线会落在 T 恤上，从列边缘延伸会把它拉成横条纹；
- *    头肩特写裁到人物范围（留边）后同样补成 3:4。
- *
- * 多视角试穿图（[splitViews]）用同样的办法切开：几个视角在同一张图里一起画出来，穿法、动作和光线共享上下文，
- * 每个视角仍只比模特形象多一代生成。
+ * Creating a model draws one landscape sheet with two equal columns on a plain background: a head-and-shoulders close-up
+ * and the full body from the front. Both come from the same generation, so they show the same person in the same outfit.
+ * 1. The background color is the median of the image edges; pixels that clearly differ from it are foreground.
+ * 2. The cut goes through the widest empty gap near the middle (thin divider lines count as background). Without a clear
+ *    gap, the middle itself also works if it is empty; when the cut would go through the person, splitting fails.
+ * 3. The full-body view keeps the whole height and is padded to 3:4 by extending edge pixels, centered on the person,
+ *    because models often draw the person off-center. The close-up is cropped to the person with a margin, also in 3:4.
  */
 object ModelSheet {
 
-    /** 切好的四张图；[evenly] 为 true 表示没找到明显的空隙，按四等分切开（切线处仍是空白） */
-    class Split(val head: Image, val front: Image, val side: Image, val back: Image, val evenly: Boolean)
+    /** [evenly] is true when there was no clear gap and the sheet was cut in half (the cut line is still empty) */
+    class Split(val head: Image, val front: Image, val evenly: Boolean)
 
-    /** 切分设定图；不像四列人物（列数不对、切线穿过人物、某一列没有完整的人）时返回 null */
+    /** Returns null when the image is not a two-column sheet: a cut through the person, or a column without a complete person */
     fun split(sheet: Image): Split? {
         val columns = columns(sheet, PANELS) ?: return null
-        // 全身的三列人物要占到画面高度的一半以上
-        if (columns.boxes.drop(1).any { it.bottom - it.top < columns.smallHeight * MIN_FIGURE_HEIGHT }) return null
-        val bodies = columns.panels.drop(1).zip(columns.boxes.drop(1)).map { (cols, box) -> bodyPanel(sheet, cols, box, columns.scale) }
+        val body = columns.boxes[1]
+        // The full body has to take up at least half of the height
+        if (body.bottom - body.top < columns.smallHeight * MIN_FIGURE_HEIGHT) return null
         val head = headPanel(sheet, columns.panels[0], columns.boxes[0], columns.smallHeight.toFloat() / sheet.height, columns.scale)
-        return Split(head, bodies[0], bodies[1], bodies[2], columns.evenly)
-    }
-
-    /**
-     * 切开多视角试穿图：[count] 个等宽的列，每列一个全身人物，从左到右与请求的视角顺序一致。
-     * 每张补成 3:4、人物居中；切线穿过人物、某一列没有完整的人时返回 null
-     */
-    fun splitViews(sheet: Image, count: Int, preserveScene: Boolean = false): List<Image>? {
-        require(count >= 2) { "count must be >= 2" }
-        if (preserveScene) {
-            // 复杂场景无法用“与灰底不同的像素”定位人物。按明确约定的等宽分栏切图，保留场景像素，不补边或重心裁剪。
-            val panelAspect = sheet.width.toFloat() / count / sheet.height
-            if (panelAspect !in 0.60f..0.90f || sheet.width < count * 64) return null
-            return (0 until count).map { i ->
-                val left = sheet.width * i / count
-                val right = sheet.width * (i + 1) / count
-                val width = right - left
-                val pixels = IntArray(width * sheet.height)
-                for (y in 0 until sheet.height) sheet.pixels.copyInto(pixels, y * width, y * sheet.width + left, y * sheet.width + right)
-                Image(pixels, width, sheet.height)
-            }
-        }
-        val columns = columns(sheet, count) ?: return null
-        if (columns.boxes.any { it.bottom - it.top < columns.smallHeight * MIN_FIGURE_HEIGHT }) return null
-        return columns.panels.zip(columns.boxes).map { (cols, box) -> bodyPanel(sheet, cols, box, columns.scale) }
+        return Split(head, bodyPanel(sheet, columns.panels[1], body, columns.scale), columns.evenly)
     }
 
     /** 各列在原图中的范围、列中人物在缩小图中的外接框，以及缩小图到原图的比例 */
@@ -81,41 +51,19 @@ object ModelSheet {
         return Columns(panels, boxes, scale, small.height, cuts.second)
     }
 
-    /** 全身视角：取整列高度补成 3:4。列比 3:4 宽时以人物为中心取 3:4；窄时整列都取、左右延伸，延伸后人物在画面正中 */
+    /** 全身视角：取整列高度补成 3:4。以人物为中心取 3:4；会超出这一列时（列太窄，或人物太靠边）只取人物附近、左右延伸，延伸后人物在画面正中 */
     private fun bodyPanel(sheet: Image, cols: IntRange, box: Box, scale: Float): Image {
         val w = sheet.height * 3 / 4
         val center = ((box.left + box.right) / 2f * scale).roundToInt().coerceIn(cols.first, cols.last + 1)
-        return if (cols.count() > w) {
-            val x0 = (center - w / 2).coerceIn(cols.first, cols.last + 1 - w)
-            padToPortrait(sheet, x0, x0 + w, 0, sheet.height)
+        val left = center - w / 2
+        return if (left >= cols.first && left + w <= cols.last + 1) {
+            padToPortrait(sheet, left, left + w, 0, sheet.height)
         } else {
             val margin = (sheet.height * BODY_MARGIN).roundToInt()
             val x0 = max(cols.first, (box.left * scale).roundToInt() - margin)
             val x1 = min(cols.last + 1, (box.right * scale).roundToInt() + margin)
             padToPortrait(sheet, x0, x1, 0, sheet.height, center)
         }
-    }
-
-    /** 左右翻转（侧面画成面朝右时改成约定的面朝画面左侧） */
-    fun mirror(image: Image): Image {
-        val w = image.width
-        return Image(IntArray(image.pixels.size) { k -> image.pixels[(k / w) * w + (w - 1 - k % w)] }, w, image.height)
-    }
-
-    /**
-     * 侧面人物是否面朝画面右侧（约定面朝左侧，模型偶尔画反，翻转即可）：鼻尖在耳朵右边即面朝右。
-     * [landmarks] 为姿态检测的 BlazePose 关键点；鼻子、耳朵或肩膀不够可信，或鼻尖与耳朵几乎重合（不像侧脸）时返回 null，不处理。
-     */
-    fun facesRight(landmarks: List<PoseFitter.Landmark?>): Boolean? {
-        fun point(index: Int) = landmarks.getOrNull(index)?.takeIf { it.confidence >= PoseFitter.DEFAULT_MIN_CONFIDENCE }
-        val nose = point(NOSE) ?: return null
-        val ears = listOfNotNull(point(LEFT_EAR), point(RIGHT_EAR)).ifEmpty { return null }
-        val shoulders = listOfNotNull(point(LEFT_SHOULDER), point(RIGHT_SHOULDER)).ifEmpty { return null }
-        // 头部尺度：鼻尖到肩膀的竖直距离；侧脸的鼻尖比耳朵靠前约这个距离的一半
-        val scale = abs(shoulders.map { it.y }.average().toFloat() - nose.y)
-        val dx = nose.x - ears.map { it.x }.average().toFloat()
-        if (scale <= 0f || abs(dx) < scale * MIN_PROFILE_OFFSET) return null
-        return dx > 0
     }
 
     /** 背景色：上边缘与左右边缘上半部分像素的各通道中位数（下边缘常有地面阴影） */
@@ -296,18 +244,8 @@ object ModelSheet {
         return padToPortrait(image, x0, x0 + w, y0, y0 + h)
     }
 
-    /** 设定图的列数：头肩特写、正面、侧面、背面 */
-    const val PANELS = 4
-
-    /** BlazePose 关键点下标 */
-    private const val NOSE = 0
-    private const val LEFT_EAR = 7
-    private const val RIGHT_EAR = 8
-    private const val LEFT_SHOULDER = 11
-    private const val RIGHT_SHOULDER = 12
-
-    /** 鼻尖与耳朵的横向距离至少为头部尺度的这个比例才算侧脸 */
-    private const val MIN_PROFILE_OFFSET = 0.15f
+    /** Columns of the sheet: close-up and front view */
+    const val PANELS = 2
 
     /** 分析用的缩小宽度 */
     private const val ANALYSIS_WIDTH = 640

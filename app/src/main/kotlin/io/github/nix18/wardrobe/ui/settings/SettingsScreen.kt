@@ -1,5 +1,7 @@
 package io.github.nix18.wardrobe.ui.settings
 
+import io.github.nix18.wardrobe.ui.navigation.UsageRoute
+import io.github.nix18.wardrobe.data.catalog.CatalogGenerator
 import io.github.nix18.wardrobe.ui.components.localizedLabel
 import android.os.Build
 import androidx.annotation.DrawableRes
@@ -57,6 +59,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -155,6 +158,7 @@ class SettingsViewModel @Inject constructor(
     tryOn: TryOnGenerator,
     models: ModelImageGenerator,
     backgrounds: BackgroundGenerator,
+    catalog: CatalogGenerator,
     garments: GarmentRepository,
     outfits: OutfitRepository,
     private val wardrobeRequests: WardrobeRequests,
@@ -166,7 +170,7 @@ class SettingsViewModel @Inject constructor(
     val availableUpdate: StateFlow<ReleaseUpdateInfo?> = updateManager.availableUpdate
     val updatePromptVisible: StateFlow<Boolean> = updateManager.promptVisible
 
-    private val allImageCounts = combine(tryOn.jobs, models.jobs, backgrounds.jobs) { a, b, c -> a.size + b.size + c.size }
+    private val allImageCounts = combine(tryOn.jobs, models.jobs, backgrounds.jobs, catalog.jobs) { a, b, c, d -> a.size + b.size + c.size + d.size }
     private val extras = combine(
         analysisTasks.tasks,
         allImageCounts,
@@ -372,6 +376,13 @@ internal fun MeContent(state: SettingsOverview, actions: MeActions, language: Ap
                     else stringResource(R.string.settings_ai_providers_summary, state.providerCount, state.defaultProviderName ?: ""),
                     icon = R.drawable.ic_ai,
                     onClick = { onNavigate(AiProvidersRoute) },
+                )
+                GroupDivider()
+                SettingsItem(
+                    title = stringResource(R.string.usage_title),
+                    subtitle = stringResource(R.string.usage_summary),
+                    icon = R.drawable.ic_list,
+                    onClick = { onNavigate(UsageRoute) },
                 )
                 GroupDivider()
                 SettingsItem(
@@ -743,7 +754,7 @@ private fun Shortcut(
             AppIcon(icon, null, tint = badgeFg, size = 21.dp)
         }
         Spacer(Modifier.height(8.dp))
-        Text(title, style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(title, style = MaterialTheme.typography.labelMedium, textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis)
         Spacer(Modifier.height(1.dp))
         Text(
             subtitle,

@@ -150,4 +150,5 @@
     <string name="builtin_loc_shoe_cabinet">Shoe cabinet</string>
     <string name="builtin_loc_storage_box">Storage box</string>
     <string name="builtin_loc_off_season">Off-season storage</string>
+    <string name="ai_task_catalog">Catalog thumbnails</string>
 </resources>

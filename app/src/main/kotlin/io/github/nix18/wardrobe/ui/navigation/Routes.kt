@@ -7,7 +7,7 @@ import kotlinx.serialization.Serializable
  * 参数尽量只传 id，具体数据由目标页的 ViewModel 从仓库读取。
  */
 
-// 底部导航的四个顶级页面
+// 底部导航的五个顶级页面
 @Serializable data object WardrobeRoute
 
 /** 搜索页；[tab] 为 1 时直接打开“以图查重”（抽屉、“我的”页的入口） */
@@ -19,6 +19,9 @@ import kotlinx.serialization.Serializable
  * @param outfitId 从试穿记录“重新试穿”时，预选该记录的模特与衣物
  */
 @Serializable data class TryOnRoute(val garmentId: String? = null, val outfitId: String? = null, val partId: String? = null)
+
+/** What to buy: AI suggestions based on the closet */
+@Serializable data object ShoppingRoute
 
 @Serializable data object SettingsRoute
 
@@ -59,6 +62,9 @@ import kotlinx.serialization.Serializable
 @Serializable data object SyncSettingsRoute
 
 @Serializable data object AiLogRoute
+
+/** Cost of the AI calls, and the image models */
+@Serializable data object UsageRoute
 
 /**
  * 后台任务（识图打标、生图）。

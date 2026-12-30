@@ -1,11 +1,13 @@
 package io.github.nix18.wardrobe.ui.components
 
+import android.content.res.Resources
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -34,6 +36,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.TopAppBarScrollBehavior
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -43,6 +46,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -54,13 +58,18 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import io.github.nix18.wardrobe.R
 import io.github.nix18.wardrobe.ui.components.atelier.TactilePreset
 import io.github.nix18.wardrobe.ui.components.atelier.atelierFrame
 import io.github.nix18.wardrobe.ui.components.atelier.tactileClickable
 import io.github.nix18.wardrobe.ui.components.atelier.tactilePress
 import io.github.nix18.wardrobe.ui.theme.extraColors
+import java.text.DateFormat
+import java.text.NumberFormat
+import java.text.SimpleDateFormat
+import java.util.Currency
+import java.util.Date
+import java.util.Locale
 
 /** 资源图标的简写 */
 @Composable
@@ -503,3 +512,42 @@ fun NoticeCard(
 }
 
 val ScreenContentPadding = PaddingValues(bottom = 96.dp)
+
+/** Follows the language chosen in the app, which can differ from the one of the device */
+@Composable
+@ReadOnlyComposable
+fun appLocale(): Locale = LocalConfiguration.current.locales[0] ?: Locale.getDefault()
+
+@Composable
+fun formatDate(at: Long): String {
+    val locale = appLocale()
+    return remember(at, locale) { DateFormat.getDateInstance(DateFormat.MEDIUM, locale).format(Date(at)) }
+}
+
+@Composable
+fun formatDateTime(at: Long): String {
+    val locale = appLocale()
+    return remember(at, locale) { DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT, locale).format(Date(at)) }
+}
+
+/** Without the year, for tight places */
+@Composable
+fun formatShortDateTime(at: Long): String {
+    val locale = appLocale()
+    return remember(at, locale) { SimpleDateFormat(android.text.format.DateFormat.getBestDateTimePattern(locale, "MMMdjm"), locale).format(Date(at)) }
+}
+
+/** An amount with the currency of the device's region (the app language may have no region) */
+fun formatPrice(amount: Double): String {
+    val region = Resources.getSystem().configuration.locales[0]?.country.orEmpty()
+    val symbol = runCatching { Currency.getInstance(Locale("", region)) }.getOrNull()?.symbol.orEmpty()
+    return symbol + NumberFormat.getNumberInstance().format(amount)
+}
+
+/** Dollars of an AI call: small amounts keep enough decimals to compare them */
+fun formatUsd(amount: Double): String = when {
+    amount == 0.0 -> "$0.00"
+    amount < 0.0005 -> "<$0.001"
+    amount < 0.1 -> "$" + String.format(Locale.US, "%.3f", amount)
+    else -> "$" + String.format(Locale.US, "%.2f", amount)
+}

@@ -2,7 +2,6 @@
 <resources>
     <!-- 模特列表 -->
     <string name="body_list_title">模特</string>
-    <string name="body_list_hint">AI 试穿以模特的正面、侧面、背面全身照为底图。可以选用预置模特由 AI 生成形象，也可以上传自己的照片，由 AI 生成干净的全身形象。</string>
     <string name="body_add">添加模特</string>
     <string name="body_empty_title">还没有模特</string>
     <string name="body_empty_message">添加一个预置模特，或上传自己的照片</string>
@@ -13,7 +12,6 @@
     <string name="body_delete_message">模特的形象图会一起删除，已生成的试穿记录不受影响。</string>
     <string name="body_no_image">未生成形象</string>
     <string name="body_add_presets">预置模特</string>
-    <string name="body_add_presets_hint">选用后由 AI 按身材与外貌一次生成头肩特写与正面、侧面、背面形象（1 次生图）</string>
     <string name="body_add_custom">自定义模特</string>
     <string name="body_add_custom_desc">上传自己的照片由 AI 生成干净的全身形象，或填写身材与外貌后生成</string>
 
@@ -45,10 +43,8 @@
     <string name="body_appearance">外貌描述</string>
     <string name="body_appearance_hint">年龄、发型、肤色、气质等，用于 AI 生成形象。留空时使用：%1$s</string>
     <string name="body_section_images">模特形象</string>
-    <string name="body_images_hint">试穿时以这三张图为底图。AI 一次画出头肩特写与三个视角（1 次生图，通常需要 20～90 秒），按服务商价格计费；生成在后台进行，可以离开此页面。</string>
     <string name="body_generate_all">AI 生成形象</string>
     <string name="body_head_title">长相参考</string>
-    <string name="body_head_desc">与三个视角一起生成的头肩特写，试穿时随图发送，脸更清晰、更像本人</string>
     <string name="body_section_look">外观风格</string>
     <string name="body_look_hint">生成形象时按这里画妆容、表情与光线，试穿时默认沿用，也可以在试穿页临时调整。修改后需重新生成形象，形象图才会变化。</string>
     <string name="look_makeup">妆容</string>
@@ -58,12 +54,8 @@
     <string name="body_generate_from_photo">用我的照片生成</string>
     <string name="body_photo_title">如何使用这张照片？</string>
     <string name="body_photo_cleanup">AI 生成干净的全身形象（推荐）</string>
-    <string name="body_photo_cleanup_desc">保留长相与身材，统一为标准站姿、基础衣着和纯色背景，一次生成特写与三个视角</string>
-    <string name="body_photo_direct">直接作为正面底图</string>
-    <string name="body_photo_direct_desc">适合已经是正面全身、背景简洁的照片；AI 只生成侧面与背面</string>
     <string name="body_view_replace">用照片替换（不经 AI）</string>
     <string name="body_view_clear">清除</string>
-    <string name="body_need_image_provider">还没有配置图像生成服务。生成模特形象和 AI 试穿需要先添加一个（如豆包 Seedream、通义千问图像、Gemini）。</string>
     <string name="body_add_image_provider">去添加</string>
     <string name="body_generation_started">已开始生成，可以离开此页面</string>
     <string name="body_busy">该模特正在生成中，请稍候</string>
@@ -94,7 +86,6 @@
     <string name="pose_default">默认</string>
     <string name="pose_from_photo">从照片生成</string>
     <string name="pose_hint_default">默认保持模特形象图的站姿。长按动作可以查看大图；也可以用照片生成自己的动作模板。</string>
-    <string name="pose_hint_selected">按“%1$s”摆姿势：每个视角分别参考该视角的骨骼（侧面、背面由动作推算）。</string>
     <string name="pose_use">使用这个动作</string>
     <string name="pose_custom_title">我的动作</string>
     <string name="pose_name">名称</string>
@@ -109,23 +100,16 @@
     <string name="pose_mirror">左右翻转</string>
     <string name="pose_mirror_hint">镜子自拍或前置摄像头拍的照片左右可能是反的，可以翻转后再保存</string>
     <string name="pose_saved">已保存动作模板，并选为本次试穿的动作</string>
-    <string name="tryon_views">生成视角</string>
     <string name="tryon_note">补充要求（可选）</string>
     <string name="tryon_note_placeholder">例如：外套扣上穿、上衣塞进裤子里</string>
     <string name="tryon_generate">生成试穿</string>
-    <string name="tryon_generate_cost">将调用图像模型 %1$d 次，约需 %2$d～%3$d 秒</string>
     <string name="tryon_look">妆容与表情</string>
     <string name="tryon_look_follow">跟随模特</string>
     <string name="tryon_look_follow_value">跟随模特 · %1$s</string>
     <string name="tryon_look_hint">只影响这次试穿，不修改模特；没有调整的项沿用模特的外观风格。</string>
     <string name="tryon_look_reset">全部跟随模特</string>
-    <string name="tryon_together">一张图同时生成</string>
-    <string name="tryon_together_desc">选中的视角画在同一张图里再切开，穿法和动作更一致，只调用 1 次图像模型；每个视角的清晰度会降低</string>
-    <string name="tryon_together_sets">当前图像服务支持组图：选中的视角在一次请求里一起生成，穿法和动作保持一致</string>
-    <string name="tryon_generate_cost_set">将一次生成 %1$d 张图，约需 %2$d～%3$d 秒</string>
     <string name="tryon_need_model_image">所选模特还没有形象图</string>
     <string name="tryon_need_garment">至少选择一件衣物</string>
-    <string name="tryon_need_view">至少选择一个视角</string>
     <string name="tryon_busy">相同的试穿已在排队或生成中</string>
     <string name="body_job_queued">排队中：生图任务依次执行，前面的任务完成后开始</string>
     <string name="tryon_queued">已加入生图队列，前面的任务完成后开始生成</string>
@@ -134,13 +118,11 @@
     <string name="tryon_other_tasks">另有 %1$d 个生图任务，查看后台任务 ›</string>
     <string name="tryon_progress_running">正在生成试穿效果</string>
     <string name="tryon_progress_done">生成完成</string>
-    <string name="tryon_progress_partial">部分视角生成失败</string>
     <string name="tryon_progress_failed">生成失败</string>
     <string name="tryon_step_pending">等待中</string>
     <string name="tryon_step_running">生成中…</string>
     <string name="tryon_step_done">完成</string>
     <string name="tryon_view_result">查看结果</string>
-    <string name="tryon_retry_failed">重试失败的 %1$d 个视角</string>
     <string name="tryon_history">试穿记录</string>
     <string name="tryon_history_empty">生成的试穿效果会保存在这里</string>
 
@@ -149,7 +131,7 @@
     <string name="outfit_share">分享</string>
     <string name="outfit_share_title">分享试穿效果</string>
     <string name="outfit_save">保存到相册</string>
-    <string name="outfit_saved">已保存到相册 Pictures/小衣柜</string>
+    <string name="outfit_saved">已保存到相册 Pictures/Wardrobe</string>
     <string name="outfit_save_failed">保存失败：%1$s</string>
     <string name="outfit_save_unsupported">当前系统版本请通过“分享”保存图片</string>
     <string name="outfit_delete_title">删除这条试穿记录？</string>
@@ -164,7 +146,5 @@
     <string name="outfit_not_found">试穿记录不存在或已删除</string>
     <string name="outfit_model_deleted">（已删除）</string>
     <string name="pose_source_photo">动作来源照片</string>
-    <string name="pose_photo_reference_hint">试穿参考动作原图及本地计算的背面几何；长相和衣物使用选定的模特与单品。</string>
-    <string name="pose_legacy_hint">旧动作仅保存了关节，侧面和背面为估算。若与原图不符，请从原照片重新创建，保留手势和屈膝细节。</string>
     <string name="tryon_selection_changed">部分单品已修改、停用或移除，请核对所选衣物后再试穿</string>
 </resources>

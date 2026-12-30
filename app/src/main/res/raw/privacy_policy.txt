@@ -19,7 +19,7 @@ The app stores this information on your device. Uninstalling it deletes all loca
 
 ## 2. When information leaves your device
 
-- AI services: When you tag garments, interpret a query, check duplicates, extract a background, or generate a model or try-on image, relevant photos, text, and measurements go to the AI provider you configured. Its privacy policy governs processing. The developer cannot access this data. Use photos of yourself or obtain permission from the people shown.
+- AI services: When you tag garments, interpret a query, check duplicates, extract a background, translate items, ask for outfit or shopping suggestions, or generate a catalog thumbnail, model or try-on image, relevant photos, text, and measurements go to the AI provider you configured. Its privacy policy governs processing. The developer cannot access this data. Use photos of yourself or obtain permission from the people shown.
 - Cloud sync: If you enable it, garment records, models, try-on history, and photos upload to your configured WebDAV or FTP server or to the app-specific folder in your Google Drive.
 
 ## 3. Third-party components

@@ -12,6 +12,8 @@ import io.github.nix18.wardrobe.core.model.GarmentAnalysis
 import io.github.nix18.wardrobe.core.model.QueryInterpretation
 import io.github.nix18.wardrobe.core.model.TagDimension
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
 import okhttp3.OkHttpClient
 
 /** 发送给模型的图片（已在应用层缩放、压缩） */
@@ -38,9 +40,10 @@ class GarmentAiService(
     private val httpClient: OkHttpClient,
     private val prompts: PromptResolver,
     private val logger: AiLogger = AiLogger.NONE,
+    private val usage: UsageSink = UsageSink.NONE,
 ) {
 
-    fun client(config: AiProviderConfig): AiClient = AiClient(config, httpClient, logger)
+    fun client(config: AiProviderConfig, feature: AiFeature = AiFeature.TEST): AiClient = AiClient(config, httpClient, logger, usage = usage, feature = feature)
 
     suspend fun analyze(
         config: AiProviderConfig,
@@ -51,7 +54,7 @@ class GarmentAiService(
         if (!config.supportsVision) {
             throw AiException(
                 AiException.Kind.UNSUPPORTED,
-                "“${config.name}”未开启图片输入。请在服务配置中开启，或在“任务分配”里为识图打标指定支持图片的模型",
+                "“${config.name}” has image input turned off. Turn it on in the service settings, or choose a model that can read images under “Task assignment”",
             )
         }
         val template = prompts.resolve(config.effectiveFamily, AiTask.ANALYZE)
@@ -66,7 +69,7 @@ class GarmentAiService(
             ),
             jsonMode = true,
         )
-        val parsed = AnalysisParser.parseAnalysis(completeJson(config, request), image.width, image.height)
+        val parsed = AnalysisParser.parseAnalysis(completeJson(config, request, AiFeature.TAGGING), image.width, image.height)
         return parsed.copy(
             categories = parsed.categories.mapNotNull { matchOption(it, context.categories) }.distinct(),
             styles = resolveStyles(parsed.styles, parsed.tags[TagDimension.STYLE], context.styles),
@@ -81,12 +84,12 @@ class GarmentAiService(
         val parts = buildList {
             add(ContentPart.Text(TemplateRenderer.render(template.user, vars)))
             if (withImages) {
-                add(ContentPart.Text("图A（Image A）："))
+                add(ContentPart.Text("Image A:"))
                 add(ContentPart.Image(a.image!!.bytes, a.image.mimeType))
-                add(ContentPart.Text("图B（Image B）："))
+                add(ContentPart.Text("Image B:"))
                 add(ContentPart.Image(b.image!!.bytes, b.image.mimeType))
             } else {
-                add(ContentPart.Text("（本次没有附带图片，请仅根据文字信息判断，并相应降低 confidence。）"))
+                add(ContentPart.Text("(No images are attached this time. Judge from the text only and lower the confidence accordingly.)"))
             }
         }
         val request = ChatRequest(
@@ -94,7 +97,7 @@ class GarmentAiService(
             messages = listOf(ChatMessage(ChatMessage.Role.USER, parts)),
             jsonMode = true,
         )
-        val verdict = AnalysisParser.parseVerdict(completeJson(config, request))
+        val verdict = AnalysisParser.parseVerdict(completeJson(config, request, AiFeature.DUPLICATE_CHECK))
         // 纯文本比对的可信度上限
         return if (withImages) verdict else verdict.copy(confidence = verdict.confidence.coerceAtMost(0.6f))
     }
@@ -107,7 +110,7 @@ class GarmentAiService(
             messages = listOf(ChatMessage.user(TemplateRenderer.render(template.user, vars))),
             jsonMode = true,
         )
-        val parsed = AnalysisParser.parseQuery(completeJson(config, request))
+        val parsed = AnalysisParser.parseQuery(completeJson(config, request, AiFeature.SEARCH))
         return parsed.copy(
             category = matchOption(parsed.category, context.categories),
             styles = parsed.styles.flatMap { StyleGuide.match(it, context.styles) }.distinct(),
@@ -122,7 +125,7 @@ class GarmentAiService(
         items: List<ClosetStylistItem>,
         wish: String,
         pinnedIds: List<String> = emptyList(),
-        languageTag: String = "zh-CN",
+        languageTag: String = "en",
     ): List<AiOutfitProposal> {
         if (items.isEmpty()) return emptyList()
         val pinnedSet = pinnedIds.toSet()
@@ -141,8 +144,39 @@ class GarmentAiService(
             ),
             jsonMode = true,
         )
-        val json = completeJson(config, request)
+        val json = completeJson(config, request, AiFeature.OUTFIT_IDEAS)
         return OutfitInspirationStylist.parseProposals(json, validIds)
+    }
+
+    /** Types of clothing worth buying that go with what is in the closet; [avoid] lists earlier suggestions */
+    suspend fun suggestPurchases(
+        config: AiProviderConfig,
+        items: List<ClosetStylistItem>,
+        wish: String = "",
+        avoid: List<String> = emptyList(),
+    ): List<ShoppingSuggestion> {
+        if (items.isEmpty()) return emptyList()
+        val catalog = OutfitInspirationStylist.selectCatalogForPrompt(items, wish, limit = ShoppingStylist.MAX_CATALOG_ITEMS)
+        val request = ChatRequest(
+            system = ShoppingStylist.SYSTEM_PROMPT,
+            messages = listOf(ChatMessage.user(ShoppingStylist.buildUserPrompt(catalog, wish, avoid))),
+            jsonMode = true,
+        )
+        return ShoppingStylist.parse(completeJson(config, request, AiFeature.SHOPPING), catalog.mapTo(HashSet()) { it.id })
+    }
+
+    /** Translates short wardrobe texts into English; the result has the same size and order, with null where the reply lacks one */
+    suspend fun translateToEnglish(config: AiProviderConfig, texts: List<String>): List<String?> {
+        if (texts.isEmpty()) return emptyList()
+        val input = buildJsonObject { texts.forEachIndexed { i, text -> put("t$i", text) } }
+        val request = ChatRequest(
+            system = "You translate the texts of a wardrobe app into natural, concise English, the way a clothing shop would write them. " +
+                "Keep brand names, sizes and numbers. Output only one json object with exactly the same keys and the translated texts as values.",
+            messages = listOf(ChatMessage.user("Translate the values of this json object into English:\n$input")),
+            jsonMode = true,
+        )
+        val reply = completeJson(config, request, AiFeature.TRANSLATION)
+        return texts.indices.map { i -> reply["t$i"].asStringOrNull()?.trim()?.ifEmpty { null } }
     }
 
     /** 连通性测试：发送一句极短的文本 */
@@ -150,7 +184,7 @@ class GarmentAiService(
         val result = client(config).chat(
             ChatRequest(
                 system = null,
-                messages = listOf(ChatMessage.user("请只回复两个字母：OK")),
+                messages = listOf(ChatMessage.user("Reply with just these two letters: OK")),
                 jsonMode = false,
                 maxTokens = config.maxTokens,
             ),
@@ -165,14 +199,14 @@ class GarmentAiService(
     /**
      * 请求并提取 JSON；若第一次输出无法解析，追加一轮“只输出 JSON”的纠正请求。
      */
-    private suspend fun completeJson(config: AiProviderConfig, request: ChatRequest): JsonObject {
-        val client = client(config)
+    private suspend fun completeJson(config: AiProviderConfig, request: ChatRequest, feature: AiFeature): JsonObject {
+        val client = client(config, feature)
         val first = client.chat(request)
         JsonExtractor.extractObject(first.text)?.let { return it }
         JsonExtractor.extractObject(first.reasoning)?.let { return it }
 
-        logger.log("首次输出无法解析为 JSON，发送纠正请求")
-        val correction = "上面的回复不是合法的 JSON。请严格按要求只输出一个 json 对象，不要输出任何其他内容。"
+        logger.log("The first reply was not JSON, asking again")
+        val correction = "The reply above is not valid JSON. Follow the instructions and output exactly one JSON object and nothing else."
         val retryMessages = if (first.text.isNotBlank()) {
             request.messages + ChatMessage.assistant(first.text.take(4000)) + ChatMessage.user(correction)
         } else {
@@ -184,7 +218,7 @@ class GarmentAiService(
             ?: JsonExtractor.extractObject(second.reasoning)
             ?: throw AiException(
                 AiException.Kind.PARSE,
-                "模型没有返回有效的 JSON：${second.text.take(120)}",
+                "The model didn't return valid JSON: ${second.text.take(120)}",
                 responseBody = second.text.take(2000),
             )
     }
@@ -193,7 +227,7 @@ class GarmentAiService(
         /** 数据契约也附在自定义旧模板后，避免“同类仅一件”继续丢失叠穿。 */
         private const val PARTS_CONTRACT = """Final parts contract (takes precedence over any earlier one-per-type rule):
 For a full-body outfit photo, list EVERY independently wearable visible item in parts, including layered tops, outerwear, skirts/underskirts when visibly separate, socks/leg warmers, shoes and bags. Several entries may share garment_type. One pair of socks/shoes is one item. A decorative trim or sewn-on panel is part of its garment, not another garment.
-Each entry needs garment_type, a distinct Simplified Chinese name, bbox and description. Also return tags for THAT item only (colour, material, details etc.; never copy the main garment's attributes onto accessories), and wearing:{side,quantity,position,coverage}. side is anatomical LEFT/RIGHT/BOTH/CENTER/UNKNOWN; account for the source viewpoint and mirror evidence, use UNKNOWN when uncertain. quantity counts physical pieces (a pair of socks=2). position and coverage describe visible wearing position and sock/boot height in Chinese; do not invent invisible geometry. Hair accessories supply only the objects, never the reference person's hair or hairstyle. Order overlapping garments from inner to outer. Describe actual visible colour blocks, fastening/opening, collars/cuffs, lengths, skirt tier count and contrasting hem, sock/boot heights, and asymmetric placement in the source image. Do not turn partial visibility into a plain generic garment or invent hidden construction. If only one product is presented and other items are incidental styling, list only the product.
+Each entry needs garment_type, a distinct English name, bbox and description. Also return tags for THAT item only (colour, material, details etc.; never copy the main garment's attributes onto accessories), and wearing:{side,quantity,position,coverage}. side is anatomical LEFT/RIGHT/BOTH/CENTER/UNKNOWN; account for the source viewpoint and mirror evidence, use UNKNOWN when uncertain. quantity counts physical pieces (a pair of socks=2). position and coverage describe visible wearing position and sock/boot height in English; do not invent invisible geometry. Hair accessories supply only the objects, never the reference person's hair or hairstyle. Order overlapping garments from inner to outer. Describe actual visible colour blocks, fastening/opening, collars/cuffs, lengths, skirt tier count and contrasting hem, sock/boot heights, and asymmetric placement in the source image. Do not turn partial visibility into a plain generic garment or invent hidden construction. If only one product is presented and other items are incidental styling, list only the product.
 """
 
         /**

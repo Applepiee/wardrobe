@@ -32,15 +32,15 @@ private const val APACHE_2 = "Apache License 2.0"
 
 private val Components = listOf(
     Component(
-        "Jetpack Compose、Material 3、Activity、Lifecycle、Navigation、Room、DataStore、WorkManager、ExifInterface、Hilt",
+        "Jetpack Compose, Material 3, Activity, Lifecycle, Navigation, Room, DataStore, WorkManager, ExifInterface, Hilt",
         "The Android Open Source Project",
         APACHE_2,
     ),
     Component("Dagger / Hilt", "The Dagger Authors", APACHE_2),
-    Component("Kotlin、kotlinx.coroutines、kotlinx.serialization", "JetBrains s.r.o. and Kotlin Programming Language contributors", APACHE_2),
+    Component("Kotlin, kotlinx.coroutines, kotlinx.serialization", "JetBrains s.r.o. and Kotlin Programming Language contributors", APACHE_2),
     Component("OkHttp", "Square, Inc.", APACHE_2),
     Component("Coil", "Coil Contributors", APACHE_2),
-    Component("Backdrop（AndroidLiquidGlass）、Shapes", "Kyant", APACHE_2),
+    Component("Backdrop (AndroidLiquidGlass), Shapes", "Kyant", APACHE_2),
     Component(
         "Apache Commons Net",
         "The Apache Software Foundation",

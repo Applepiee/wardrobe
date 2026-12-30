@@ -1,5 +1,7 @@
 package io.github.nix18.wardrobe.ui
 
+import io.github.nix18.wardrobe.ui.navigation.UsageRoute
+import io.github.nix18.wardrobe.ui.navigation.ShoppingRoute
 import android.app.Activity
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
@@ -69,6 +71,7 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.view.WindowCompat
@@ -111,7 +114,7 @@ import java.util.Locale
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
-/** 底部导航的顶级页面（底栏左右各两个，中间是添加按钮） */
+/** 底部导航的顶级页面（底栏左边两个、右边三个，中间是添加按钮） */
 enum class TopLevelDestination(
     val route: Any,
     val matches: (NavDestination) -> Boolean,
@@ -121,6 +124,7 @@ enum class TopLevelDestination(
     WARDROBE(WardrobeRoute, { it.hasRoute<WardrobeRoute>() }, R.string.nav_wardrobe, R.drawable.ic_hanger),
     SEARCH(SearchRoute(), { it.hasRoute<SearchRoute>() }, R.string.nav_search, R.drawable.ic_search),
     TRY_ON(TryOnRoute(), { it.hasRoute<TryOnRoute>() }, R.string.nav_try_on, R.drawable.ic_sparkle),
+    SHOPPING(ShoppingRoute, { it.hasRoute<ShoppingRoute>() }, R.string.nav_shopping, R.drawable.ic_shopping_bag),
     SETTINGS(SettingsRoute, { it.hasRoute<SettingsRoute>() }, R.string.nav_me, R.drawable.ic_person),
 }
 
@@ -155,7 +159,7 @@ fun WardrobeAppRoot(viewModel: MainViewModel) {
                 TopLevelDestination.SEARCH -> whisperController.onTopLevelChanged(RongrongScene.SEARCH)
                 TopLevelDestination.TRY_ON -> whisperController.onTopLevelChanged(RongrongScene.TRY_ON)
                 TopLevelDestination.SETTINGS -> whisperController.onTopLevelChanged(RongrongScene.ME)
-                null -> whisperController.onLeaveTopLevel()
+                TopLevelDestination.SHOPPING, null -> whisperController.onLeaveTopLevel()
             }
         }
 
@@ -191,6 +195,7 @@ fun WardrobeAppRoot(viewModel: MainViewModel) {
                 DrawerEntry.LOCATIONS -> navController.navigate(TaxonomyRoute(TaxonomyKind.LOCATION.name))
                 DrawerEntry.MODELS -> navController.navigate(BodyProfilesRoute)
                 DrawerEntry.AI -> navController.navigate(AiProvidersRoute)
+                DrawerEntry.USAGE -> navController.navigate(UsageRoute)
                 DrawerEntry.SYNC -> navController.navigate(SyncSettingsRoute)
                 DrawerEntry.DEDUPE -> openDedupe()
                 DrawerEntry.ABOUT -> navController.navigate(AboutRoute)
@@ -413,10 +418,12 @@ private fun NavItem(
         Spacer(Modifier.height(2.dp))
         Text(
             stringResource(item.label),
-            fontSize = 11.sp,
+            fontSize = 10.5.sp,
             lineHeight = 14.sp,
             fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
             color = color,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
         )
     }
 }

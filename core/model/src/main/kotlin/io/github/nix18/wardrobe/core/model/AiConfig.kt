@@ -7,32 +7,32 @@ import kotlinx.serialization.Serializable
  * 其余是对话接口（识图打标、查重比对、搜索理解）。
  */
 enum class ApiFormat(val label: String, val description: String, val generatesImages: Boolean = false) {
-    CHAT_COMPLETIONS("Chat Completions", "OpenAI /v1/chat/completions，兼容面最广（DeepSeek、通义、智谱、豆包、Ollama 等）"),
-    RESPONSES("Responses", "OpenAI /v1/responses，新一代接口（OpenAI、部分兼容平台）"),
-    ANTHROPIC_MESSAGES("Messages", "Anthropic /v1/messages（Claude，以及提供 Anthropic 兼容端点的平台）"),
+    CHAT_COMPLETIONS("Chat Completions", "OpenAI /v1/chat/completions, supported by most services (DeepSeek, Qwen, GLM, Doubao, Ollama and others)"),
+    RESPONSES("Responses", "OpenAI /v1/responses, the newer API (OpenAI and some compatible platforms)"),
+    ANTHROPIC_MESSAGES("Messages", "Anthropic /v1/messages (Claude and platforms with an Anthropic-compatible endpoint)"),
     ARK_IMAGES(
-        "图像生成 · Seedream",
-        "POST /images/generations，参考图放在 image 字段（火山方舟 Seedream 4.x、BytePlus 及转发这类模型的平台）",
+        "Images · Seedream",
+        "POST /images/generations with reference images in the image field (Volcengine Ark Seedream 4.x, BytePlus and platforms that offer them)",
         generatesImages = true,
     ),
     OPENAI_IMAGES(
-        "图像生成 · OpenAI Images",
-        "/v1/images/generations 与 /v1/images/edits（gpt-image 系列及兼容平台）",
+        "Images · OpenAI Images",
+        "/v1/images/generations and /v1/images/edits (gpt-image models and compatible platforms)",
         generatesImages = true,
     ),
     GEMINI_IMAGE(
-        "图像生成 · Gemini",
-        "Gemini 原生 generateContent 接口输出图片（gemini-*-image 系列，即 Nano Banana）",
+        "Images · Gemini",
+        "Images from Gemini's native generateContent API (gemini-*-image models, also called Nano Banana)",
         generatesImages = true,
     ),
     DASHSCOPE_IMAGE(
-        "图像生成 · 阿里云百炼",
-        "百炼原生 multimodal-generation 接口（通义千问 qwen-image 系列、万相 wan 系列）",
+        "Images · Alibaba Cloud",
+        "Alibaba Cloud's native multimodal-generation API (qwen-image and wan models)",
         generatesImages = true,
     ),
     CHAT_IMAGE(
-        "图像生成 · Chat 输出图片",
-        "在 /chat/completions 中返回图片（OpenRouter 及部分聚合平台）",
+        "Images · Chat output",
+        "Images returned by /chat/completions (OpenRouter and some other platforms)",
         generatesImages = true,
     ),
     ;
@@ -45,11 +45,11 @@ enum class ApiFormat(val label: String, val description: String, val generatesIm
 
 /** 鉴权头的写法 */
 enum class AuthStyle(val label: String) {
-    AUTO("自动"),
+    AUTO("Auto"),
     BEARER("Authorization: Bearer"),
     X_API_KEY("x-api-key"),
-    API_KEY_HEADER("api-key（Azure）"),
-    NONE("无"),
+    API_KEY_HEADER("api-key (Azure)"),
+    NONE("None"),
 }
 
 /**
@@ -60,12 +60,12 @@ enum class ModelFamily(val label: String) {
     CLAUDE("Anthropic Claude"),
     GEMINI("Google Gemini"),
     DEEPSEEK("DeepSeek"),
-    QWEN("通义千问 Qwen"),
-    GLM("智谱 GLM"),
-    DOUBAO("豆包 Doubao"),
+    QWEN("Qwen"),
+    GLM("Zhipu GLM"),
+    DOUBAO("Doubao"),
     KIMI("Kimi / Moonshot"),
-    OPEN_SOURCE("开源/本地模型"),
-    GENERIC("通用"),
+    OPEN_SOURCE("Open source or local"),
+    GENERIC("Generic"),
     ;
 
     companion object {
@@ -115,12 +115,13 @@ enum class ModelFamily(val label: String) {
  * [generatesImage] 为 true 的任务需要图像生成服务（[ApiFormat.generatesImages]）。
  */
 enum class AiTask(val label: String, val needsVision: Boolean, val generatesImage: Boolean = false) {
-    ANALYZE("识图打标", true),
-    COMPARE("查重比对", true),
-    PARSE_QUERY("搜索理解", false),
-    TRY_ON("AI 试穿", false, generatesImage = true),
-    MODEL_CREATE("生成模特", false, generatesImage = true),
-    MODEL_CLEANUP("照片生成模特", false, generatesImage = true),
+    ANALYZE("Image tagging", true),
+    COMPARE("Duplicate comparison", true),
+    PARSE_QUERY("Query interpretation", false),
+    TRY_ON("AI try-on", false, generatesImage = true),
+    MODEL_CREATE("Create model", false, generatesImage = true),
+    MODEL_CLEANUP("Create model from photo", false, generatesImage = true),
+    CATALOG("Catalog thumbnails", false, generatesImage = true),
 }
 
 /**

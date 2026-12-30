@@ -55,6 +55,8 @@ data class GarmentEntity(
     val createdAt: Long,
     val updatedAt: Long,
     val deletedAt: Long?,
+    /** AI-drawn catalog picture; added in database version 13 */
+    val catalogImage: String? = null,
 )
 
 @Entity(
@@ -107,6 +109,36 @@ data class GarmentSummaryRow(
     val coverWidth: Int? = null,
     val coverHeight: Int? = null,
     val tryOn: TryOnSpec = TryOnSpec(),
+    val catalogImage: String? = null,
+)
+
+/** One answered AI request, for the usage and cost screen. Stays on this device. */
+@Entity(tableName = "ai_usage", indices = [Index("at")])
+data class AiUsageEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val at: Long,
+    /** Name of the AiFeature */
+    val feature: String,
+    val provider: String,
+    val model: String,
+    val inputTokens: Int?,
+    val cachedInputTokens: Int?,
+    val imageInputTokens: Int?,
+    val outputTokens: Int?,
+    val images: Int,
+    /** Estimated US dollars; null when the price or the token count is unknown */
+    val cost: Double?,
+)
+
+/** Totals of one feature over a period */
+data class AiUsageTotal(
+    val feature: String,
+    val calls: Int,
+    val images: Int,
+    val tokens: Long,
+    val cost: Double,
+    /** Calls without a known price, which [cost] leaves out */
+    val unpriced: Int,
 )
 
 /** 识图任务列表的一行 */

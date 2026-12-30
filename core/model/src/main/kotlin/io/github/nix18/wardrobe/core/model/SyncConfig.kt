@@ -3,11 +3,11 @@ package io.github.nix18.wardrobe.core.model
 import kotlinx.serialization.Serializable
 
 enum class SyncBackendType(val label: String) {
-    NONE("关闭"),
+    NONE("Off"),
     WEBDAV("WebDAV"),
     FTP("FTP / FTPS"),
     /** 登录 Google 账号授权，数据放在云端硬盘的应用专属文件夹 */
-    GOOGLE_DRIVE("谷歌云盘"),
+    GOOGLE_DRIVE("Google Drive"),
 }
 
 /** 云同步配置（预留扩展：新增后端只需增加枚举值与 RemoteStorage 实现） */

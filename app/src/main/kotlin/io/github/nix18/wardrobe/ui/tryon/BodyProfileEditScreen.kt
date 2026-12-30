@@ -58,7 +58,6 @@ import io.github.nix18.wardrobe.core.model.BodyGender
 import io.github.nix18.wardrobe.core.model.BodyMeasurements
 import io.github.nix18.wardrobe.core.model.BodyProfile
 import io.github.nix18.wardrobe.core.model.ModelLook
-import io.github.nix18.wardrobe.core.model.TryOnView
 import io.github.nix18.wardrobe.data.image.importErrorMessage
 import io.github.nix18.wardrobe.data.repo.AiProviderRepository
 import io.github.nix18.wardrobe.data.repo.BodyProfileRepository
@@ -188,7 +187,7 @@ data class BodyEditUiState(
 
     val generating: Boolean get() = job?.running == true
 
-    val hasAnyImage: Boolean get() = TryOnView.entries.any { profile?.image(it) != null }
+    val hasAnyImage: Boolean get() = profile?.frontImage != null
 }
 
 sealed interface BodyEditEvent {
@@ -260,15 +259,15 @@ class BodyProfileEditViewModel @Inject constructor(
         }
     }
 
-    /** 一次生成全部形象（有原始照片时从照片生成） */
+    /** Generates the front view and the face reference (from the source photo when there is one) */
     fun generateAll() = withSaved { id -> start(generator.generate(id)) }
 
-    /** 用照片生成：[cleanup] 为 true 时 AI 从照片生成整套形象，否则照片直接作为正面 */
-    fun generateFromPhoto(photo: Uri, cleanup: Boolean) = withSaved { id -> start(generator.generateFromPhoto(id, photo, cleanup)) }
+    fun generateFromPhoto(photo: Uri) = withSaved { id -> start(generator.generateFromPhoto(id, photo)) }
 
-    fun replaceView(view: TryOnView, photo: Uri) = withSaved { id ->
+    /** Uses a photo as it is, without AI */
+    fun usePhoto(photo: Uri) = withSaved { id ->
         try {
-            generator.setViewPhoto(id, view, photo)
+            generator.setFrontPhoto(id, photo)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -276,7 +275,7 @@ class BodyProfileEditViewModel @Inject constructor(
         }
     }
 
-    fun clearView(view: TryOnView) = withSaved { id -> generator.clearView(id, view) }
+    fun clearFront() = withSaved { id -> generator.clearFront(id) }
 
     fun cancelJob() {
         _state.value.profile?.id?.let(generator::cancel)
@@ -286,7 +285,6 @@ class BodyProfileEditViewModel @Inject constructor(
         _state.value.profile?.id?.let(generator::dismiss)
     }
 
-    /** 重新生成（一次调用生成全部视角） */
     fun retryFailed() {
         val id = _state.value.profile?.id ?: return
         start(generator.retryFailed(id))
@@ -334,10 +332,7 @@ class BodyProfileEditViewModel @Inject constructor(
 }
 
 /** 选完照片后要做的事 */
-private sealed interface PhotoTarget {
-    data object Generate : PhotoTarget
-    data class Replace(val view: TryOnView) : PhotoTarget
-}
+private enum class PhotoTarget { GENERATE, REPLACE }
 
 @Composable
 fun BodyProfileEditScreen(
@@ -355,9 +350,9 @@ fun BodyProfileEditScreen(
     val withPortraitConsent = rememberPortraitConsent()
     val pickers = rememberImagePickers(maxItems = 1) { uris ->
         val uri = uris.firstOrNull() ?: return@rememberImagePickers
-        when (val target = photoTarget) {
-            PhotoTarget.Generate -> pickedPhoto = uri
-            is PhotoTarget.Replace -> viewModel.replaceView(target.view, uri)
+        when (photoTarget) {
+            PhotoTarget.GENERATE -> pickedPhoto = uri
+            PhotoTarget.REPLACE -> viewModel.usePhoto(uri)
             null -> Unit
         }
         photoTarget = null
@@ -410,27 +405,21 @@ fun BodyProfileEditScreen(
             }
             FormCard(title = stringResource(R.string.body_section_images), footer = stringResource(R.string.body_images_hint)) {
                 FormBlock {
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        TryOnView.entries.forEach { view ->
-                            val path = state.profile?.image(view)
-                            ViewSlot(
-                                view = view,
-                                path = path,
-                                step = state.job?.views?.get(view),
-                                onReplace = {
-                                    withPortraitConsent {
-                                        photoTarget = PhotoTarget.Replace(view)
-                                        pickers.pickSingle()
-                                    }
-                                },
-                                onClear = { viewModel.clearView(view) },
-                                modifier = Modifier.weight(1f),
-                            )
-                        }
-                    }
+                    FrontSlot(
+                        path = state.profile?.frontImage,
+                        step = state.job?.step,
+                        onReplace = {
+                            withPortraitConsent {
+                                photoTarget = PhotoTarget.REPLACE
+                                pickers.pickSingle()
+                            }
+                        },
+                        onClear = viewModel::clearFront,
+                        modifier = Modifier.width(180.dp).align(Alignment.CenterHorizontally),
+                    )
                     state.profile?.headImage?.let { head -> HeadReferenceRow(head, Modifier.padding(top = 12.dp)) }
                     state.job?.let { job ->
-                        if (job.running || job.failedCount > 0 || job.error != null) {
+                        if (job.running || job.error != null) {
                             Column(
                                 Modifier
                                     .padding(top = 12.dp)
@@ -447,12 +436,12 @@ fun BodyProfileEditScreen(
                                         modifier = Modifier.padding(bottom = 6.dp),
                                     )
                                 }
-                                ViewProgressRows(job)
+                                ImageProgressRow(job)
                                 Row(Modifier.align(Alignment.End)) {
                                     TextButton(onClick = if (job.running) viewModel::cancelJob else viewModel::dismissJob) {
                                         Text(stringResource(if (job.running) R.string.action_cancel else R.string.action_close))
                                     }
-                                    if (job.retryableViews.isNotEmpty() && state.hasImageProvider) {
+                                    if (job.error != null && state.hasImageProvider) {
                                         TextButton(onClick = viewModel::retryFailed) { Text(stringResource(R.string.action_retry)) }
                                     }
                                 }
@@ -473,7 +462,7 @@ fun BodyProfileEditScreen(
                         OutlinedButton(
                             onClick = {
                                 withPortraitConsent {
-                                    photoTarget = PhotoTarget.Generate
+                                    photoTarget = PhotoTarget.GENERATE
                                     pickers.pickSingle()
                                 }
                             },
@@ -510,9 +499,9 @@ fun BodyProfileEditScreen(
                     value = form.appearance,
                     onValueChange = viewModel::setAppearance,
                     label = { Text(stringResource(R.string.body_appearance)) },
-                    placeholder = { Text(ImagePrompts.defaultAppearance(form.gender, english = false)) },
+                    placeholder = { Text(ImagePrompts.defaultAppearance(form.gender)) },
                     supportingText = {
-                        Text(stringResource(R.string.body_appearance_hint, ImagePrompts.defaultAppearance(form.gender, english = false)))
+                        Text(stringResource(R.string.body_appearance_hint, ImagePrompts.defaultAppearance(form.gender)))
                     },
                     minLines = 2,
                     maxLines = 4,
@@ -577,12 +566,12 @@ fun BodyProfileEditScreen(
             actions = listOf(
                 SheetAction(
                     stringResource(R.string.body_photo_cleanup),
-                    { viewModel.generateFromPhoto(uri, true) },
+                    { viewModel.generateFromPhoto(uri) },
                     description = stringResource(R.string.body_photo_cleanup_desc),
                 ),
                 SheetAction(
                     stringResource(R.string.body_photo_direct),
-                    { viewModel.generateFromPhoto(uri, false) },
+                    { viewModel.usePhoto(uri) },
                     description = stringResource(R.string.body_photo_direct_desc),
                 ),
             ),
@@ -599,10 +588,9 @@ fun BodyProfileEditScreen(
     }
 }
 
-/** 一个视角的底图：点按弹出菜单（用照片替换、清除）；AI 生成整套形象见下方按钮 */
+/** 正面底图：点按弹出菜单（用照片替换、清除）；AI 生成见下方按钮 */
 @Composable
-private fun ViewSlot(
-    view: TryOnView,
+private fun FrontSlot(
     path: String?,
     step: StepState?,
     onReplace: () -> Unit,
@@ -640,14 +628,13 @@ private fun ViewSlot(
         if (menu) {
             ActionSheet(
                 onDismissRequest = { menu = false },
-                title = stringResource(view.labelRes()),
+                title = stringResource(R.string.tryon_view_front),
                 actions = listOfNotNull(
                     SheetAction(stringResource(R.string.body_view_replace), onReplace),
                     if (path != null) SheetAction(stringResource(R.string.body_view_clear), onClear, destructive = true) else null,
                 ),
             )
         }
-        Text(stringResource(view.labelRes()), style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(top = 4.dp))
     }
 }
 

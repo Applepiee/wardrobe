@@ -36,7 +36,7 @@ import io.github.nix18.wardrobe.core.model.TryOnView
 import io.github.nix18.wardrobe.data.image.isAiGeneratedImage
 import io.github.nix18.wardrobe.data.image.thumbPathOf
 import io.github.nix18.wardrobe.data.tryon.StepState
-import io.github.nix18.wardrobe.data.tryon.ViewsProgress
+import io.github.nix18.wardrobe.data.tryon.ImageProgress
 import io.github.nix18.wardrobe.ui.components.AiLabelledImage
 import io.github.nix18.wardrobe.ui.components.AppIcon
 import io.github.nix18.wardrobe.ui.components.atelier.TactilePreset
@@ -143,30 +143,20 @@ fun GeneratingOverlay() {
     }
 }
 
-/** 各视角的进度列表 */
+/** State of an image being generated, or the reason why it failed */
 @Composable
-fun ViewProgressRows(progress: ViewsProgress) {
-    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        progress.views.forEach { (view, step) ->
-            Column {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(stringResource(view.labelRes()), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
-                    StepIndicator(step)
-                }
-                if (step is StepState.Failed) {
-                    Text(
-                        step.message,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.error,
-                        maxLines = 4,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-            }
-        }
-        progress.error?.let {
-            Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
-        }
+fun ImageProgressRow(progress: ImageProgress) {
+    val error = progress.error
+    if (error == null) {
+        StepIndicator(progress.step)
+    } else {
+        Text(
+            error,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.error,
+            maxLines = 5,
+            overflow = TextOverflow.Ellipsis,
+        )
     }
 }
 

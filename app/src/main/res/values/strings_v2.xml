@@ -163,7 +163,7 @@
     <string name="v2_tryon_biu_btn_queued">Whoosh~ Added to Queue ✨</string>
     <string name="v2_tryon_biu_toast_title">Whoosh~ Try-on task sent ✨</string>
     <string name="v2_tryon_biu_toast_queued_title">Whoosh~ Queued for try-on ✨</string>
-    <string name="v2_tryon_biu_toast_sub">%1$s · rendering %2$d view(s)</string>
+    <string name="v2_tryon_biu_toast_sub">%1$s</string>
     <string name="v2_tryon_biu_view_progress">Progress</string>
     <string name="v2_tryon_outfit_applied">✨ Applied selected outfit to model</string>
     <string name="v2_wizard_tab_standard">Pay-as-you-go / Free</string>

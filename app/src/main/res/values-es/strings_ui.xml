@@ -6,7 +6,6 @@
     <string name="background_task_count">Tareas de fondo: %1$d · Ver progreso</string>
     <string name="background_choose">Elija fondo</string>
     <string name="background_choose_tryon">Elija el fondo prueba virtual</string>
-    <string name="background_fixed_camera">Las tres vistas utilizan el mismo fondo. La cámara permanece fija como el modelo gira.</string>
     <string name="background_default_short">Ligero predeterminado gris</string>
     <string name="background_add_photo">Añadir desde la foto</string>
     <string name="background_queued">Queued...</string>
@@ -27,8 +26,6 @@
     <string name="background_remove_off_notice">Apaga esto si la escena ya está vacía.</string>
     <string name="background_extract_notice">Envíe la foto a su proveedor prueba virtual IA para generar un fondo vacío una vez. Reutilizarla para el futuro prueba virtual sin editar los resultados después.</string>
     <string name="background_keep_notice">Guarde la foto original. Va a su proveedor de IA sólo cuando la utiliza en un prueba virtual.</string>
-    <string name="pose_rear_turn">Referencia de vuelta de la vista trasera</string>
-    <string name="pose_rear_turn_hint">Sólo el ángulo de visión cambia. Mantenga la misma mano y pierna. La vista trasera ya está girada, por lo que no hay necesidad de voltearla. La profundidad todavía tiene que ser inferida desde una sola foto.</string>
     <string name="background_extraction">Extracción de antecedentes</string>
     <string name="background_retry_extract">Extracción de retracción</string>
     <string name="edit_outfit">Editar atuendo</string>

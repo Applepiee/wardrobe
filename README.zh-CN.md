@@ -20,6 +20,9 @@
   <a href="docs/architecture.md">设计文档</a>
 </p>
 
+> [!NOTE]
+> 这是 [nix18/wardrobe](https://github.com/nix18/wardrobe) 的修改版（2026 年 12 月）：试穿只生成正面，新增目录缩略图、购买建议和 AI 费用统计。改动见 [docs/fork-changes.md](docs/fork-changes.md)（英文）；下文未随之更新。
+
 ![衣柜、衣物详情、AI 试穿、搜索和「我的」](docs/images/banner.png)
 
 应用默认跟随手机语言。打开应用内的 **我的 → 语言**，可以选择英文、简体中文、繁體中文、法语、葡萄牙语、西班牙语、德语或日语。选择 **跟随系统** 可恢复使用手机语言。其他语言回退到英文。

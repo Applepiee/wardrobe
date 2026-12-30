@@ -6,7 +6,7 @@
     <string name="background_task_count">Background tasks: %1$d · View progress</string>
     <string name="background_choose">Choose background</string>
     <string name="background_choose_tryon">Choose try-on background</string>
-    <string name="background_fixed_camera">All three views use the same background. The camera stays fixed as the model turns.</string>
+    <string name="background_fixed_camera">The try-on keeps the camera position and light of this background.</string>
     <string name="background_default_short">Default light gray</string>
     <string name="background_add_photo">Add from photo</string>
     <string name="background_queued">Queued…</string>
@@ -27,8 +27,6 @@
     <string name="background_remove_off_notice">Turn this off if the scene is already empty.</string>
     <string name="background_extract_notice">Send the photo to your try-on AI provider to generate an empty background once. Reuse it for future try-ons without editing the results afterward.</string>
     <string name="background_keep_notice">Save the original photo. It goes to your AI provider only when you use it in a try-on.</string>
-    <string name="pose_rear_turn">Back-view turn reference</string>
-    <string name="pose_rear_turn_hint">Only the viewing angle changes. Keep the same hand and leg. The back view is already turned, so there is no need to flip it. Depth still has to be inferred from a single photo.</string>
     <string name="background_extraction">Background extraction</string>
     <string name="background_retry_extract">Retry extraction</string>
     <string name="edit_outfit">Edit outfit</string>

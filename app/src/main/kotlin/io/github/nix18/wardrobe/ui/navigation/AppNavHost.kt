@@ -1,5 +1,7 @@
 package io.github.nix18.wardrobe.ui.navigation
 
+import io.github.nix18.wardrobe.ui.usage.UsageScreen
+import io.github.nix18.wardrobe.ui.shopping.ShoppingScreen
 import androidx.compose.animation.AnimatedContentTransitionScope
 import androidx.compose.animation.AnimatedVisibilityScope
 import androidx.compose.animation.EnterTransition
@@ -175,6 +177,14 @@ fun AppNavHost(
                 )
             }
         }
+        composable<ShoppingRoute> { entry ->
+            TopLevelPage(entry.id, TopLevelDestination.SHOPPING, tabSlideSpecs, liveTopLevelState, bottomBar) {
+                ShoppingScreen(
+                    onOpenPiece = { id, partId -> navController.navigate(GarmentDetailRoute(id, partId)) },
+                    onOpenAiSettings = openAiSettings,
+                )
+            }
+        }
         composable<SettingsRoute> { entry ->
             TopLevelPage(entry.id, TopLevelDestination.SETTINGS, tabSlideSpecs, liveTopLevelState, bottomBar) {
                 SettingsScreen(
@@ -261,13 +271,13 @@ fun AppNavHost(
         composable<RecognitionSettingsRoute> { BreezeSubPageShell { RecognitionSettingsScreen(onBack = back) } }
         composable<TaxonomyRoute> { BreezeSubPageShell { TaxonomyScreen(onBack = back) } }
         composable<SyncSettingsRoute> { BreezeSubPageShell { SyncSettingsScreen(onBack = back) } }
+        composable<UsageRoute> { BreezeSubPageShell { UsageScreen(onBack = back) } }
         composable<AiLogRoute> { BreezeSubPageShell { AiLogScreen(onBack = back) } }
         composable<TaskCenterRoute> {
             BreezeSubPageShell {
                 TaskCenterScreen(
                     onBack = back,
                     onOpenGarment = openGarment,
-                    onOpenOutfit = { id -> navController.navigate(OutfitDetailRoute(id)) },
                     onOpenModel = { id -> navController.navigate(BodyProfileEditRoute(id)) },
                     onOpenAiSettings = openAiSettings,
                 )

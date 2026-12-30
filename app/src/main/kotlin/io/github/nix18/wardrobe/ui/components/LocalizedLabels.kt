@@ -154,6 +154,7 @@ fun AiTask.localizedLabel(): String = stringResource(when (this) {
     AiTask.TRY_ON -> R.string.ai_task_try_on
     AiTask.MODEL_CREATE -> R.string.ai_task_model_create
     AiTask.MODEL_CLEANUP -> R.string.ai_task_model_cleanup
+    AiTask.CATALOG -> R.string.ai_task_catalog
 })
 
 @Composable

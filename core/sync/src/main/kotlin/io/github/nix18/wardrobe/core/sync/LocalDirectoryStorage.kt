@@ -13,13 +13,13 @@ class LocalDirectoryStorage(private val root: File) : RemoteStorage {
 
     private fun file(path: String): File {
         val f = File(root, RemotePaths.join(path)).canonicalFile
-        if (!f.path.startsWith(root.canonicalPath)) throw SyncException("非法路径：$path")
+        if (!f.path.startsWith(root.canonicalPath)) throw SyncException("Invalid path: $path")
         return f
     }
 
     override suspend fun testConnection() = withContext(Dispatchers.IO) {
-        if (!root.exists() && !root.mkdirs()) throw SyncException("无法创建目录 ${root.path}")
-        if (!root.canWrite()) throw SyncException("目录不可写 ${root.path}")
+        if (!root.exists() && !root.mkdirs()) throw SyncException("Can't create folder ${root.path}")
+        if (!root.canWrite()) throw SyncException("Can't write to folder ${root.path}")
     }
 
     override suspend fun list(dir: String): List<RemoteFile> = withContext(Dispatchers.IO) {
@@ -37,7 +37,7 @@ class LocalDirectoryStorage(private val root: File) : RemoteStorage {
     override suspend fun write(path: String, bytes: ByteArray, ifMatch: String?) = withContext(Dispatchers.IO) {
         val f = file(path)
         if (ifMatch != null && f.isFile && sha1(f.readBytes()) != ifMatch) {
-            throw RemoteConflictException("$path 已被修改")
+            throw RemoteConflictException("$path was changed")
         }
         f.parentFile?.mkdirs()
         val tmp = File(f.parentFile, f.name + ".tmp")

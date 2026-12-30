@@ -9,6 +9,7 @@ import io.github.nix18.wardrobe.core.model.AiTask
 import io.github.nix18.wardrobe.core.model.GarmentType
 import io.github.nix18.wardrobe.core.model.WornGarment
 import io.github.nix18.wardrobe.core.model.ModelLook
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
@@ -166,6 +167,35 @@ class MigrationTest {
             assertEquals("cat-hair", room.taxonomyDao().get("cat-headband")!!.parentId)
             room.outfitDao().softDelete("o",3)
             assertEquals(emptyList(), room.imageReferenceDao().all())
+        } finally { room.close() }
+    }
+
+    /** Existing items get no thumbnail by themselves, and the usage list starts empty */
+    @Test
+    fun migrates12To13AndKeepsGarmentsWithTheirPhotos() = runTest {
+        val name = "migration-12.db"
+        val file = context.getDatabasePath(name).apply { parentFile?.mkdirs(); delete() }
+        SQLiteDatabase.openOrCreateDatabase(file, null).use { db ->
+            create(db, version = 12)
+            val columns = db.rawQuery("PRAGMA table_info(garments)", null).use { c ->
+                buildMap { while (c.moveToNext()) if (c.getInt(3) == 1 || c.getInt(5) > 0) put(c.getString(1), c.getString(2)) }
+            }
+            val known = mapOf("id" to "'g1'", "name" to "'白衬衫'", "aiStatus" to "'DONE'", "tags" to "'{}'", "tryOn" to "'{}'", "categoryIds" to "'[]'", "styleIds" to "'[]'")
+            db.execSQL("INSERT INTO garments (${columns.keys.joinToString()}) VALUES (${columns.entries.joinToString { (c, type) -> known[c] ?: if (type == "TEXT") "''" else "1" }})")
+            db.execSQL("INSERT INTO garment_images (id,garmentId,fileName,thumbName,width,height,sortOrder,createdAt,updatedAt) VALUES ('i','g1','images/a.jpg','thumbs/a.jpg',3,4,0,1,1)")
+        }
+        val room = Room.databaseBuilder(context, AppDatabase::class.java, name).addMigrations(*Migrations.ALL).build()
+        try {
+            val garment = room.garmentDao().get("g1")!!.toDomain()
+            assertEquals("白衬衫", garment.name)
+            assertEquals("images/a.jpg", garment.coverImage?.fileName)
+            assertNull(garment.catalogImage)
+            val usage = AiUsageEntity(at = 5, feature = "TRY_ON", provider = "OpenAI", model = "m", inputTokens = 10, cachedInputTokens = null,
+                imageInputTokens = null, outputTokens = 20, images = 1, cost = 0.03)
+            room.aiUsageDao().insert(usage)
+            room.aiUsageDao().insert(usage.copy(at = 1, cost = null))
+            assertEquals(listOf(AiUsageTotal("TRY_ON", calls = 2, images = 2, tokens = 60, cost = 0.03, unpriced = 1)), room.aiUsageDao().observeTotals(0).first())
+            assertEquals(1, room.aiUsageDao().observeTotals(2).first().single().calls)
         } finally { room.close() }
     }
 

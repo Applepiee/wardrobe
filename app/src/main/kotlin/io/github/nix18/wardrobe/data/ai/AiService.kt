@@ -1,5 +1,10 @@
 package io.github.nix18.wardrobe.data.ai
 
+import io.github.nix18.wardrobe.data.settings.SettingsRepository
+import io.github.nix18.wardrobe.core.ai.image.ImageService
+import io.github.nix18.wardrobe.core.ai.image.ImageQuality
+import io.github.nix18.wardrobe.core.ai.image.ImagePreset
+import io.github.nix18.wardrobe.core.ai.ShoppingSuggestion
 import android.util.Log
 import io.github.nix18.wardrobe.core.ai.AiException
 import io.github.nix18.wardrobe.core.ai.AiLogger
@@ -63,26 +68,35 @@ class AiService @Inject constructor(
     private val taxonomy: TaxonomyRepository,
     private val imageStore: ImageStore,
     private val log: AiLogBuffer,
+    private val settings: SettingsRepository,
+    private val usage: AiUsageRepository,
 ) {
     suspend fun providerFor(task: AiTask): AiProviderConfig =
         providers.resolveFor(task) ?: throw AiException(
             AiException.Kind.CONFIG,
             if (task.generatesImage) {
-                "还没有配置图像生成服务，请到“设置 › AI 服务”添加（如豆包 Seedream、通义千问图像、Gemini）"
+                "No image service is set up yet. Add one under Settings › AI services, for example OpenAI Images"
             } else {
-                "还没有配置 AI 服务，请到“设置 › AI 服务”添加"
+                "No AI service is set up yet. Add one under Settings › AI services"
             },
         )
+
+    /**
+     * The service, model and quality for an image task. With OpenAI the model depends on the chosen speed and quality;
+     * [preset] is the task whose choice counts when it differs from the one the service was picked for.
+     */
+    suspend fun imageServiceFor(task: AiTask, preset: AiTask = task): ImageService =
+        settings.current().imagePreset(preset).apply(providerFor(task))
 
     suspend fun isConfigured(): Boolean = providers.getAll().any { !it.apiFormat.generatesImages }
 
     /** 是否已配置图像生成服务（AI 试穿、生成模特需要） */
     suspend fun hasImageProvider(): Boolean = providers.getAll().any { it.apiFormat.generatesImages }
 
-    private suspend fun service() = GarmentAiService(http, prompts.resolver(), log)
+    private suspend fun service() = GarmentAiService(http, prompts.resolver(), log, usage)
 
     /** AI 试穿与模特形象生成（每次获取最新的提示词覆盖） */
-    suspend fun tryOnService() = TryOnAiService(http, prompts.resolver(), log)
+    suspend fun tryOnService() = TryOnAiService(http, prompts.resolver(), log, usage)
 
     suspend fun taxonomyContext(): TaxonomyContext {
         val snapshot = taxonomy.current()
@@ -96,19 +110,19 @@ class AiService @Inject constructor(
     suspend fun analyzeFile(fileName: String, hint: String? = null): GarmentAnalysis {
         val provider = providerFor(AiTask.ANALYZE)
         val image = imageStore.readForAi(fileName, provider.imageMaxSide)
-        log.log("识图打标 → ${provider.name} / ${provider.model}")
+        log.log("Tagging → ${provider.name} / ${provider.model}")
         return service().analyze(provider, image, taxonomyContext(), hint)
     }
 
     suspend fun analyze(image: ImagePayload, hint: String? = null): GarmentAnalysis {
         val provider = providerFor(AiTask.ANALYZE)
-        log.log("识图打标 → ${provider.name} / ${provider.model}")
+        log.log("Tagging → ${provider.name} / ${provider.model}")
         return service().analyze(provider, image, taxonomyContext(), hint)
     }
 
     suspend fun compare(a: CompareSubject, b: CompareSubject): ComparisonVerdict {
         val provider = providerFor(AiTask.COMPARE)
-        log.log("成对比对 → ${provider.name} / ${provider.model}")
+        log.log("Comparing → ${provider.name} / ${provider.model}")
         return service().compare(provider, a, b)
     }
 
@@ -120,7 +134,7 @@ class AiService @Inject constructor(
 
     suspend fun parseQuery(query: String): QueryInterpretation {
         val provider = providerFor(AiTask.PARSE_QUERY)
-        log.log("搜索理解 → ${provider.name} / ${provider.model}")
+        log.log("Reading the search → ${provider.name} / ${provider.model}")
         return service().parseQuery(provider, query, taxonomyContext())
     }
 
@@ -128,10 +142,10 @@ class AiService @Inject constructor(
         items: List<ClosetStylistItem>,
         wish: String,
         pinnedIds: List<String> = emptyList(),
-        languageTag: String = "zh-CN",
+        languageTag: String = "en",
     ): List<AiOutfitProposal> {
         val provider = providerFor(AiTask.PARSE_QUERY)
-        log.log("AI 灵感搭配 → ${provider.name} / ${provider.model}")
+        log.log("Outfit ideas → ${provider.name} / ${provider.model}")
         return service().recommendOutfits(
             config = provider,
             items = items,
@@ -141,17 +155,30 @@ class AiService @Inject constructor(
         )
     }
 
+    suspend fun suggestPurchases(items: List<ClosetStylistItem>, wish: String, avoid: List<String>): List<ShoppingSuggestion> {
+        val provider = providerFor(AiTask.PARSE_QUERY)
+        log.log("Shopping suggestions → ${provider.name} / ${provider.model}")
+        return service().suggestPurchases(provider, items, wish, avoid)
+    }
+
+    suspend fun translateToEnglish(texts: List<String>): List<String?> {
+        val provider = providerFor(AiTask.PARSE_QUERY)
+        log.log("Translating ${texts.size} texts → ${provider.name} / ${provider.model}")
+        return service().translateToEnglish(provider, texts)
+    }
+
     suspend fun testConnection(config: AiProviderConfig): ConnectionTestResult {
-        log.log("测试连接 → ${config.name} / ${config.model}")
+        log.log("Testing the connection → ${config.name} / ${config.model}")
         return service().testConnection(config)
     }
 
     /** 测试图像生成服务：实际生成一张小图 */
-    suspend fun testImageProvider(config: AiProviderConfig): TryOnAiService.TestResult = tryOnService().testConnection(config)
+    suspend fun testImageProvider(config: AiProviderConfig): TryOnAiService.TestResult =
+        tryOnService().testConnection(config, ImageQuality.LOW.takeIf { ImagePreset.supports(config) })
 
     suspend fun listModels(config: AiProviderConfig): List<String> =
         if (config.apiFormat.generatesImages) ImageGenClient(config, http, log).listModels() else service().client(config).listModels()
 
     suspend fun probeEmbeddingDimension(config: AiProviderConfig, model: String): Int =
-        RemoteEmbedder(config, model, dimension = 1, sendDimensions = false, httpClient = http).probeDimension()
+        RemoteEmbedder(config, model, dimension = 1, sendDimensions = false, httpClient = http, usage = usage).probeDimension()
 }

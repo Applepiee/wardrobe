@@ -21,7 +21,7 @@ object RemoteStorageFactory {
                 .removePrefix("ftps://").removePrefix("ftp://")
                 .substringBefore('/')
                 .substringBefore(':')
-            if (host.isBlank()) throw SyncException("请填写 FTP 服务器地址")
+            if (host.isBlank()) throw SyncException("Enter the FTP server address")
             FtpStorage(
                 host = host,
                 port = config.port ?: 21,
@@ -32,9 +32,9 @@ object RemoteStorageFactory {
             )
         }
         SyncBackendType.GOOGLE_DRIVE -> {
-            if (googleTokens == null || config.googleAccount.isBlank()) throw SyncException("尚未登录 Google 账号")
+            if (googleTokens == null || config.googleAccount.isBlank()) throw SyncException("You're not signed in to Google")
             GoogleDriveStorage(googleTokens, GoogleDriveStorage.ROOT_DIR, httpClient)
         }
-        SyncBackendType.NONE -> throw SyncException("尚未启用云同步")
+        SyncBackendType.NONE -> throw SyncException("Cloud sync is off")
     }
 }

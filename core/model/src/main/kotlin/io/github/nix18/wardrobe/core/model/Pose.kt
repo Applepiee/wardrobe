@@ -7,24 +7,24 @@ import kotlinx.serialization.Serializable
  * “左/右”指人物自身的左右：面向镜头时，人物的右手在画面左侧。
  */
 enum class PoseJoint(val label: String) {
-    NOSE("鼻尖"),
-    NECK("颈部"),
-    RIGHT_SHOULDER("右肩"),
-    RIGHT_ELBOW("右肘"),
-    RIGHT_WRIST("右手腕"),
-    LEFT_SHOULDER("左肩"),
-    LEFT_ELBOW("左肘"),
-    LEFT_WRIST("左手腕"),
-    RIGHT_HIP("右髋"),
-    RIGHT_KNEE("右膝"),
-    RIGHT_ANKLE("右脚踝"),
-    LEFT_HIP("左髋"),
-    LEFT_KNEE("左膝"),
-    LEFT_ANKLE("左脚踝"),
-    RIGHT_EYE("右眼"),
-    LEFT_EYE("左眼"),
-    RIGHT_EAR("右耳"),
-    LEFT_EAR("左耳"),
+    NOSE("nose"),
+    NECK("neck"),
+    RIGHT_SHOULDER("right shoulder"),
+    RIGHT_ELBOW("right elbow"),
+    RIGHT_WRIST("right wrist"),
+    LEFT_SHOULDER("left shoulder"),
+    LEFT_ELBOW("left elbow"),
+    LEFT_WRIST("left wrist"),
+    RIGHT_HIP("right hip"),
+    RIGHT_KNEE("right knee"),
+    RIGHT_ANKLE("right ankle"),
+    LEFT_HIP("left hip"),
+    LEFT_KNEE("left knee"),
+    LEFT_ANKLE("left ankle"),
+    RIGHT_EYE("right eye"),
+    LEFT_EYE("left eye"),
+    RIGHT_EAR("right ear"),
+    LEFT_EAR("left ear"),
 }
 
 /**
@@ -119,7 +119,7 @@ data class PoseSkeleton(val points: List<PosePoint?>) {
 
         /** 由 18 组 (x, y, z) 构造，NaN 表示缺失 */
         fun of3(vararg xyz: Float): PoseSkeleton {
-            require(xyz.size == PoseJoint.entries.size * 3) { "需要 ${PoseJoint.entries.size} 组坐标" }
+            require(xyz.size == PoseJoint.entries.size * 3) { "Needs ${PoseJoint.entries.size} coordinate triples" }
             return PoseSkeleton(
                 PoseJoint.entries.indices.map { i ->
                     val x = xyz[i * 3]
@@ -132,7 +132,7 @@ data class PoseSkeleton(val points: List<PosePoint?>) {
 
         /** 由 18 对坐标构造，NaN 表示缺失 */
         fun of(vararg xy: Float): PoseSkeleton {
-            require(xy.size == PoseJoint.entries.size * 2) { "需要 ${PoseJoint.entries.size} 对坐标" }
+            require(xy.size == PoseJoint.entries.size * 2) { "Needs ${PoseJoint.entries.size} coordinate pairs" }
             return PoseSkeleton(
                 PoseJoint.entries.indices.map { i ->
                     val x = xy[i * 2]
@@ -171,20 +171,17 @@ data class PoseTemplate(
 }
 
 /**
- * 试穿时使用的动作：内置预设或用户模板。
- * [descriptionEn] 用于英文提示词（GPT / Gemini 等），用户模板没有英文说明时为空。
- * [promptText]、[promptTextEn] 是发给图像模型的说明：内置动作就是 [description]、[descriptionEn]；
- * 用户模板在用户写的说明之外，补上按骨骼写出的说明（见 core:domain 的 PoseDescriber）。
+ * A pose for try-on: a preset or the user's own template.
+ * [promptText] is what the image model gets: the [description], or for a template without one a text written from its
+ * skeleton (see PoseDescriber in core:domain).
  */
 data class PoseGuide(
     val id: String,
     val name: String,
     val description: String,
-    val descriptionEn: String,
     val skeleton: PoseSkeleton,
     val isPreset: Boolean,
     val promptText: String = description,
-    val promptTextEn: String = descriptionEn,
     val sourceImage: String? = null,
     val sourceMirrored: Boolean = false,
 )

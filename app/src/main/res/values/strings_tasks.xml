@@ -20,14 +20,12 @@
     <string name="tasks_failed_unknown">Recognition failed</string>
     <string name="tasks_kind_tryon">Try-on</string>
     <string name="tasks_kind_model">Model images</string>
-    <string name="tasks_retry_views">Retry %1$d views</string>
-    <string name="tasks_view_partial">View generated images</string>
     <string name="tasks_analysis_empty_title">No tagging tasks</string>
     <string name="tasks_analysis_empty_message">When you add garments, AI recognizes categories, colors, and styles in the background. Successful tasks are removed.</string>
     <string name="tasks_images_empty_title">No image generation tasks</string>
-    <string name="tasks_images_empty_message">Try-on and model generation tasks run from this queue. Successful tasks are removed, and results appear in Try-on history or Models.</string>
+    <string name="tasks_images_empty_message">Try-ons, models and thumbnails that are being generated appear here. Finished ones move to Try-on history, Models or your wardrobe.</string>
     <string name="tasks_analysis_footer">Successful tasks leave the list automatically. If canceled, garments stay unrecognized and can be recognized later from the edit screen.</string>
-    <string name="tasks_images_footer">Image generation tasks run in order and leave the list when successful. Pending tasks are held in memory. Submit them again if Android closes the app.</string>
+    <string name="tasks_images_footer">Try-ons, models and backgrounds run one after another; thumbnails run next to them. Finished tasks leave the list. Pending tasks are held in memory, so submit them again if Android closes the app.</string>
     <string name="tasks_stalled">Recognition paused after an AI service error. Check your settings and restart recognition for the queued garments.</string>
     <string name="tasks_resume">Start recognition</string>
     <string name="tasks_setup_ai">Configure</string>
@@ -43,4 +41,5 @@
     <string name="generation_background_settings">Open settings</string>
     <string name="generation_background_later">Got it</string>
     <string name="tasks_background_hint">This phone may suspend the app when the screen locks or the app moves to the background. In App info › Battery, allow background activity or choose Unrestricted to keep generation running.</string>
+    <string name="tasks_kind_thumbnail">Catalog thumbnail</string>
 </resources>

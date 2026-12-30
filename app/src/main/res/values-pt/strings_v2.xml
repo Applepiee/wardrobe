@@ -163,7 +163,6 @@
     <string name="v2_tryon_biu_btn_queued">Zás~ Na fila de espera ✨</string>
     <string name="v2_tryon_biu_toast_title">Zás~ Prova enviada ✨</string>
     <string name="v2_tryon_biu_toast_queued_title">Zás~ Adicionada à fila ✨</string>
-    <string name="v2_tryon_biu_toast_sub">%1$s · gerando %2$d vista(s)</string>
     <string name="v2_tryon_biu_view_progress">Progresso</string>
     <string name="v2_tryon_outfit_applied">✨ Look aplicado à modelo</string>
     <string name="v2_wizard_tab_standard">Por uso / Grátis</string>

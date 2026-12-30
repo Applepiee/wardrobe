@@ -51,7 +51,7 @@ class RemoteEmbedderTest {
         assertEquals("/v1/embeddings", recorded.url.encodedPath)
         val body = LenientJson.parseToJsonElement(recorded.body!!.utf8()).jsonObject
         assertEquals(2, body["dimensions"]!!.jsonPrimitive.content.toInt())
-        assertEquals("颜色：白色；", body["input"]!!.jsonArray[0].jsonPrimitive.content)
+        assertEquals("Color: 白色; ", body["input"]!!.jsonArray[0].jsonPrimitive.content)
     }
 
     @Test

@@ -20,14 +20,10 @@
     <string name="tasks_failed_unknown">Anerkennung fehlgeschlagen</string>
     <string name="tasks_kind_tryon">Virtuelle Anprobe</string>
     <string name="tasks_kind_model">Modellbilder</string>
-    <string name="tasks_retry_views">%1$d Ansichten wiederholen</string>
-    <string name="tasks_view_partial">Generierte Bilder ansehen</string>
     <string name="tasks_analysis_empty_title">Keine Tagging-Aufgaben</string>
     <string name="tasks_analysis_empty_message">Wenn Sie Kleidungsstücke hinzufügen, erkennt KI Kategorien, Farben und Stile im Hintergrund. Erfolgreiche Aufgaben werden entfernt.</string>
     <string name="tasks_images_empty_title">Keine Bilderzeugungsaufgaben</string>
-    <string name="tasks_images_empty_message">Virtuelle Anprobe- und Modellgenerierungsaufgaben werden aus dieser Warteschlange ausgeführt. Erfolgreiche Aufgaben werden entfernt, und die Ergebnisse werden in der Virtuelle Anprobe-Historie oder in Modellen angezeigt.</string>
     <string name="tasks_analysis_footer">Erfolgreiche Aufgaben verlassen die Liste automatisch. Wenn sie abgebrochen werden, bleiben Kleidungsstücke unerkannt und können später auf dem Bearbeitungsbildschirm erkannt werden.</string>
-    <string name="tasks_images_footer">Bildgenerierungsaufgaben laufen in der Reihenfolge und verlassen die Liste, wenn sie erfolgreich sind. Ausstehende Aufgaben werden im Speicher gespeichert. Senden Sie sie erneut, wenn Android die App schließt.</string>
     <string name="tasks_stalled">Die Erkennung wurde nach einem KI-Servicefehler unterbrochen. Überprüfen Sie Ihre Einstellungen und starten Sie die Erkennung für die in der Warteschlange stehenden Kleidungsstücke neu.</string>
     <string name="tasks_resume">Beginn der Anerkennung</string>
     <string name="tasks_setup_ai">Konfigurieren</string>

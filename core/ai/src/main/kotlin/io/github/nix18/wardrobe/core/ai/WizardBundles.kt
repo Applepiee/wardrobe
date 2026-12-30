@@ -67,7 +67,7 @@ object WizardBundles {
                 BundleRoleSpec(
                     roleKey = "doubao_chat",
                     presetId = "doubao",
-                    friendlyNameZh = "豆包 · 自动认衣服",
+                    friendlyNameZh = "Doubao · Tagging",
                     friendlyNameEn = "Doubao · Auto Tagging",
                     setAsDefaultChat = true,
                     routeTasks = setOf(AiTask.ANALYZE, AiTask.COMPARE, AiTask.PARSE_QUERY),
@@ -75,9 +75,9 @@ object WizardBundles {
                 BundleRoleSpec(
                     roleKey = "doubao_tryon",
                     presetId = "seedream",
-                    friendlyNameZh = "豆包 · 魔法试衣镜",
+                    friendlyNameZh = "Doubao · Try-on",
                     friendlyNameEn = "Doubao · Magic Mirror",
-                    routeTasks = setOf(AiTask.TRY_ON, AiTask.MODEL_CREATE, AiTask.MODEL_CLEANUP),
+                    routeTasks = setOf(AiTask.TRY_ON, AiTask.MODEL_CREATE, AiTask.MODEL_CLEANUP, AiTask.CATALOG),
                 ),
             ),
         ),
@@ -93,7 +93,7 @@ object WizardBundles {
                 BundleRoleSpec(
                     roleKey = "qwen_chat",
                     presetId = "qwen",
-                    friendlyNameZh = "通义千问 · 自动认衣服",
+                    friendlyNameZh = "Qwen · Tagging",
                     friendlyNameEn = "Qwen · Auto Tagging",
                     extraBody = "{\"enable_thinking\": false}",
                     setAsDefaultChat = true,
@@ -102,15 +102,15 @@ object WizardBundles {
                 BundleRoleSpec(
                     roleKey = "qwen_tryon_edit",
                     presetId = "qwen-image",
-                    friendlyNameZh = "通义万相 · 魔法试衣镜",
+                    friendlyNameZh = "Qwen · Try-on",
                     friendlyNameEn = "Qwen Image · Magic Mirror",
                     modelOverride = "qwen-image-edit-plus",
-                    routeTasks = setOf(AiTask.TRY_ON, AiTask.MODEL_CLEANUP),
+                    routeTasks = setOf(AiTask.TRY_ON, AiTask.MODEL_CLEANUP, AiTask.CATALOG),
                 ),
                 BundleRoleSpec(
                     roleKey = "qwen_model_create",
                     presetId = "qwen-image",
-                    friendlyNameZh = "通义万相 · 虚拟模特",
+                    friendlyNameZh = "Qwen · Models",
                     friendlyNameEn = "Qwen Image · Model Muse",
                     modelOverride = "qwen-image-plus",
                     routeTasks = setOf(AiTask.MODEL_CREATE),
@@ -129,7 +129,7 @@ object WizardBundles {
                 BundleRoleSpec(
                     roleKey = "gemini_chat",
                     presetId = "gemini",
-                    friendlyNameZh = "Gemini · 自动认衣服",
+                    friendlyNameZh = "Gemini · Tagging",
                     friendlyNameEn = "Gemini · Auto Tagging",
                     modelOverride = "gemini-2.5-flash",
                     setAsDefaultChat = true,
@@ -138,10 +138,10 @@ object WizardBundles {
                 BundleRoleSpec(
                     roleKey = "gemini_image",
                     presetId = "gemini-image",
-                    friendlyNameZh = "Gemini · 魔法试衣镜",
+                    friendlyNameZh = "Gemini · Try-on",
                     friendlyNameEn = "Gemini · Magic Mirror",
                     modelOverride = "gemini-2.5-flash-image",
-                    routeTasks = setOf(AiTask.TRY_ON, AiTask.MODEL_CREATE, AiTask.MODEL_CLEANUP),
+                    routeTasks = setOf(AiTask.TRY_ON, AiTask.MODEL_CREATE, AiTask.MODEL_CLEANUP, AiTask.CATALOG),
                 ),
             ),
         ),
@@ -157,7 +157,7 @@ object WizardBundles {
                 BundleRoleSpec(
                     roleKey = "zhipu_free_vision",
                     presetId = "zhipu",
-                    friendlyNameZh = "智谱 GLM · 免费认衣服",
+                    friendlyNameZh = "Zhipu GLM · Free tagging",
                     friendlyNameEn = "Zhipu GLM · Free Tagging",
                     modelOverride = "glm-4v-flash",
                     maxConcurrency = 1,
@@ -178,7 +178,7 @@ object WizardBundles {
                 BundleRoleSpec(
                     roleKey = "siliconflow_vision",
                     presetId = "siliconflow",
-                    friendlyNameZh = "硅基流动 · 自动认衣服",
+                    friendlyNameZh = "SiliconFlow · Tagging",
                     friendlyNameEn = "SiliconFlow · Auto Tagging",
                     modelOverride = "Qwen/Qwen2.5-VL-72B-Instruct",
                     setAsDefaultChat = true,
@@ -201,7 +201,7 @@ object WizardBundles {
                 BundleRoleSpec(
                     roleKey = "doubao_coding_vision",
                     presetId = "doubao-coding-plan",
-                    friendlyNameZh = "豆包 Coding Plan · 识图穿搭",
+                    friendlyNameZh = "Doubao Coding Plan · Tagging",
                     friendlyNameEn = "Doubao Coding Plan · Vision",
                     setAsDefaultChat = true,
                     routeTasks = setOf(AiTask.ANALYZE, AiTask.COMPARE, AiTask.PARSE_QUERY),
@@ -222,7 +222,7 @@ object WizardBundles {
                 BundleRoleSpec(
                     roleKey = "qwen_coding_vision",
                     presetId = "qwen-coding-plan",
-                    friendlyNameZh = "百炼 Coding Plan · 识图穿搭",
+                    friendlyNameZh = "Qwen Coding Plan · Tagging",
                     friendlyNameEn = "Bailian Coding Plan · Vision",
                     extraBody = "{\"enable_thinking\": false}",
                     setAsDefaultChat = true,
@@ -244,7 +244,7 @@ object WizardBundles {
                 BundleRoleSpec(
                     roleKey = "zhipu_coding_vision",
                     presetId = "zhipu-coding-plan",
-                    friendlyNameZh = "智谱 Coding Plan · 识图穿搭",
+                    friendlyNameZh = "Zhipu Coding Plan · Tagging",
                     friendlyNameEn = "Zhipu Coding Plan · Vision",
                     setAsDefaultChat = true,
                     routeTasks = setOf(AiTask.ANALYZE, AiTask.COMPARE, AiTask.PARSE_QUERY),
@@ -265,7 +265,7 @@ object WizardBundles {
                 BundleRoleSpec(
                     roleKey = "minimax_token_vision",
                     presetId = "minimax-token-plan",
-                    friendlyNameZh = "MiniMax M Plan · 识图穿搭",
+                    friendlyNameZh = "MiniMax M Plan · Tagging",
                     friendlyNameEn = "MiniMax M Plan · Vision",
                     setAsDefaultChat = true,
                     routeTasks = setOf(AiTask.ANALYZE, AiTask.COMPARE, AiTask.PARSE_QUERY),
@@ -286,7 +286,7 @@ object WizardBundles {
                 BundleRoleSpec(
                     roleKey = "tencent_token_vision",
                     presetId = "tencent-token-plan",
-                    friendlyNameZh = "腾讯云 Token Plan · 识图穿搭",
+                    friendlyNameZh = "Tencent Token Plan · Tagging",
                     friendlyNameEn = "Tencent Token Plan · Vision",
                     setAsDefaultChat = true,
                     routeTasks = setOf(AiTask.ANALYZE, AiTask.COMPARE, AiTask.PARSE_QUERY),

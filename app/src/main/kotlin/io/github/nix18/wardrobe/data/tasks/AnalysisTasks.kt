@@ -68,7 +68,7 @@ class AnalysisTaskRepository @Inject constructor(
     private fun AnalysisTaskRow.toTask(position: Int?) = AnalysisTask(
         garmentId = id,
         name = name.ifBlank {
-            (tags[TagDimension.COLOR].firstOrNull().orEmpty() + tags[TagDimension.CATEGORY].firstOrNull().orEmpty()).ifBlank { "未命名衣物" }
+            (tags[TagDimension.COLOR].firstOrNull().orEmpty() + tags[TagDimension.CATEGORY].firstOrNull().orEmpty()).ifBlank { "Unnamed item" }
         },
         thumbName = thumbName,
         status = aiStatus,

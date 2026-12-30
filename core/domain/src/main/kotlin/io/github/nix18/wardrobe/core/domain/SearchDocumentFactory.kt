@@ -9,7 +9,7 @@ data class PieceDocument(val key: String, val garmentId: String, val part: TryOn
 
 /** 关键词、向量与结果归因使用同一单品文档。整套备注只在记录级文档出现，避免属性串件。 */
 object SearchDocumentFactory {
-    const val VERSION = "pieces-v2"
+    const val VERSION = "pieces-v3"
     fun documents(garment: Garment, catalog: CategoryCatalog): List<PieceDocument> = buildList {
         add(PieceDocument("${garment.id}#record", garment.id, null,
             TagDocument(emptyMap(), listOf(garment.name, garment.notes, garment.brand, garment.size).filter { it.isNotBlank() }.joinToString(" "))))
@@ -27,19 +27,29 @@ object SearchDocumentFactory {
         val groups = mutableListOf<List<String>>()
         val aliases = CategoryCatalog.aliases.values.map { it.map(TextNormalizer::normalize) }
         aliases.sortedByDescending { it.maxOf(String::length) }.forEach { values ->
-            val found = values.sortedByDescending(String::length).firstOrNull { text.contains(it) }
-            if (found != null) { groups += values; text = text.replace(found, "") }
+            val found = values.sortedByDescending(String::length).firstOrNull { TextNormalizer.containsTerm(text, it) }
+            if (found != null) { groups += values; text = text.replace(found, " ") }
         }
-        listOf("白色", "黑色", "蓝色", "红色", "绿色", "棕色", "粉色", "紫色", "灰色", "黄色").forEach { color ->
-            if (text.contains(color)) { groups += listOf(color); text = text.replace(color, "") }
+        COLORS.forEach { names ->
+            val found = names.firstOrNull { TextNormalizer.containsTerm(text, it) }
+            if (found != null) { groups += names; text = text.replace(found, " ") }
         }
         query.tags.allValues().forEach { value ->
             val normalized = TextNormalizer.normalize(value)
             if (groups.none { normalized in it }) groups += aliases.firstOrNull { normalized in it } ?: listOf(normalized)
         }
-        if (groups.isEmpty() && text.isNotBlank()) groups += listOf(text)
+        if (groups.isEmpty()) text.split(' ').filter { it.isNotBlank() && it !in FILLER_WORDS }.forEach { groups += listOf(it) }
         return groups
     }
 
-    fun lexicalMatch(doc: PieceDocument, terms: List<List<String>>): Boolean = terms.isNotEmpty() && terms.all { group -> group.any { doc.text.contains(it) } }
+    fun lexicalMatch(doc: PieceDocument, terms: List<List<String>>): Boolean = terms.isNotEmpty() && terms.all { group -> group.any { TextNormalizer.containsTerm(doc.text, it) } }
+
+    /** English name first; the Chinese name lets Chinese queries match too */
+    private val COLORS = listOf(
+        listOf("white", "白色"), listOf("black", "黑色"), listOf("navy", "藏青色"), listOf("blue", "蓝色"), listOf("red", "红色"),
+        listOf("green", "绿色"), listOf("brown", "棕色"), listOf("pink", "粉色"), listOf("purple", "紫色"), listOf("gray", "grey", "灰色"),
+        listOf("yellow", "黄色"), listOf("orange", "橙色"), listOf("beige", "米色"), listOf("khaki", "卡其色"),
+    )
+
+    private val FILLER_WORDS = setOf("a", "an", "the", "for", "with", "and", "or", "of", "in", "on", "to", "my", "some", "something", "that", "i", "can", "wear")
 }

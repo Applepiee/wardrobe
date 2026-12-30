@@ -66,7 +66,7 @@ class GoogleDriveAuth @Inject constructor(
 
     /** 发起授权；[email] 为空时由用户选择账号 */
     suspend fun authorize(email: String?): GoogleAuthOutcome {
-        if (!isPlayServicesAvailable()) throw SyncException("此设备没有可用的 Google Play 服务，无法登录 Google 账号")
+        if (!isPlayServicesAvailable()) throw SyncException("This device has no working Google Play services, so you can't sign in to Google")
         val request = AuthorizationRequest.builder()
             .setRequestedScopes(listOf(Scope(GoogleDriveStorage.SCOPE)))
             .apply { if (!email.isNullOrBlank()) setAccount(Account(email, ACCOUNT_TYPE)) }
@@ -99,7 +99,7 @@ class GoogleDriveAuth @Inject constructor(
     /** 同步时获取令牌：按已登录的账号静默授权；授权已被撤销时提示用户重新登录 */
     override suspend fun token(refresh: Boolean): String = mutex.withLock {
         val email = settings.current().sync.googleAccount
-        if (email.isBlank()) throw SyncException("尚未登录 Google 账号")
+        if (email.isBlank()) throw SyncException("You're not signed in to Google")
         val current = cached
         if (refresh && current != null) {
             clear(current.token)
@@ -115,7 +115,7 @@ class GoogleDriveAuth @Inject constructor(
                 remember(email, outcome.token)
                 outcome.token
             }
-            is GoogleAuthOutcome.NeedsConsent -> throw SyncException("Google 授权已失效，请在同步设置中重新登录")
+            is GoogleAuthOutcome.NeedsConsent -> throw SyncException("Google access has expired. Sign in again in the sync settings")
         }
     }
 
@@ -140,17 +140,17 @@ class GoogleDriveAuth @Inject constructor(
     }
 
     private fun AuthorizationResult.tokenOrThrow(): String =
-        accessToken?.takeIf { it.isNotBlank() } ?: throw SyncException("Google 没有返回访问令牌，请重试")
+        accessToken?.takeIf { it.isNotBlank() } ?: throw SyncException("Google returned no access token. Try again")
 
     private suspend fun toSyncException(e: ApiException): SyncException {
         val message = when (e.statusCode) {
             CommonStatusCodes.DEVELOPER_ERROR -> {
-                val sha1 = withContext(Dispatchers.IO) { signingSha1() } ?: "未知"
-                "Google 登录尚未配置：请在 Google Cloud 控制台为包名 $packageName、SHA-1 $sha1 创建 Android OAuth 客户端，并启用 Google Drive API"
+                val sha1 = withContext(Dispatchers.IO) { signingSha1() } ?: "unknown"
+                "Google sign-in isn't set up: in the Google Cloud console, create an Android OAuth client for package $packageName and SHA-1 $sha1, and turn on the Google Drive API"
             }
-            CommonStatusCodes.NETWORK_ERROR, CommonStatusCodes.TIMEOUT -> "无法连接 Google 服务，请检查网络"
-            CommonStatusCodes.CANCELED -> "已取消登录"
-            else -> "Google 授权失败（${CommonStatusCodes.getStatusCodeString(e.statusCode)}）：${e.message.orEmpty()}"
+            CommonStatusCodes.NETWORK_ERROR, CommonStatusCodes.TIMEOUT -> "Can't reach Google. Check your network"
+            CommonStatusCodes.CANCELED -> "Sign-in canceled"
+            else -> "Google sign-in failed (${CommonStatusCodes.getStatusCodeString(e.statusCode)}): ${e.message.orEmpty()}"
         }
         return SyncException(message, e)
     }

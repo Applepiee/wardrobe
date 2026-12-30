@@ -191,6 +191,12 @@ class GarmentRepository @Inject constructor(
         val keptIds = images.map { it.id }.toSet()
         val removed = existingImages.filter { it.id !in keptIds }.map { it.copy(deletedAt = now, updatedAt = now) }
 
+        // The catalog picture shows the cover photo, so it goes when another photo becomes the cover.
+        // Read from the database: it may have been drawn while the item was open for editing.
+        val oldCatalog = dao.get(id)?.garment?.catalogImage
+        val oldCover = existingImages.minByOrNull { it.sortOrder }?.id
+        val catalog = oldCatalog?.takeIf { oldCover != null && oldCover == images.firstOrNull()?.id }
+
         val snapshot = taxonomy.current()
         val garment = GarmentClassification.normalize(Garment(
             id = id,
@@ -206,6 +212,7 @@ class GarmentRepository @Inject constructor(
             price = draft.price,
             favorite = draft.favorite,
             images = images,
+            catalogImage = catalog,
             aiStatus = draft.aiStatus,
             analyzedBy = draft.analyzedBy,
             analyzedAt = draft.analyzedAt,
@@ -218,6 +225,7 @@ class GarmentRepository @Inject constructor(
         }
         val referenced = db.imageReferenceDao().all().toSet()
         imageStore.delete(removed.flatMap { listOf(it.fileName, it.thumbName) }.filterNot { it in referenced })
+        if (oldCatalog != null && catalog == null) imageStore.deleteWithThumbs(listOf(oldCatalog))
         vectorIndex.index(garment, snapshot)
         return garment
     }
@@ -235,7 +243,7 @@ class GarmentRepository @Inject constructor(
 
     suspend fun applyAnalysis(id: String, analysis: GarmentAnalysis, overwrite: Boolean, sourceImageId: String? = null): Garment? {
         val garment = get(id) ?: return null
-        check(sourceImageId == null || garment.images.any { it.id == sourceImageId }) { "识别来源照片已移除，请重新识别当前照片" }
+        check(sourceImageId == null || garment.images.any { it.id == sourceImageId }) { "The photo used for recognition was removed. Recognize the current photos again" }
         val merged = AnalysisMerger.apply(GarmentDraft.from(garment), analysis, taxonomy.current(), overwrite, sourceImageId ?: garment.coverImage?.id)
         return save(merged)
     }
@@ -270,18 +278,40 @@ class GarmentRepository @Inject constructor(
 
     suspend fun setFavorite(id: String, favorite: Boolean) = dao.setFavorite(id, favorite, System.currentTimeMillis())
 
+    /** Sets or (with null) removes the AI-drawn catalog picture; false when the item no longer exists */
+    suspend fun setCatalogImage(id: String, file: String?): Boolean {
+        val old = dao.get(id)?.garment?.catalogImage
+        val updated = dao.setCatalogImage(id, file, System.currentTimeMillis()) > 0
+        if (updated && old != null && old != file) imageStore.deleteWithThumbs(listOf(old))
+        return updated
+    }
+
+    /** Applies [transform] to names, tags and parts, and refreshes everything derived from them */
+    suspend fun rewriteTexts(transform: (Garment) -> Garment) {
+        val snapshot = taxonomy.current()
+        dao.getAllActive().map { it.toDomain() }.forEach { garment ->
+            val next = transform(garment)
+            if (next == garment) return@forEach
+            val saved = GarmentClassification.normalize(next.copy(updatedAt = System.currentTimeMillis()), snapshot.catalog)
+            dao.upsert(saved.toEntity(searchTextOf(saved, snapshot)))
+            vectorIndex.index(saved, snapshot)
+        }
+    }
+
     suspend fun moveToLocation(ids: List<String>, locationId: String?) =
         dao.moveToLocation(ids, locationId, System.currentTimeMillis())
 
     suspend fun delete(id: String) {
         val now = System.currentTimeMillis()
         val images = dao.imagesOf(id).filter { it.deletedAt == null }
+        val catalog = dao.get(id)?.garment?.catalogImage
         db.withTransaction {
             dao.softDelete(id, now)
             dao.softDeleteImagesOf(id, now)
         }
         val referenced = db.imageReferenceDao().all().toSet()
         imageStore.delete(images.flatMap { listOf(it.fileName, it.thumbName) }.filterNot { it in referenced })
+        imageStore.deleteWithThumbs(listOfNotNull(catalog))
         vectorIndex.remove(id)
     }
 

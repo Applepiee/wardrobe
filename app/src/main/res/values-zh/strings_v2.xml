@@ -163,7 +163,6 @@
     <string name="v2_tryon_biu_btn_queued">Biu~ 已加入排队 ✨</string>
     <string name="v2_tryon_biu_toast_title">Biu~ 试穿任务已发出 ✨</string>
     <string name="v2_tryon_biu_toast_queued_title">Biu~ 已排入试衣队列 ✨</string>
-    <string name="v2_tryon_biu_toast_sub">%1$s · %2$d 个视角后台绘制中</string>
     <string name="v2_tryon_biu_view_progress">看进度</string>
     <string name="v2_tryon_outfit_applied">✨ 已为模特换上所选搭配</string>
     <string name="v2_wizard_tab_standard">按量 / 免费入门</string>

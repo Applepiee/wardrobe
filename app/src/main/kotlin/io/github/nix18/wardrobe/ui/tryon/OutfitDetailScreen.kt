@@ -67,22 +67,22 @@ import androidx.lifecycle.viewModelScope
 import androidx.navigation.toRoute
 import dagger.hilt.android.lifecycle.HiltViewModel
 import io.github.nix18.wardrobe.R
-import io.github.nix18.wardrobe.core.model.Outfit
 import io.github.nix18.wardrobe.core.model.NormalizedRect
-import io.github.nix18.wardrobe.data.repo.TaxonomyRepository
-import io.github.nix18.wardrobe.ui.components.GarmentPartImage
+import io.github.nix18.wardrobe.core.model.Outfit
 import io.github.nix18.wardrobe.core.model.TryOnView
-import io.github.nix18.wardrobe.data.image.ImageStore
 import io.github.nix18.wardrobe.data.background.BackgroundRepository
+import io.github.nix18.wardrobe.data.image.ImageStore
 import io.github.nix18.wardrobe.data.pose.PoseRepository
 import io.github.nix18.wardrobe.data.repo.BodyProfileRepository
 import io.github.nix18.wardrobe.data.repo.GarmentRepository
 import io.github.nix18.wardrobe.data.repo.OutfitRepository
+import io.github.nix18.wardrobe.data.repo.TaxonomyRepository
 import io.github.nix18.wardrobe.ui.components.ActionSheet
 import io.github.nix18.wardrobe.ui.components.AiLabelledImage
 import io.github.nix18.wardrobe.ui.components.AppIcon
 import io.github.nix18.wardrobe.ui.components.ConfirmDialog
 import io.github.nix18.wardrobe.ui.components.EmptyState
+import io.github.nix18.wardrobe.ui.components.GarmentPartImage
 import io.github.nix18.wardrobe.ui.components.InfoRow
 import io.github.nix18.wardrobe.ui.components.LoadingBox
 import io.github.nix18.wardrobe.ui.components.LocalImage
@@ -90,6 +90,7 @@ import io.github.nix18.wardrobe.ui.components.SheetAction
 import io.github.nix18.wardrobe.ui.components.SubPageTopBar
 import io.github.nix18.wardrobe.ui.components.TextTabs
 import io.github.nix18.wardrobe.ui.components.atelier.atelierFrame
+import io.github.nix18.wardrobe.ui.components.formatDateTime
 import io.github.nix18.wardrobe.ui.navigation.OutfitDetailRoute
 import io.github.nix18.wardrobe.ui.theme.extraColors
 import java.text.SimpleDateFormat
@@ -145,7 +146,7 @@ class OutfitDetailViewModel @Inject constructor(
                             else -> parts
                         }
                     }.orEmpty()
-                    if (selected.isEmpty()) listOf(OutfitGarment(worn.key, "原单品已移除", null, worn.garmentId))
+                    if (selected.isEmpty()) listOf(OutfitGarment(worn.key, "Item removed", null, worn.garmentId))
                     else selected.map { part -> OutfitGarment("${worn.garmentId}#${part.id}", part.name,
                         worn.sourceFile ?: original?.imageFor(part)?.fileName, worn.garmentId, part.bbox, catalog.name(part.categoryId)) }
                 }.distinctBy { it.id }
@@ -314,7 +315,6 @@ fun OutfitDetailScreen(
 internal fun OutfitInfo(state: OutfitDetailUiState, onOpenPiece: (String, String?) -> Unit) {
     val outfit = state.outfit ?: return
     val extra = MaterialTheme.extraColors
-    val format = remember { SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.getDefault()) }
     Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
         Surface(
             shape = RoundedCornerShape(18.dp),
@@ -334,7 +334,7 @@ internal fun OutfitInfo(state: OutfitDetailUiState, onOpenPiece: (String, String
                 if (outfit.backgroundId != null) InfoRow(stringResource(R.string.outfit_background), state.backgroundName ?: stringResource(R.string.outfit_deleted_background))
                 if (outfit.note.isNotBlank()) InfoRow(stringResource(R.string.outfit_note), outfit.note)
                 if (outfit.generatedBy.isNotBlank()) InfoRow(stringResource(R.string.outfit_generated_by), outfit.generatedBy)
-                InfoRow(stringResource(R.string.outfit_time), format.format(Date(outfit.createdAt)))
+                InfoRow(stringResource(R.string.outfit_time), formatDateTime(outfit.createdAt))
             }
         }
         if (state.garments.isNotEmpty()) {

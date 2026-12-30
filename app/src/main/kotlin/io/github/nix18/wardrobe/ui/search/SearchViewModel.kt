@@ -126,7 +126,7 @@ class SearchViewModel @Inject constructor(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                val msg = (e as? AiException)?.userMessage ?: e.message ?: "解析失败"
+                val msg = (e as? AiException)?.userMessage ?: e.message ?: "Couldn't read the request"
                 _state.update { it.copy(interpreting = false, message = msg) }
             }
         }
@@ -168,7 +168,7 @@ class SearchViewModel @Inject constructor(
             )
             val results = try { search.search(query) } catch (e: CancellationException) { throw e
             } catch (e: Exception) {
-                _state.update { it.copy(searching = false, message = e.message ?: "搜索失败，请重试") }
+                _state.update { it.copy(searching = false, message = e.message ?: "Search failed. Try again") }
                 return@launch
             }
             ensureActive()

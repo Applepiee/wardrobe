@@ -6,7 +6,6 @@
     <string name="background_task_count">%1$d 个背景任务，可查看进度</string>
     <string name="background_choose">选择背景</string>
     <string name="background_choose_tryon">选择试穿背景</string>
-    <string name="background_fixed_camera">三个视角使用同一背景，相机固定，人物原地转身。</string>
     <string name="background_default_short">默认浅灰</string>
     <string name="background_add_photo">从照片添加</string>
     <string name="background_queued">排队中…</string>
@@ -27,8 +26,6 @@
     <string name="background_remove_off_notice">照片已经是空场景时可关闭</string>
     <string name="background_extract_notice">将照片发给试穿所用的 AI 服务，生成一次空背景。保存后重复使用，不额外修改试穿成品。</string>
     <string name="background_keep_notice">直接保存原图；使用此背景试穿时，才发送给你配置的 AI 服务。</string>
-    <string name="pose_rear_turn">背面转身参考</string>
-    <string name="pose_rear_turn_hint">只改变观察方向，保持同一只手、同一条腿；背面图已转身，无需再翻转。单张照片看不到的深度仍需推断。</string>
     <string name="background_extraction">背景提取</string>
     <string name="background_retry_extract">重试提取</string>
     <string name="edit_outfit">编辑穿搭</string>

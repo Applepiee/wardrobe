@@ -19,11 +19,9 @@ class PhotoPoseRegressionTest {
     @Test fun realAsymmetricCrouchIsNotClassifiedAsSitting() {
         val skeleton = realPhoto()
         // Real ML Kit output from the supplied 1280 x 1280 photo, not a synthetic preset.
-        assertFalse(PoseDescriber.describe(PoseDepth.rebuild(skeleton))!!.zh.startsWith("坐姿："))
-        val guide = PoseTemplate("old", "old", "", skeleton, 0, 0).toGuide()
-        assertContains(guide.promptText, "膝盖高于")
-        assertContains(guide.promptTextEn, "preserve the asymmetric legs")
-        assertFalse(guide.promptText.contains("像在迈步"))
+        val text = PoseTemplate("old", "old", "", skeleton, 0, 0).toGuide().promptText
+        assertContains(text, "is higher than the other knee; preserve the asymmetric legs")
+        listOf("seated", "walking").forEach { assertFalse(text.contains(it), it) }
     }
 
     @Test fun photoSourceOverridesGuessesAndMirrorKeepsPhotoAndSkeletonTogether() {
@@ -31,7 +29,6 @@ class PhotoPoseRegressionTest {
         val guide = template.toGuide()
         assertEquals("images/pose.jpg", guide.sourceImage)
         assertEquals("", guide.promptText)
-        assertEquals("", guide.promptTextEn)
         val flipped = template.mirrored()
         assertTrue(flipped.sourceMirrored)
         assertEquals(template.skeleton.mirrored(), flipped.skeleton)

@@ -3,13 +3,19 @@ package io.github.nix18.wardrobe.core.ai.image
 import io.github.nix18.wardrobe.core.ai.ActiveClock
 import io.github.nix18.wardrobe.core.ai.AiClient
 import io.github.nix18.wardrobe.core.ai.AiException
+import io.github.nix18.wardrobe.core.ai.AiFeature
 import io.github.nix18.wardrobe.core.ai.AiLogger
+import io.github.nix18.wardrobe.core.ai.ApiUsage
 import io.github.nix18.wardrobe.core.ai.EndpointResolver
 import io.github.nix18.wardrobe.core.ai.ErrorMessages
 import io.github.nix18.wardrobe.core.ai.LenientJson
 import io.github.nix18.wardrobe.core.ai.RequestLimiter
 import io.github.nix18.wardrobe.core.ai.RetryPolicy
+import io.github.nix18.wardrobe.core.ai.TokenUsage
+import io.github.nix18.wardrobe.core.ai.UsageSink
 import io.github.nix18.wardrobe.core.ai.applyAuthHeaders
+import io.github.nix18.wardrobe.core.ai.asIntOrNull
+import io.github.nix18.wardrobe.core.ai.asObjectOrNull
 import io.github.nix18.wardrobe.core.ai.fetch
 import io.github.nix18.wardrobe.core.ai.fetchText
 import io.github.nix18.wardrobe.core.ai.withRetries
@@ -39,6 +45,8 @@ class ImageGenClient(
     private val limiter: RequestLimiter = RequestLimiter.Shared,
     /** 计时的一“秒”有多长（测试用） */
     private val clockTickMillis: Long = 1000,
+    private val usage: UsageSink = UsageSink.NONE,
+    private val feature: AiFeature = AiFeature.TEST,
 ) {
     private val timeoutSeconds = config.timeoutSeconds.coerceAtLeast(MIN_TIMEOUT_SECONDS).toLong()
 
@@ -71,21 +79,33 @@ class ImageGenClient(
             .post(adapter.buildBody(config, request))
             .applyAuthHeaders(config)
             .build()
-        logger.log("POST $url model=${config.model} 参考图 ${request.images.size} 张，超时 ${timeoutSeconds + TRANSFER_SECONDS} 秒")
+        logger.log("POST $url model=${config.model} ${request.images.size} reference image(s), timeout ${timeoutSeconds + TRANSFER_SECONDS}s")
         val start = System.nanoTime()
         val text = send(httpRequest)
         val root = parseRoot(text)
         val parsed = adapter.parse(root)
+        val tokens = tokensOf(root)
+        usage.record(ApiUsage(feature, config.name, config.baseUrl, config.model, tokens, images = parsed.refs.size))
         if (parsed.refs.isEmpty()) {
             val reason = parsed.failure
-                ?: parsed.text?.let { "模型没有生成图片，只返回了文字：${it.take(200)}" }
-                ?: "响应中没有图片"
+                ?: parsed.text?.let { "The model made no image and only replied: ${it.take(200)}" }
+                ?: "The reply has no image"
             throw AiException(AiException.Kind.EMPTY_RESPONSE, reason, responseBody = text.take(2000))
         }
         val images = parsed.refs.map { resolve(it) }
         val latency = (System.nanoTime() - start) / 1_000_000
-        logger.log("完成 ${latency}ms，得到 ${images.size} 张图片")
-        ImageGenResult(images, parsed.text, latency)
+        logger.log("Done in ${latency}ms, ${images.size} image(s) usage=$tokens")
+        ImageGenResult(images, parsed.text, latency, tokens)
+    }
+
+    /** Tokens as reported by OpenAI Images, Seedream and Chat Completions; Gemini and Alibaba Cloud report them differently */
+    private fun tokensOf(root: JsonObject): TokenUsage? = root["usage"].asObjectOrNull()?.let { reported ->
+        val details = (reported["input_tokens_details"] ?: reported["prompt_tokens_details"]).asObjectOrNull()
+        TokenUsage(
+            inputTokens = (reported["input_tokens"] ?: reported["prompt_tokens"]).asIntOrNull(),
+            outputTokens = (reported["output_tokens"] ?: reported["completion_tokens"]).asIntOrNull(),
+            imageInputTokens = details?.get("image_tokens").asIntOrNull(),
+        )
     }
 
     private suspend fun resolve(ref: ImageRef): GeneratedImage = when (ref) {
@@ -93,15 +113,15 @@ class ImageGenClient(
             val bytes = try {
                 Base64.getMimeDecoder().decode(ref.base64)
             } catch (e: IllegalArgumentException) {
-                throw AiException(AiException.Kind.PARSE, "返回的图片数据不是合法的 base64", cause = e)
+                throw AiException(AiException.Kind.PARSE, "The returned image data is not valid base64", cause = e)
             }
             GeneratedImage(bytes, ref.mimeType ?: sniffImageMime(bytes))
         }
         is ImageRef.Remote -> {
             // 结果链接自带签名，不附加鉴权头；读取图片时的超时、断线同样按服务设置重试
-            val bytes = http.fetch(Request.Builder().url(ref.url).get().build(), clock(), "下载生成的图片失败：") { response, _ ->
+            val bytes = http.fetch(Request.Builder().url(ref.url).get().build(), clock(), "Couldn't download the generated image: ") { response, _ ->
                 if (!response.isSuccessful) {
-                    throw AiException(AiException.Kind.NETWORK, "下载生成的图片失败（HTTP ${response.code}）", httpStatus = response.code)
+                    throw AiException(AiException.Kind.NETWORK, "Couldn't download the generated image (HTTP ${response.code})", httpStatus = response.code)
                 }
                 response.body.bytes()
             }
@@ -115,7 +135,7 @@ class ImageGenClient(
         val root = try {
             LenientJson.parseToJsonElement(text).jsonObject
         } catch (e: Exception) {
-            throw AiException(AiException.Kind.PARSE, "响应不是合法的 JSON：${text.take(200)}", responseBody = text.take(2000), cause = e)
+            throw AiException(AiException.Kind.PARSE, "The reply is not valid JSON: ${text.take(200)}", responseBody = text.take(2000), cause = e)
         }
         // 部分服务以 HTTP 200 返回错误体（中转的上游超时也常这样返回）
         val hasResult = listOf("data", "candidates", "output", "choices").any { root[it] != null && root[it] != JsonNull }
@@ -129,10 +149,10 @@ class ImageGenClient(
 
     private fun validateConfig(): ImageFormatAdapter {
         EndpointResolver.validate(config.baseUrl)?.let { throw AiException(AiException.Kind.CONFIG, it) }
-        if (config.model.isBlank()) throw AiException(AiException.Kind.CONFIG, "请填写模型名")
+        if (config.model.isBlank()) throw AiException(AiException.Kind.CONFIG, "Enter a model name")
         return ImageFormatAdapter.of(config.apiFormat) ?: throw AiException(
             AiException.Kind.CONFIG,
-            "“${config.name}”是对话服务，不能生成图片。请添加图像生成服务，并在“任务分配”中指定",
+            "“${config.name}” is a chat service and can't make images. Add an image service and choose it under “Task assignment”",
         )
     }
 

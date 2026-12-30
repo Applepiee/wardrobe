@@ -64,34 +64,35 @@ enum class TagDimension(
     val examples: List<String>,
 ) {
     CATEGORY(
-        "category", "品类", 3.0f, false,
-        listOf("T恤", "衬衫", "卫衣", "毛衣", "针织开衫", "背心", "夹克", "西装", "风衣", "大衣", "羽绒服",
-            "牛仔裤", "休闲裤", "运动裤", "短裤", "半身裙", "连衣裙", "运动鞋", "皮鞋", "靴子", "凉鞋", "包", "帽子"),
+        "category", "Category", 3.0f, false,
+        listOf("T-shirt", "shirt", "sweatshirt", "sweater", "cardigan", "tank top", "jacket", "blazer", "trench coat", "coat", "down jacket",
+            "jeans", "casual trousers", "sweatpants", "shorts", "skirt", "dress", "sneakers", "leather shoes", "boots", "sandals", "bag", "hat"),
     ),
     COLOR(
-        "color", "颜色", 2.5f, true,
-        listOf("白色", "黑色", "灰色", "米色", "卡其色", "棕色", "红色", "粉色", "橙色", "黄色", "绿色",
-            "蓝色", "藏青色", "紫色", "牛仔蓝", "多色"),
+        "color", "Color", 2.5f, true,
+        listOf("white", "black", "gray", "beige", "khaki", "brown", "red", "pink", "orange", "yellow", "green",
+            "blue", "navy", "purple", "denim blue", "multicolor"),
     ),
-    PATTERN("pattern", "图案", 1.5f, true, listOf("纯色", "条纹", "格纹", "印花", "波点", "拼色", "字母", "刺绣", "迷彩", "碎花")),
+    PATTERN("pattern", "Pattern", 1.5f, true, listOf("solid", "stripes", "plaid", "print", "polka dots", "color block", "lettering", "embroidery", "camouflage", "small floral")),
     MATERIAL(
-        "material", "材质", 1.5f, true,
-        listOf("棉", "麻", "真丝", "羊毛", "羊绒", "牛仔", "皮革", "针织", "雪纺", "涤纶", "灯芯绒", "羽绒", "摇粒绒"),
+        "material", "Material", 1.5f, true,
+        listOf("cotton", "linen", "silk", "wool", "cashmere", "denim", "leather", "knit", "chiffon", "polyester", "corduroy", "down", "fleece"),
     ),
     STYLE(
-        "style", "风格", 1.2f, true,
-        listOf("休闲", "通勤", "简约", "运动", "街头", "复古", "前卫", "优雅", "甜美", "学院", "商务", "中性", "日系", "法式", "工装", "机能", "暗黑"),
+        "style", "Style", 1.2f, true,
+        listOf("casual", "workwear", "minimalist", "sporty", "streetwear", "vintage", "avant-garde", "elegant", "sweet", "preppy", "business",
+            "gender-neutral", "Japanese-inspired", "French-inspired", "utility", "techwear", "dark"),
     ),
-    SEASON("season", "季节", 1.0f, true, listOf("春", "夏", "秋", "冬")),
-    OCCASION("occasion", "场合", 1.0f, true, listOf("日常", "通勤", "运动", "约会", "正式", "居家", "度假", "聚会")),
-    FIT("fit", "版型", 1.0f, false, listOf("修身", "常规", "宽松", "oversize")),
-    LENGTH("length", "衣长", 1.0f, false, listOf("短款", "常规", "中长款", "长款")),
-    NECKLINE("neckline", "领型", 0.8f, false, listOf("圆领", "V领", "翻领", "立领", "高领", "连帽", "一字领", "方领", "无领")),
-    SLEEVE("sleeve", "袖长", 0.8f, false, listOf("无袖", "短袖", "五分袖", "七分袖", "长袖")),
-    THICKNESS("thickness", "厚度", 0.6f, false, listOf("轻薄", "适中", "厚实")),
-    DETAILS("details", "细节", 0.6f, true, listOf("口袋", "纽扣", "拉链", "抽绳", "褶皱", "破洞", "刺绣", "蕾丝", "Logo")),
-    BRAND("brand", "品牌", 0.8f, false, emptyList()),
-    KEYWORDS("keywords", "关键词", 0.8f, true, emptyList()),
+    SEASON("season", "Season", 1.0f, true, listOf("spring", "summer", "autumn", "winter")),
+    OCCASION("occasion", "Occasion", 1.0f, true, listOf("everyday", "work", "sport", "date", "formal", "home", "vacation", "party")),
+    FIT("fit", "Fit", 1.0f, false, listOf("slim", "regular", "loose", "oversized")),
+    LENGTH("length", "Length", 1.0f, false, listOf("cropped", "regular", "mid-length", "long")),
+    NECKLINE("neckline", "Neckline", 0.8f, false, listOf("crew neck", "V-neck", "lapel collar", "stand collar", "turtleneck", "hooded", "off-shoulder", "square neck", "collarless")),
+    SLEEVE("sleeve", "Sleeve length", 0.8f, false, listOf("sleeveless", "short sleeve", "elbow-length sleeve", "three-quarter sleeve", "long sleeve")),
+    THICKNESS("thickness", "Thickness", 0.6f, false, listOf("light", "medium", "thick")),
+    DETAILS("details", "Details", 0.6f, true, listOf("pockets", "buttons", "zip", "drawstring", "pleats", "ripped", "embroidery", "lace", "logo")),
+    BRAND("brand", "Brand", 0.8f, false, emptyList()),
+    KEYWORDS("keywords", "Keywords", 0.8f, true, emptyList()),
     ;
 
     companion object {
@@ -99,10 +100,10 @@ enum class TagDimension(
 
         fun fromKey(key: String): TagDimension? = byKey[key.trim().lowercase()]
 
-        /** 兼容模型输出中文维度名，如 “颜色” */
+        /** Also accepts the label, or the Chinese label of earlier versions */
         fun fromKeyOrLabel(raw: String): TagDimension? {
             val k = raw.trim()
-            return fromKey(k) ?: entries.firstOrNull { it.label == k }
+            return fromKey(k) ?: entries.firstOrNull { it.label.equals(k, ignoreCase = true) } ?: LegacyChinese.dimensionKey(k)?.let(::fromKey)
         }
     }
 }

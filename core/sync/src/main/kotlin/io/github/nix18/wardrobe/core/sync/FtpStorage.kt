@@ -39,7 +39,7 @@ class FtpStorage(
                 block(c)
             } catch (e: IOException) {
                 disconnectQuietly()
-                throw SyncException("FTP 操作失败：${e.message}", e)
+                throw SyncException("FTP error: ${e.message}", e)
             }
         }
     }
@@ -53,10 +53,10 @@ class FtpStorage(
         try {
             c.connect(host, port)
             if (!FTPReply.isPositiveCompletion(c.replyCode)) {
-                throw SyncException("FTP 服务器拒绝连接：${c.replyString?.trim()}")
+                throw SyncException("The FTP server refused the connection: ${c.replyString?.trim()}")
             }
             if (!c.login(username.ifEmpty { "anonymous" }, password)) {
-                throw SyncException("FTP 登录失败，请检查用户名和密码")
+                throw SyncException("FTP sign-in failed. Check the user name and password")
             }
             if (c is FTPSClient) {
                 c.execPBSZ(0)
@@ -66,7 +66,7 @@ class FtpStorage(
             c.setFileType(FTP.BINARY_FILE_TYPE)
         } catch (e: IOException) {
             runCatching { c.disconnect() }
-            throw SyncException("无法连接 FTP 服务器 $host:$port：${e.message}", e)
+            throw SyncException("Can't connect to FTP server $host:$port: ${e.message}", e)
         }
         client = c
         return c
@@ -105,13 +105,13 @@ class FtpStorage(
         } else if (c.replyCode == FTPReply.FILE_UNAVAILABLE || c.replyCode == FTPReply.ACTION_ABORTED) {
             null
         } else {
-            throw SyncException("FTP 下载失败：${c.replyString?.trim()}")
+            throw SyncException("FTP download failed: ${c.replyString?.trim()}")
         }
     }
 
     override suspend fun write(path: String, bytes: ByteArray, ifMatch: String?) = withClient { c ->
         if (!c.storeFile(abs(path), ByteArrayInputStream(bytes))) {
-            throw SyncException("FTP 上传失败：${c.replyString?.trim()}")
+            throw SyncException("FTP upload failed: ${c.replyString?.trim()}")
         }
     }
 
@@ -126,7 +126,7 @@ class FtpStorage(
             current += "/$segment"
             if (!c.changeWorkingDirectory(current)) {
                 if (!c.makeDirectory(current)) {
-                    throw SyncException("FTP 创建目录失败：$current ${c.replyString?.trim()}")
+                    throw SyncException("Couldn't create FTP folder: $current ${c.replyString?.trim()}")
                 }
             }
         }

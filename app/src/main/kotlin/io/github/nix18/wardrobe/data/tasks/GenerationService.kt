@@ -49,10 +49,10 @@ class GenerationService : Service() {
         lastStartId = startId
         // startForegroundService 之后必须尽快进入前台，否则系统会结束应用
         try {
-            ServiceCompat.startForeground(this, NOTIFICATION_ID, notification(runner.waiting.value.size), FOREGROUND_TYPE)
+            ServiceCompat.startForeground(this, NOTIFICATION_ID, notification(runner.waiting.value.size + runner.quick.value), FOREGROUND_TYPE)
         } catch (e: Exception) {
             // 例如系统不允许此时启动前台服务：生成照常进行，只是没有保活
-            Log.w(TAG, "无法进入前台", e)
+            Log.w(TAG, "Can't move to the foreground", e)
             stopSelf(startId)
             return START_NOT_STICKY
         }
@@ -61,7 +61,10 @@ class GenerationService : Service() {
     }
 
     private suspend fun watch() {
-        combine(runner.current, runner.waiting) { current, waiting -> current to waiting.size }.collect { (current, waiting) ->
+        combine(runner.current, runner.waiting, runner.quick) { current, waiting, quick ->
+            // Thumbnails count as waiting, except the one the notification already talks about
+            (current ?: QUICK.takeIf { quick > 0 }) to waiting.size + if (current == null) (quick - 1).coerceAtLeast(0) else quick
+        }.collect { (current, waiting) ->
             if (current == null && waiting == 0) {
                 // 队列清空：期间又提交了任务（有更新的启动请求）时不停止
                 stopSelfResult(lastStartId)
@@ -107,7 +110,7 @@ class GenerationService : Service() {
 
     /** Android 15 起数据同步类前台服务每天最多运行 6 小时，到时系统会要求停止 */
     override fun onTimeout(startId: Int, fgsType: Int) {
-        Log.w(TAG, "前台服务运行时间已到上限，停止保活")
+        Log.w(TAG, "The foreground service reached its time limit")
         stopSelf()
     }
 
@@ -122,6 +125,7 @@ class GenerationService : Service() {
         private const val TAG = "GenerationService"
         private const val CHANNEL_ID = "generation"
         private const val NOTIFICATION_ID = 1001
+        private const val QUICK = "quick"
 
         /** 单个生图任务（含多个视角与脸部处理）的耗时上限 */
         private const val WAKE_LOCK_TIMEOUT_MS = 30 * 60 * 1000L

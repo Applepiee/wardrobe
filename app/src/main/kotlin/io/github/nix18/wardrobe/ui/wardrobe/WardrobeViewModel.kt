@@ -1,5 +1,9 @@
 package io.github.nix18.wardrobe.ui.wardrobe
 
+import io.github.nix18.wardrobe.core.model.AiTask
+import io.github.nix18.wardrobe.data.settings.SettingsRepository
+import io.github.nix18.wardrobe.data.catalog.CatalogGenerator
+import io.github.nix18.wardrobe.data.ai.WardrobeTranslator
 import io.github.nix18.wardrobe.R
 import dagger.hilt.android.qualifiers.ApplicationContext
 import android.content.Context
@@ -20,6 +24,9 @@ import io.github.nix18.wardrobe.data.tasks.BatchImporter
 import io.github.nix18.wardrobe.data.tasks.ImportProgress
 import io.github.nix18.wardrobe.ui.tryon.TryOnRequests
 import io.github.nix18.wardrobe.work.WorkScheduler
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -34,10 +41,10 @@ import kotlinx.coroutines.launch
 import javax.inject.Inject
 
 enum class WardrobeSort(val label: String) {
-    NEWEST("最新添加"),
-    OLDEST("最早添加"),
-    RECENTLY_EDITED("最近修改"),
-    NAME("名称"),
+    NEWEST("Newest"),
+    OLDEST("Oldest"),
+    RECENTLY_EDITED("Recently edited"),
+    NAME("Name"),
 }
 
 data class WardrobeFilters(
@@ -58,17 +65,30 @@ data class WardrobeUiState(
     val aiConfigured: Boolean = false,
 )
 
+/** Something the app can do for the whole wardrobe; one at a time */
+sealed interface WardrobeNotice {
+    /** [items] were described in Chinese by an earlier version */
+    data class Translate(val items: Int, val running: Boolean = false, val error: String? = null) : WardrobeNotice
+
+    /** [items] have no catalog thumbnail; [cost] is the estimated total in dollars */
+    data class Thumbnails(val items: Int, val cost: Double?) : WardrobeNotice
+}
+
+@OptIn(FlowPreview::class)
 @HiltViewModel
 class WardrobeViewModel @Inject constructor(
     @ApplicationContext private val context: Context,
     private val garments: GarmentRepository,
     taxonomy: TaxonomyRepository,
-    providers: AiProviderRepository,
+    private val providers: AiProviderRepository,
     private val scheduler: WorkScheduler,
     private val importer: BatchImporter,
     requests: WardrobeRequests,
     private val tryOnRequests: TryOnRequests,
     private val stylistCoordinator: OutfitStylistCoordinator,
+    private val translator: WardrobeTranslator,
+    private val catalog: CatalogGenerator,
+    private val settings: SettingsRepository,
 ) : ViewModel() {
 
     private val filters = MutableStateFlow(WardrobeFilters())
@@ -94,6 +114,36 @@ class WardrobeViewModel @Inject constructor(
                 importer.consumeResult()
             }
         }
+    }
+
+    /** Items whose thumbnail is waiting or being drawn */
+    val drawing: StateFlow<Set<String>> = catalog.jobs.map { jobs -> jobs.values.filter { it.running }.map { it.garmentId }.toSet() }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptySet())
+
+    /** Items without a thumbnail that nothing is being done for. New items get theirs a moment after they are recognized. */
+    private val missingThumbnails = combine(catalog.missing.debounce(1_500), catalog.jobs) { missing, jobs -> missing.filter { it !in jobs } }
+
+    val notice: StateFlow<WardrobeNotice?> = combine(
+        translator.chineseItems, translator.state, missingThumbnails.onStart { emit(emptyList()) }, settings.settings, providers.providers,
+    ) { chinese, translation, missing, s, list ->
+        when {
+            chinese > 0 && list.any { !it.apiFormat.generatesImages } -> WardrobeNotice.Translate(chinese, translation.running, translation.error)
+            missing.isNotEmpty() && s.autoCatalog && !s.catalogOfferClosed -> providers.resolveFor(AiTask.CATALOG)?.let { config ->
+                val each = s.imagePreset(AiTask.CATALOG).apply(config).outputCost(AiTask.CATALOG)
+                WardrobeNotice.Thumbnails(missing.size, each?.let { it * missing.size })
+            }
+            else -> null
+        }
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    fun translateWardrobe() = translator.translate()
+
+    fun createThumbnails() {
+        viewModelScope.launch { catalog.generateAll(missingThumbnails.first()) }
+    }
+
+    fun closeThumbnailOffer() {
+        viewModelScope.launch { settings.closeCatalogOffer() }
     }
 
     /** AI 识别失败的衣物数量 */
@@ -176,7 +226,7 @@ class WardrobeViewModel @Inject constructor(
 
     fun togglePinStylistGarment(id: String) = stylistCoordinator.togglePinned(id)
 
-    fun generateAiOutfits(wishOverride: String? = null, languageTag: String = "zh-CN") {
+    fun generateAiOutfits(wishOverride: String? = null, languageTag: String = "en") {
         viewModelScope.launch {
             stylistCoordinator.generate(wishOverride = wishOverride, languageTag = languageTag)
         }

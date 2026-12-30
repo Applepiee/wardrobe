@@ -102,7 +102,7 @@ private fun parseDataArray(root: JsonObject): ParsedImages {
     val refs = items.mapNotNull { item ->
         item["b64_json"].str()?.let { ImageRef.Inline(it, null) } ?: ImageRef.fromUrl(item["url"].str())
     }
-    val failure = items.mapNotNull { it.errorMessage() }.distinct().joinToString("；").ifBlank { null }
+    val failure = items.mapNotNull { it.errorMessage() }.distinct().joinToString("; ").ifBlank { null }
         ?: root.errorMessage()
     return ParsedImages(refs, root["revised_prompt"].str(), failure)
 }
@@ -110,8 +110,6 @@ private fun parseDataArray(root: JsonObject): ParsedImages {
 /**
  * 火山方舟 Seedream：POST /images/generations，参考图放在 image（单张为字符串、多张为数组，支持 data URI）。
  * Seedream 4 起按 [ImageSizes] 指定宽高，更早的模型用 “2K”，由模型按提示词中的比例描述决定宽高。
- * 要一组图（[ImageGenRequest.count] > 1）时打开组图：sequential_image_generation = auto，并限定张数；
- * 同一次请求画出的几张相互一致，按实际返回的张数计费。
  */
 internal object ArkImagesAdapter : JsonImageAdapter() {
     override fun buildJson(config: AiProviderConfig, request: ImageGenRequest): JsonObject = buildJsonObject {
@@ -123,10 +121,6 @@ internal object ArkImagesAdapter : JsonImageAdapter() {
             else -> putJsonArray("image") { request.images.forEach { add(it.dataUrl()) } }
         }
         put("size", ImageSizes.ark(config.model, request.aspect))
-        if (request.count > 1) {
-            put("sequential_image_generation", "auto")
-            putJsonObject("sequential_image_generation_options") { put("max_images", request.count) }
-        }
         put("response_format", "b64_json")
         put("watermark", false)
     }
@@ -139,13 +133,21 @@ internal object ArkImagesAdapter : JsonImageAdapter() {
  * 多张图片使用 `image[]` 字段（与官方 SDK 一致）。gpt-image 系列总是返回 b64_json。
  */
 internal object OpenAiImagesAdapter : ImageFormatAdapter {
+    /** Quality, and JPEG because it is faster than PNG; only for models known to accept both */
+    private fun options(config: AiProviderConfig, request: ImageGenRequest): Map<String, String> {
+        val quality = request.quality ?: return emptyMap()
+        if (!config.model.lowercase().substringAfterLast('/').startsWith("gpt-image")) return emptyMap()
+        return mapOf("quality" to quality.wire, "output_format" to "jpeg")
+    }
+
     override fun buildBody(config: AiProviderConfig, request: ImageGenRequest): RequestBody {
         if (request.images.isEmpty()) {
             val json = buildJsonObject {
                 put("model", config.model)
                 put("prompt", request.prompt)
                 put("n", 1)
-                put("size", ImageSizes.openAi(config.model, request.aspect))
+                put("size", ImageSizes.openAi(request.aspect))
+                options(config, request).forEach { (key, value) -> put(key, value) }
             }
             return AiClient.mergeExtraBody(json, config.extraBody).toString().toRequestBody(JSON_MEDIA_TYPE)
         }
@@ -153,12 +155,13 @@ internal object OpenAiImagesAdapter : ImageFormatAdapter {
             "model" to config.model,
             "prompt" to request.prompt,
             "n" to "1",
-            "size" to ImageSizes.openAi(config.model, request.aspect),
+            "size" to ImageSizes.openAi(request.aspect),
         )
+        fields += options(config, request)
         // 额外参数逐项写成表单字段；值为 null 表示删除默认字段
         if (config.extraBody.isNotBlank()) {
             val extra = runCatching { LenientJson.parseToJsonElement(config.extraBody).jsonObject }.getOrElse {
-                throw AiException(AiException.Kind.CONFIG, "“额外请求参数”不是合法的 JSON 对象", cause = it)
+                throw AiException(AiException.Kind.CONFIG, "“Extra parameters” is not a valid JSON object", cause = it)
             }
             extra.forEach { (key, value) ->
                 when (value) {
@@ -231,13 +234,13 @@ internal object GeminiImageAdapter : JsonImageAdapter() {
             }
             val finish = candidate["finishReason"].str()
             if (finish != null && finish != "STOP") {
-                reasons += listOfNotNull(finish, candidate["finishMessage"].str()).joinToString("：")
+                reasons += listOfNotNull(finish, candidate["finishMessage"].str()).joinToString(": ")
             }
         }
         root["promptFeedback"].obj()?.let { feedback ->
-            feedback["blockReason"].str()?.let { reasons += "提示词被拦截（$it）" + (feedback["blockReasonMessage"].str()?.let { m -> "：$m" } ?: "") }
+            feedback["blockReason"].str()?.let { reasons += "The prompt was blocked ($it)" + (feedback["blockReasonMessage"].str()?.let { m -> ": $m" } ?: "") }
         }
-        return ParsedImages(refs, texts.joinToString("\n").ifBlank { null }, reasons.joinToString("；").ifBlank { null })
+        return ParsedImages(refs, texts.joinToString("\n").ifBlank { null }, reasons.joinToString("; ").ifBlank { null })
     }
 }
 
@@ -283,7 +286,7 @@ internal object DashScopeImageAdapter : JsonImageAdapter() {
             ImageRef.fromUrl(result["url"].str())?.let { refs += it }
         }
         val failure = output?.get("message").str()
-            ?: root["message"].str()?.let { message -> root["code"].str()?.let { "$it：$message" } ?: message }
+            ?: root["message"].str()?.let { message -> root["code"].str()?.let { "$it: $message" } ?: message }
         return ParsedImages(refs, texts.joinToString("\n").ifBlank { null }, failure)
     }
 }

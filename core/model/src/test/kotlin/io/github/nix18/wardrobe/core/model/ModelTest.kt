@@ -43,6 +43,16 @@ class ModelTest {
         assertEquals(null, GarmentType.parse(""))
     }
 
+    /** The last word names the garment: "dress shoes" are shoes and a "shirt dress" is a dress */
+    @Test
+    fun englishGarmentNamesEndWithTheGarment() {
+        mapOf(
+            "dress trousers" to GarmentType.PANTS, "Dress shoes" to GarmentType.SHOES, "dress shirt" to GarmentType.TOP, "shirt dress" to GarmentType.DRESS,
+            "boot-cut jeans" to GarmentType.PANTS, "cap-sleeve top" to GarmentType.TOP, "coat with belt" to GarmentType.OUTERWEAR, "denim shorts" to GarmentType.SHORTS,
+            "belt bag" to GarmentType.ACCESSORY, "pleated skirt" to GarmentType.SKIRT, "baseball cap" to GarmentType.HAT, "something else" to null,
+        ).forEach { (name, type) -> assertEquals(type, GarmentType.parse(name), name) }
+    }
+
     @Test
     fun tagsNormalizeAndMerge() {
         val tags = GarmentTags(mapOf("color" to listOf(" 白色", "白色", ""), "pattern" to emptyList()), " 描述 ").normalized()
@@ -69,7 +79,7 @@ class ModelTest {
         val later = DefaultTaxonomy.addedLater(100)
         assertTrue(later.isNotEmpty())
         assertTrue(fresh.containsAll(later.map { it.id }))
-        assertTrue(later.any { it.name == "前卫" && it.kind == TaxonomyKind.STYLE })
+        assertTrue(later.any { it.name == "Avant-garde" && it.kind == TaxonomyKind.STYLE })
         // 补项的修改时间很早，其他设备上的删除或修改在合并时总会胜出
         assertTrue(later.all { it.updatedAt < 100 })
     }

@@ -2,7 +2,7 @@ package io.github.nix18.wardrobe.core.model
 
 import kotlinx.serialization.Serializable
 
-enum class BodyGender(val label: String) { FEMALE("女"), MALE("男"), NEUTRAL("中性") }
+enum class BodyGender(val label: String) { FEMALE("Female"), MALE("Male"), NEUTRAL("Gender-neutral") }
 
 /**
  * 模特：身材参数（单位：cm / kg）+ AI 试穿用的底图（正面 / 侧面 / 背面全身照）与头肩特写。

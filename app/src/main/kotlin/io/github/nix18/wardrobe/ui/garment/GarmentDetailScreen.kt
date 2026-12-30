@@ -1,12 +1,8 @@
 package io.github.nix18.wardrobe.ui.garment
 
-import io.github.nix18.wardrobe.ui.components.localizedNames
-import io.github.nix18.wardrobe.ui.components.localizedName
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.shape.RoundedCornerShape
-import io.github.nix18.wardrobe.ui.components.atelier.atelierFrame
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -27,6 +23,7 @@ import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -77,10 +74,13 @@ import io.github.nix18.wardrobe.ui.components.NoticeCard
 import io.github.nix18.wardrobe.ui.components.SheetAction
 import io.github.nix18.wardrobe.ui.components.SubPageTopBar
 import io.github.nix18.wardrobe.ui.components.TagPill
+import io.github.nix18.wardrobe.ui.components.atelier.atelierFrame
 import io.github.nix18.wardrobe.ui.components.feedAspectRatio
+import io.github.nix18.wardrobe.ui.components.formatDate
+import io.github.nix18.wardrobe.ui.components.formatPrice
+import io.github.nix18.wardrobe.ui.components.localizedName
+import io.github.nix18.wardrobe.ui.components.localizedNames
 import io.github.nix18.wardrobe.ui.theme.extraColors
-import java.text.DateFormat
-import java.util.Date
 
 /**
  * 衣物详情：顶部图片轮播，下方名称、描述与标签，再往下是品牌、尺码等信息；
@@ -95,6 +95,7 @@ fun GarmentDetailScreen(
     viewModel: GarmentDetailViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val thumbnail by viewModel.thumbnail.collectAsStateWithLifecycle()
     val lifecycleOwner = LocalLifecycleOwner.current
     DisposableEffect(lifecycleOwner, viewModel) {
         val lifecycle = runCatching { lifecycleOwner.lifecycle }.getOrNull()
@@ -167,6 +168,10 @@ fun GarmentDetailScreen(
                 onOpenBackup = onOpenBackup,
                 missingImageCount = state.missingImageCount,
                 focusedPartId = viewModel.focusedPartId,
+                thumbnail = thumbnail?.takeIf { it.canDraw || it.image != null },
+                onDrawThumbnail = viewModel::drawThumbnail,
+                onCancelThumbnail = viewModel::cancelThumbnail,
+                onRemoveThumbnail = viewModel::removeThumbnail,
                 modifier = Modifier.padding(padding),
             )
         }
@@ -193,6 +198,10 @@ internal fun GarmentDetailContent(
     onOpenBackup: (() -> Unit)? = null,
     missingImageCount: Int = 0,
     focusedPartId: String? = null,
+    thumbnail: CatalogThumbnail? = null,
+    onDrawThumbnail: () -> Unit = {},
+    onCancelThumbnail: () -> Unit = {},
+    onRemoveThumbnail: () -> Unit = {},
 ) {
     Column(modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
         val focus = garment.tryOn.identifiedParts.firstOrNull { it.id == focusedPartId }
@@ -278,7 +287,7 @@ internal fun GarmentDetailContent(
             Text(
                 listOfNotNull(
                     taxonomy.localizedName(garment.locationId),
-                    stringResource(R.string.detail_added, DateFormat.getDateInstance().format(Date(garment.createdAt))),
+                    stringResource(R.string.detail_added, formatDate(garment.createdAt)),
                     stringResource(R.string.detail_ai_tagged).takeIf { garment.analyzedBy != null },
                 ).joinToString(" · "),
                 style = MaterialTheme.typography.bodySmall,
@@ -288,6 +297,11 @@ internal fun GarmentDetailContent(
             if (garment.aiStatus == AnalysisStatus.FAILED && !garment.aiError.isNullOrBlank()) {
                 Spacer(Modifier.height(12.dp))
                 NoticeCard(text = stringResource(R.string.detail_ai_failed, garment.aiError!!), isError = true, icon = R.drawable.ic_error)
+            }
+
+            if (thumbnail != null) {
+                Spacer(Modifier.height(14.dp))
+                CatalogThumbnailCard(thumbnail, onDrawThumbnail, onCancelThumbnail, onRemoveThumbnail)
             }
 
             if (garment.notes.isNotBlank()) {
@@ -333,12 +347,12 @@ internal fun GarmentDetailContent(
                         Spacer(Modifier.height(10.dp))
                         if (garment.brand.isNotBlank()) InfoRow(stringResource(R.string.edit_brand), garment.brand)
                         if (garment.size.isNotBlank()) InfoRow(stringResource(R.string.edit_size), garment.size)
-                        garment.price?.let { InfoRow(stringResource(R.string.edit_price), "¥" + it.toBigDecimal().stripTrailingZeros().toPlainString()) }
+                        garment.price?.let { InfoRow(stringResource(R.string.edit_price), formatPrice(it)) }
                         taxonomy.localizedName(garment.locationId)?.let { InfoRow(stringResource(R.string.detail_location), it) }
                         garment.analyzedBy?.let { model ->
                             InfoRow(
                                 stringResource(R.string.detail_analyzed_by),
-                                model + (garment.analyzedAt?.let { " · " + DateFormat.getDateInstance().format(Date(it)) } ?: ""),
+                                model + (garment.analyzedAt?.let { " · " + formatDate(it) } ?: ""),
                             )
                         }
                     }

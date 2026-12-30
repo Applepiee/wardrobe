@@ -5,18 +5,6 @@ import org.junit.Test
 import kotlin.test.*
 
 class LayeredGeometryTest {
-    @Test fun turnIsDifferentFromMirroringAndKeepsSameRaisedArmWithBothMirrorStates() {
-        val photo = PoseSkeleton(PosePresets.get("pose-wave")!!.skeleton.points.map { it?.copy(z = null) })
-        for (s in listOf(photo, photo.mirrored())) {
-            val raised = listOf(PoseJoint.RIGHT_WRIST, PoseJoint.LEFT_WRIST).minBy { s[it]!!.y }
-            val back = assertNotNull(PoseViews.project(s, TryOnView.BACK))
-            assertEquals(s[raised]!!.y, back[raised]!!.y)
-            assertTrue((s[raised]!!.x - 0.5f) * (back[raised]!!.x - 0.5f) < 0)
-            val other = if (raised == PoseJoint.RIGHT_WRIST) PoseJoint.LEFT_WRIST else PoseJoint.RIGHT_WRIST
-            assertTrue(back[raised]!!.y < back[other]!!.y)
-            assertNull(back[PoseJoint.NOSE])
-        }
-    }
     @Test fun cropMoveRetainsSizeAndResizeNeverCrossesOrLeavesPhoto() {
         val box = NormalizedRect(0.2f, 0.2f, 0.8f, 0.7f)
         val moved = GarmentCrop.move(box, -3f, 4f)

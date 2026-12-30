@@ -20,14 +20,10 @@
     <string name="tasks_failed_unknown">La reconnaissance a échoué</string>
     <string name="tasks_kind_tryon">Essayage virtuel</string>
     <string name="tasks_kind_model">Modèles d\'images</string>
-    <string name="tasks_retry_views">Réessayer les vues %1$d</string>
-    <string name="tasks_view_partial">Affichage des images générées</string>
     <string name="tasks_analysis_empty_title">Aucune tâche de marquage</string>
     <string name="tasks_analysis_empty_message">Lorsque vous ajoutez des vêtements, IA reconnaît les catégories, les couleurs et les styles en arrière-plan. Les tâches réussies sont supprimées.</string>
     <string name="tasks_images_empty_title">Pas de tâches de génération d\'images</string>
-    <string name="tasks_images_empty_message">Les tâches de génération Essayage virtuel et de modèle sont exécutées depuis cette file d\'attente. Les tâches réussies sont supprimées et les résultats apparaissent dans l\'historique ou les modèles Essayage virtuel.</string>
     <string name="tasks_analysis_footer">Les tâches réussies quittent automatiquement la liste. Si elles sont annulées, les vêtements restent non reconnus et peuvent être reconnus plus tard à partir de l\'écran de modification.</string>
-    <string name="tasks_images_footer">Les tâches de génération d\'images s\'exécutent dans l\'ordre et laissent la liste lorsqu\'elle est réussie. Les tâches en attente sont conservées en mémoire.</string>
     <string name="tasks_stalled">La reconnaissance s\'est arrêtée après une erreur de service IA. Vérifiez vos paramètres et redémarrez la reconnaissance des vêtements en attente.</string>
     <string name="tasks_resume">Début de la reconnaissance</string>
     <string name="tasks_setup_ai">Configurer</string>

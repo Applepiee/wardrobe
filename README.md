@@ -22,6 +22,9 @@
   <a href="docs/architecture.md">Architecture (Chinese)</a>
 </p>
 
+> [!NOTE]
+> This is a modified fork of [nix18/wardrobe](https://github.com/nix18/wardrobe) (December 2026): fully English, front-view try-ons, catalog thumbnails, shopping suggestions, and an AI cost overview. See [what changed](docs/fork-changes.md). The download, website, and changelog links and the pictures below are from the original app.
+
 ![Wardrobe, garment details, AI try-on, search, and profile](docs/images/en/banner.png)
 
 Wardrobe follows your phone’s language by default. In the app, open **Profile → Language** to choose English, Simplified Chinese, Traditional Chinese, French, Portuguese, Spanish, German, or Japanese. Select **Follow system** to use your phone’s language again. English is the fallback.
@@ -34,11 +37,17 @@ Take a photo or import one from your gallery. A multimodal model identifies cate
 
 Search for “a coat for commuting in winter.” The app turns your wording into filters such as season and occasion and ranks results with a local vector index. Tag and keyword search also work offline. Before buying something new, take a photo to find similar items and ask AI to compare them individually.
 
+## Catalog thumbnails
+
+After an item is recognized, the app draws a clean, shop-style picture of it for the wardrobe cards. Your photo stays as it is, and you can go back to it at any time.
+
+## Suggest
+
+The AI looks at what you own and suggests types of clothing to buy, with the pieces each one goes with.
+
 ## Try on
 
-Choose a model and garments to generate front, side, and back views. The model’s reference views are generated together to keep the person consistent. Each try-on view is created directly from its reference to limit artifacts from repeated edits.
-
-![Garments and a model produce front, side, and back try-on views](docs/images/en/tryon.png)
+Choose a model and garments to generate a front-view image. It is made from the photos you took, not from the catalog thumbnails.
 
 - **AI Outfit Stylist**: Describe an occasion, weather, or mood so AI curates 2–3 cohesive outfit combinations from your closet; freely check or uncheck pieces in any look (or pin a centerpiece) and send your chosen combo straight to AI Try-On.
 - Layer up to eight garments, selecting inner layers first.
@@ -67,6 +76,8 @@ The v2.1 interface pairs warm cotton watercolor paper backgrounds with breeze-sw
 | Model images and try-on | Doubao Seedream, Qwen Image, Wanxiang, Gemini (Nano Banana), OpenAI gpt-image, and providers that return images through Chat Completions. |
 
 Assign providers to individual tasks, configure concurrency and retries per provider, and edit model-family prompt templates in the app.
+
+**Profile → AI usage and cost** shows what each AI feature used and an estimate in dollars, and lets you choose between fast, balanced, and best image models per task when you use OpenAI Images.
 
 ## Privacy
 

@@ -36,7 +36,7 @@ class WebDavStorage(
 ) : RemoteStorage {
 
     private val base: HttpUrl = (baseUrl.trim().let { if (it.endsWith("/")) it else "$it/" }).toHttpUrlOrNull()
-        ?: throw SyncException("WebDAV 地址格式不正确：$baseUrl")
+        ?: throw SyncException("The WebDAV address isn't valid: $baseUrl")
     private val rootSegments = RemotePaths.segments(rootDir)
     private val auth: String? = if (username.isNotEmpty()) Credentials.basic(username, password, Charsets.UTF_8) else null
     private val http = httpClient
@@ -59,9 +59,9 @@ class WebDavStorage(
         )
         response.use {
             when {
-                it.code == 401 -> throw SyncException("WebDAV 认证失败，请检查账号与（应用）密码")
-                it.code == 404 -> throw SyncException("WebDAV 地址不存在：$base")
-                !it.isSuccessful && it.code != 207 -> throw SyncException("WebDAV 连接失败：HTTP ${it.code}")
+                it.code == 401 -> throw SyncException("WebDAV sign-in failed. Check the account and (app) password")
+                it.code == 404 -> throw SyncException("The WebDAV address doesn't exist: $base")
+                !it.isSuccessful && it.code != 207 -> throw SyncException("WebDAV connection failed: HTTP ${it.code}")
             }
         }
         ensureDir("")
@@ -74,7 +74,7 @@ class WebDavStorage(
         )
         val body = response.use {
             if (it.code == 404) return emptyList()
-            if (it.code != 207 && !it.isSuccessful) throw SyncException("列目录失败 HTTP ${it.code}：$dir")
+            if (it.code != 207 && !it.isSuccessful) throw SyncException("Couldn't list the folder, HTTP ${it.code}: $dir")
             it.body.string()
         }
         val requested = normalizePath(dirUrl.encodedPath)
@@ -92,7 +92,7 @@ class WebDavStorage(
         return response.use {
             when {
                 it.code == 404 -> null
-                !it.isSuccessful -> throw SyncException("下载失败 HTTP ${it.code}：$path")
+                !it.isSuccessful -> throw SyncException("Download failed, HTTP ${it.code}: $path")
                 else -> RemoteContent(it.body.bytes(), it.header("ETag"))
             }
         }
@@ -102,14 +102,14 @@ class WebDavStorage(
         val builder = request(url(path)).put(bytes.toRequestBody(OCTET))
         ifMatch?.let { builder.header("If-Match", it) }
         execute(builder.build()).use {
-            if (it.code == 412) throw RemoteConflictException("$path 已被其他设备修改")
-            if (!it.isSuccessful) throw SyncException("上传失败 HTTP ${it.code}：$path")
+            if (it.code == 412) throw RemoteConflictException("$path was changed by another device")
+            if (!it.isSuccessful) throw SyncException("Upload failed, HTTP ${it.code}: $path")
         }
     }
 
     override suspend fun delete(path: String) {
         execute(request(url(path)).delete().build()).use {
-            if (!it.isSuccessful && it.code != 404) throw SyncException("删除失败 HTTP ${it.code}：$path")
+            if (!it.isSuccessful && it.code != 404) throw SyncException("Delete failed, HTTP ${it.code}: $path")
         }
     }
 
@@ -122,7 +122,7 @@ class WebDavStorage(
             execute(request(dirUrl).method("MKCOL", null).build()).use {
                 // 201 已创建；405 已存在；部分服务对已存在返回 409/301
                 if (!it.isSuccessful && it.code !in setOf(405, 409, 301, 302)) {
-                    throw SyncException("创建目录失败 HTTP ${it.code}：${dirUrl.encodedPath}")
+                    throw SyncException("Couldn't create the folder, HTTP ${it.code}: ${dirUrl.encodedPath}")
                 }
             }
         }
@@ -131,7 +131,7 @@ class WebDavStorage(
     private suspend fun execute(request: Request): Response = try {
         http.newCall(request).await()
     } catch (e: IOException) {
-        throw SyncException("网络错误：${e.message}", e)
+        throw SyncException("Network error: ${e.message}", e)
     }
 
     internal data class DavEntry(

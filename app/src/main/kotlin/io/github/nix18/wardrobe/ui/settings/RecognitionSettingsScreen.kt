@@ -133,6 +133,10 @@ class RecognitionSettingsViewModel @Inject constructor(
         viewModelScope.launch { settings.setAutoAnalyze(enabled) }
     }
 
+    fun setAutoCatalog(enabled: Boolean) {
+        viewModelScope.launch { settings.setAutoCatalog(enabled) }
+    }
+
     fun setCheckDuplicateOnAdd(enabled: Boolean) {
         viewModelScope.launch { settings.setCheckDuplicateOnAdd(enabled) }
     }
@@ -217,6 +221,12 @@ fun RecognitionSettingsScreen(onBack: () -> Unit, viewModel: RecognitionSettings
                     description = stringResource(R.string.recog_auto_analyze_desc),
                     checked = s.autoAnalyze,
                     onCheckedChange = viewModel::setAutoAnalyze,
+                )
+                FormSwitchRow(
+                    label = stringResource(R.string.usage_auto_thumbnails),
+                    description = stringResource(R.string.usage_auto_thumbnails_desc),
+                    checked = s.autoCatalog,
+                    onCheckedChange = viewModel::setAutoCatalog,
                 )
                 FormSwitchRow(
                     label = stringResource(R.string.recog_check_dup),

@@ -4,24 +4,24 @@ import kotlinx.serialization.Serializable
 
 /** AI 试穿的三个视角 */
 enum class TryOnView(val label: String) {
-    FRONT("正面"),
-    SIDE("侧面"),
-    BACK("背面"),
+    FRONT("Front"),
+    SIDE("Side"),
+    BACK("Back"),
 }
 
 /** 衣物的试穿类别：决定它在试穿时属于哪个位置（同一位置可以叠穿多件，按选择顺序由内到外） */
 enum class GarmentType(val label: String, val slot: TryOnSlot) {
-    AUTO("自动", TryOnSlot.NONE),
-    TOP("上装", TryOnSlot.TOP),
-    OUTERWEAR("外套", TryOnSlot.OUTER),
-    DRESS("连衣裙", TryOnSlot.DRESS),
-    SKIRT("半身裙", TryOnSlot.BOTTOM),
-    PANTS("长裤", TryOnSlot.BOTTOM),
-    SHORTS("短裤", TryOnSlot.BOTTOM),
-    SHOES("鞋", TryOnSlot.SHOES),
-    HAT("帽子", TryOnSlot.HAT),
-    ACCESSORY("配饰", TryOnSlot.ACCESSORY),
-    NONE("不参与试穿", TryOnSlot.NONE),
+    AUTO("Auto", TryOnSlot.NONE),
+    TOP("Top", TryOnSlot.TOP),
+    OUTERWEAR("Outerwear", TryOnSlot.OUTER),
+    DRESS("Dress", TryOnSlot.DRESS),
+    SKIRT("Skirt", TryOnSlot.BOTTOM),
+    PANTS("Trousers", TryOnSlot.BOTTOM),
+    SHORTS("Shorts", TryOnSlot.BOTTOM),
+    SHOES("Shoes", TryOnSlot.SHOES),
+    HAT("Hat", TryOnSlot.HAT),
+    ACCESSORY("Accessory", TryOnSlot.ACCESSORY),
+    NONE("Excluded from try-on", TryOnSlot.NONE),
     ;
 
     val wearable: Boolean get() = slot != TryOnSlot.NONE
@@ -45,6 +45,12 @@ enum class GarmentType(val label: String, val slot: TryOnSlot) {
             val s = raw.trim()
             entries.firstOrNull { it.name.equals(s, ignoreCase = true) || it.label == s }?.let { return it }
             val lower = s.lowercase()
+            // An English name ends with the garment itself: "dress shoes" are shoes, a "shirt dress" is a dress
+            if (!lower.hasChinese()) {
+                val name = lower.substringBefore(" with ")
+                return aliases.flatMap { (type, keys) -> keys.map { key -> type to name.lastIndexOf(key).let { if (it < 0) -1 else it + key.length } } }
+                    .filter { it.second > 0 }.maxByOrNull { it.second }?.first
+            }
             return aliases.firstOrNull { (_, keys) -> keys.any { lower.contains(it) } }?.first
         }
     }
@@ -52,14 +58,14 @@ enum class GarmentType(val label: String, val slot: TryOnSlot) {
 
 /** 试穿时的“位置槽”；同一槽可以叠穿多件 */
 enum class TryOnSlot(val label: String) {
-    TOP("上装"),
-    OUTER("外套"),
-    BOTTOM("下装"),
-    DRESS("连衣裙"),
-    SHOES("鞋"),
-    HAT("帽子"),
-    ACCESSORY("配饰"),
-    NONE("无"),
+    TOP("Top"),
+    OUTER("Outerwear"),
+    BOTTOM("Bottoms"),
+    DRESS("Dress"),
+    SHOES("Shoes"),
+    HAT("Hat"),
+    ACCESSORY("Accessory"),
+    NONE("None"),
 }
 
 /** 归一化矩形（0..1），用于标记照片中衣物的位置 */

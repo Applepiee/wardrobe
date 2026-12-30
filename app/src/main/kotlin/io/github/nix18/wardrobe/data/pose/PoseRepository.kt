@@ -35,7 +35,7 @@ class PoseRepository @Inject constructor(private val dao: PoseTemplateDao, priva
         val now = System.currentTimeMillis()
         val template = PoseTemplate(
             id = Ids.newId(),
-            name = name.trim().ifEmpty { "我的动作" },
+            name = name.trim().ifEmpty { "My pose" },
             description = description.trim(),
             skeleton = skeleton,
             sourceImage = source,

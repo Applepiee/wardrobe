@@ -91,27 +91,27 @@ class GarmentAiServiceTest {
         // 中文家族模板 + 用户类别写进了提示词
         val body = LenientJson.parseToJsonElement(server.takeRequest().body!!.utf8()).jsonObject
         val userText = body["messages"]!!.jsonArray[1].jsonObject["content"]!!.jsonArray[0].jsonObject["text"]!!.jsonPrimitive.content
-        assertTrue(userText.contains("上衣、外套、裤装"))
-        assertTrue(userText.contains("相对坐标"), "Qwen 家族应附带 bbox 坐标说明")
+        assertTrue(userText.contains("上衣, 外套, 裤装"))
+        assertTrue(userText.contains("relative coordinates"), "Qwen 家族应附带 bbox 坐标说明")
     }
 
     @Test
     fun analyze_dropsStylesThatContradictTheModelsOwnStyleJudgement() = runTest {
         server.enqueue(
             reply(
-                """{"name":"黑色不对称解构外套","category":"外套","styles":["复古"],"garment_type":"OUTERWEAR",
-                 "tags":{"style":["前卫","解构"]},"description":"左右不对称下摆"}""",
+                """{"name":"黑色不对称解构外套","category":"外套","styles":["Vintage"],"garment_type":"OUTERWEAR",
+                 "tags":{"style":["avant-garde","deconstructed"]},"description":"左右不对称下摆"}""",
             ),
         )
-        val styles = listOf("休闲", "复古", "前卫", "街头")
+        val styles = listOf("Casual", "Vintage", "Avant-garde", "Streetwear")
         val analysis = service().analyze(config(), image, context.copy(styles = styles))
-        assertEquals(listOf("前卫"), analysis.styles)
+        assertEquals(listOf("Avant-garde"), analysis.styles)
 
         // 提示词带有风格说明，并把复古与前卫区分开
         val body = LenientJson.parseToJsonElement(server.takeRequest().body!!.utf8()).jsonObject
         val userText = body["messages"]!!.jsonArray[1].jsonObject["content"]!!.jsonArray[0].jsonObject["text"]!!.jsonPrimitive.content
-        assertTrue(userText.contains("不等于复古"))
-        assertTrue(userText.contains("前卫："))
+        assertTrue(userText.contains("do not make something vintage"))
+        assertTrue(userText.contains("Avant-garde: "))
     }
 
     @Test
@@ -141,10 +141,10 @@ class GarmentAiServiceTest {
 
     @Test
     fun styleGuideListsUserStylesWithDefinitions() {
-        val block = StyleGuide.promptBlock(listOf("复古", "我的自定义风格"))
-        assertTrue(block.lines().any { it.contains("复古：") })
-        assertTrue(block.lines().any { it.trim() == "- 我的自定义风格" })
-        assertTrue(block.contains("前卫："), "常用风格词也带定义，便于模型判断")
+        val block = StyleGuide.promptBlock(listOf("Vintage", "My own style"))
+        assertTrue(block.lines().any { it.contains("Vintage: ") })
+        assertTrue(block.lines().any { it.trim() == "- My own style" })
+        assertTrue(block.contains("avant-garde: ", ignoreCase = true), "常用风格词也带定义，便于模型判断")
     }
 
     @Test

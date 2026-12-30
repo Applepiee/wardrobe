@@ -12,9 +12,9 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import io.github.nix18.wardrobe.core.model.BodyProfile
 import io.github.nix18.wardrobe.core.model.TryOnSlot
-import io.github.nix18.wardrobe.core.model.TryOnView
 import io.github.nix18.wardrobe.core.model.WornGarment
 import io.github.nix18.wardrobe.data.tryon.StepState
 import io.github.nix18.wardrobe.data.tryon.TryOnJob
@@ -61,7 +61,7 @@ class TryOnLaunchFeedbackTest {
             id = "job-1",
             modelId = "m1",
             worn = listOf(WornGarment("g1")),
-            views = mapOf(TryOnView.FRONT to StepState.Running),
+            step = StepState.Running,
             title = "山茶花真丝衬衫",
             queued = false,
             createdAt = 100L,
@@ -76,7 +76,6 @@ class TryOnLaunchFeedbackTest {
                 selectedModelId = "m1",
                 garments = listOf(shirt),
                 selection = mapOf(TryOnSlot.TOP to listOf("g1")),
-                views = setOf(TryOnView.FRONT),
             ),
         )
         var event by mutableStateOf<TryOnDispatchedEvent?>(null)
@@ -98,7 +97,6 @@ class TryOnLaunchFeedbackTest {
         event = TryOnDispatchedEvent(
             jobId = "job-1",
             title = "山茶花真丝衬衫",
-            viewCount = 1,
             queued = false,
         )
         uiState = uiState.copy(jobs = listOf(job))
@@ -106,7 +104,7 @@ class TryOnLaunchFeedbackTest {
         compose.waitForIdle()
 
         compose.onNodeWithText("Biu~ 试穿任务已发出 ✨").assertIsDisplayed()
-        compose.onNodeWithText("山茶花真丝衬衫 · 1 个视角后台绘制中").assertIsDisplayed()
+        assertTrue(compose.onAllNodesWithText("山茶花真丝衬衫").fetchSemanticsNodes().isNotEmpty())
         compose.onNodeWithText("看进度").assertIsDisplayed()
         compose.onNodeWithText("Biu~ 已发往试衣镜 ✨").assertIsDisplayed()
 

@@ -1,5 +1,6 @@
 package io.github.nix18.wardrobe.ui.wardrobe
 
+import io.github.nix18.wardrobe.ui.components.formatUsd
 import android.net.Uri
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -118,8 +119,10 @@ fun WardrobeScreen(
     val importProgress by viewModel.importProgress.collectAsStateWithLifecycle()
     val message by viewModel.messages.collectAsStateWithLifecycle()
     val failedAnalysis by viewModel.failedAnalysis.collectAsStateWithLifecycle()
+    val notice by viewModel.notice.collectAsStateWithLifecycle()
+    val drawing by viewModel.drawing.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
-    val languageTag = LocalConfiguration.current.locales[0]?.toLanguageTag().orEmpty().ifBlank { "zh-CN" }
+    val languageTag = LocalConfiguration.current.locales[0]?.toLanguageTag().orEmpty().ifBlank { "en" }
 
     LaunchedEffect(message) {
         message?.let {
@@ -133,6 +136,8 @@ fun WardrobeScreen(
         stylistState = stylistState,
         importProgress = importProgress,
         failedAnalysis = failedAnalysis,
+        notice = notice,
+        drawing = drawing,
         snackbar = snackbar,
         actions = WardrobeActions(
             onOpenGarment = onOpenGarment,
@@ -148,6 +153,9 @@ fun WardrobeScreen(
             onLocation = viewModel::selectLocation,
             onToggleFavorite = viewModel::toggleFavorite,
             onRetryFailed = viewModel::retryFailedAnalysis,
+            onTranslate = viewModel::translateWardrobe,
+            onCreateThumbnails = viewModel::createThumbnails,
+            onCloseThumbnailOffer = viewModel::closeThumbnailOffer,
             onBatchImport = viewModel::batchImport,
             onStylistWishChange = viewModel::setStylistWish,
             onGenerateAiOutfits = { wish -> viewModel.generateAiOutfits(wish, languageTag) },
@@ -177,6 +185,9 @@ internal class WardrobeActions(
     val onLocation: (String?) -> Unit = {},
     val onToggleFavorite: (GarmentSummary) -> Unit = {},
     val onRetryFailed: () -> Unit = {},
+    val onTranslate: () -> Unit = {},
+    val onCreateThumbnails: () -> Unit = {},
+    val onCloseThumbnailOffer: () -> Unit = {},
     val onBatchImport: (List<Uri>) -> Unit = {},
     val onStylistWishChange: (String) -> Unit = {},
     val onGenerateAiOutfits: (String?) -> Unit = {},
@@ -195,6 +206,8 @@ internal fun WardrobeContent(
     snackbar: SnackbarHostState,
     actions: WardrobeActions,
     stylistState: AiStylistUiState = AiStylistUiState(),
+    notice: WardrobeNotice? = null,
+    drawing: Set<String> = emptySet(),
 ) {
     var showFilters by remember { mutableStateOf(false) }
     var showOutfitDeck by rememberSaveable { mutableStateOf(false) }
@@ -280,6 +293,8 @@ internal fun WardrobeContent(
                     },
                 )
             }
+
+            if (failedAnalysis == 0 && state.pendingAnalysis == 0) notice?.let { WardrobeNoticeCard(it, actions) }
 
             when {
                 state.loading -> LoadingBox()
@@ -389,6 +404,7 @@ internal fun WardrobeContent(
                                             actions.onToggleFavorite(garment)
                                         },
                                         showMatchingSubtitle = state.filters.categoryId != null,
+                                        badge = if (garment.id in drawing) stringResource(R.string.catalog_badge) else null,
                                         modifier = Modifier.animateItem(),
                                     )
                                 }
@@ -624,5 +640,40 @@ private fun FilterSheet(
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun WardrobeNoticeCard(notice: WardrobeNotice, actions: WardrobeActions) {
+    val modifier = Modifier.padding(start = 10.dp, end = 10.dp, top = 6.dp)
+    when (notice) {
+        is WardrobeNotice.Translate -> NoticeCard(
+            text = when {
+                notice.running -> stringResource(R.string.notice_translating, notice.items)
+                notice.error != null -> stringResource(R.string.notice_translate_failed, notice.error)
+                else -> stringResource(R.string.notice_translate, notice.items)
+            },
+            icon = R.drawable.ic_language,
+            onCanvas = true,
+            modifier = modifier,
+            action = if (notice.running) {
+                null
+            } else {
+                { TextButton(onClick = actions.onTranslate) { Text(stringResource(R.string.notice_translate_action)) } }
+            },
+        )
+        is WardrobeNotice.Thumbnails -> NoticeCard(
+            text = notice.cost?.let { stringResource(R.string.notice_thumbnails_cost, notice.items, formatUsd(it)) }
+                ?: stringResource(R.string.notice_thumbnails, notice.items),
+            icon = R.drawable.ic_sparkle,
+            onCanvas = true,
+            modifier = modifier,
+            action = {
+                Row {
+                    TextButton(onClick = actions.onCloseThumbnailOffer) { Text(stringResource(R.string.notice_not_now)) }
+                    TextButton(onClick = actions.onCreateThumbnails) { Text(stringResource(R.string.catalog_create)) }
+                }
+            },
+        )
     }
 }

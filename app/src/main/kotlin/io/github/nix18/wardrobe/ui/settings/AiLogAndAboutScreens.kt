@@ -102,7 +102,7 @@ fun AiLogScreen(onBack: () -> Unit, viewModel: AiLogViewModel = hiltViewModel())
                         Text(
                             line,
                             style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace),
-                            color = if (line.contains("失败") || line.contains("错误")) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,
+                            color = if (line.contains("failed", ignoreCase = true) || line.contains("error", ignoreCase = true)) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,
                             modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
                         )
                         if (index < shown.lastIndex) {

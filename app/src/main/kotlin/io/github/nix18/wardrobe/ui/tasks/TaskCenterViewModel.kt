@@ -1,5 +1,7 @@
 package io.github.nix18.wardrobe.ui.tasks
 
+import io.github.nix18.wardrobe.data.tryon.StepState
+import io.github.nix18.wardrobe.data.catalog.CatalogGenerator
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -14,7 +16,7 @@ import io.github.nix18.wardrobe.data.tasks.ImageTaskRunner
 import io.github.nix18.wardrobe.data.background.BackgroundGenerator
 import io.github.nix18.wardrobe.data.tryon.ModelImageGenerator
 import io.github.nix18.wardrobe.data.tryon.TryOnGenerator
-import io.github.nix18.wardrobe.data.tryon.ViewsProgress
+import io.github.nix18.wardrobe.data.tryon.ImageProgress
 import io.github.nix18.wardrobe.ui.navigation.TaskCenterRoute
 import io.github.nix18.wardrobe.work.WorkScheduler
 import kotlinx.coroutines.flow.SharingStarted
@@ -30,15 +32,15 @@ data class ImageTaskItem(
     val kind: Kind,
     val title: String,
     val thumbPath: String?,
-    val progress: ViewsProgress,
+    val progress: ImageProgress,
     val state: State,
     /** 排队位置（1 起） */
     val position: Int?,
-    /** 试穿：已生成部分视角时的试穿记录 */
-    val outfitId: String?,
+    /** The item of a thumbnail */
+    val garmentId: String?,
     val modelId: String,
 ) {
-    enum class Kind { TRY_ON, MODEL, BACKGROUND }
+    enum class Kind { TRY_ON, MODEL, BACKGROUND, THUMBNAIL }
     enum class State { RUNNING, QUEUED, FAILED }
 }
 
@@ -71,6 +73,7 @@ class TaskCenterViewModel @Inject constructor(
     private val tryOn: TryOnGenerator,
     private val models: ModelImageGenerator,
     private val backgrounds: BackgroundGenerator,
+    private val catalog: CatalogGenerator,
     private val runner: ImageTaskRunner,
     private val scheduler: WorkScheduler,
     bodies: BodyProfileRepository,
@@ -80,9 +83,9 @@ class TaskCenterViewModel @Inject constructor(
     /** 当前标签页（屏幕旋转等重建后保持） */
     val tab: StateFlow<Int> = savedStateHandle.getStateFlow(KEY_TAB, savedStateHandle.toRoute<TaskCenterRoute>().tab)
 
-    private val imageTasks = combine(tryOn.jobs, models.jobs, runner.waiting, bodies.profiles, backgrounds.jobs) { tryOnJobs, modelJobs, waiting, profiles, backgroundJobs ->
+    private val imageTasks = combine(tryOn.jobs, models.jobs, runner.waiting, bodies.profiles, combine(backgrounds.jobs, catalog.jobs, ::Pair)) { tryOnJobs, modelJobs, waiting, profiles, (backgroundJobs, thumbnails) ->
         val byId = profiles.associateBy { it.id }
-        fun state(queued: Boolean, progress: ViewsProgress) = when {
+        fun state(queued: Boolean, progress: ImageProgress) = when {
             queued && progress.error == null -> ImageTaskItem.State.QUEUED
             progress.running -> ImageTaskItem.State.RUNNING
             else -> ImageTaskItem.State.FAILED
@@ -98,7 +101,7 @@ class TaskCenterViewModel @Inject constructor(
                 progress = job,
                 state = state(job.queued, job),
                 position = position(job.id),
-                outfitId = job.outfitId,
+                garmentId = null,
                 modelId = job.modelId,
             )
         } + modelJobs.values.map { job ->
@@ -111,7 +114,7 @@ class TaskCenterViewModel @Inject constructor(
                 progress = job,
                 state = state(job.queued, job),
                 position = position(job.id),
-                outfitId = null,
+                garmentId = null,
                 modelId = job.modelId,
             )
         }
@@ -119,8 +122,12 @@ class TaskCenterViewModel @Inject constructor(
             ImageTaskItem(job.id, ImageTaskItem.Kind.BACKGROUND, job.name, job.sourceImage, job,
                 state(job.queued, job), position(job.id), null, "")
         }
+        val thumbnailItems = thumbnails.values.map { job ->
+            ImageTaskItem(job.garmentId, ImageTaskItem.Kind.THUMBNAIL, job.name, job.photo, job,
+                state(job.step == StepState.Pending, job), null, job.garmentId, "")
+        }
         // 进行中 → 排队中（按位置）→ 失败
-        (items + backgroundItems).sortedWith(compareBy({ it.state.ordinal }, { it.position ?: Int.MAX_VALUE }))
+        (items + backgroundItems + thumbnailItems).sortedWith(compareBy({ it.state.ordinal }, { it.position ?: Int.MAX_VALUE }))
     }
 
     val state: StateFlow<TaskCenterUiState> = combine(
@@ -187,13 +194,15 @@ class TaskCenterViewModel @Inject constructor(
         ImageTaskItem.Kind.TRY_ON -> tryOn.cancel(item.key)
         ImageTaskItem.Kind.MODEL -> models.cancel(item.modelId)
         ImageTaskItem.Kind.BACKGROUND -> backgrounds.cancel(item.key)
+        ImageTaskItem.Kind.THUMBNAIL -> catalog.cancel(item.key)
     }
 
     fun retryImage(item: ImageTaskItem) {
         when (item.kind) {
-            ImageTaskItem.Kind.TRY_ON -> tryOn.retryFailed(item.key)
+            ImageTaskItem.Kind.TRY_ON -> tryOn.retry(item.key)
             ImageTaskItem.Kind.MODEL -> models.retryFailed(item.modelId)
             ImageTaskItem.Kind.BACKGROUND -> backgrounds.retry(item.key)
+            ImageTaskItem.Kind.THUMBNAIL -> catalog.generate(item.key)
         }
     }
 
@@ -201,6 +210,7 @@ class TaskCenterViewModel @Inject constructor(
         ImageTaskItem.Kind.TRY_ON -> tryOn.dismiss(item.key)
         ImageTaskItem.Kind.MODEL -> models.dismiss(item.modelId)
         ImageTaskItem.Kind.BACKGROUND -> backgrounds.dismiss(item.key)
+        ImageTaskItem.Kind.THUMBNAIL -> catalog.cancel(item.key)
     }
 
     fun cancelAllQueuedImages() {

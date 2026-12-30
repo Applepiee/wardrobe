@@ -12,7 +12,7 @@ interface GarmentDao {
 
     @Query(
         """
-        SELECT g.id, g.name, g.categoryId, g.categoryIds, g.locationId, g.favorite, g.tags, g.tryOn, g.aiStatus, g.createdAt, g.updatedAt,
+        SELECT g.id, g.name, g.categoryId, g.categoryIds, g.locationId, g.favorite, g.tags, g.tryOn, g.aiStatus, g.createdAt, g.updatedAt, g.catalogImage,
             (SELECT i.thumbName FROM garment_images i
              WHERE i.garmentId = g.id AND i.deletedAt IS NULL
              ORDER BY i.sortOrder LIMIT 1) AS thumbName,
@@ -105,6 +105,9 @@ interface GarmentDao {
 
     @Query("UPDATE garments SET favorite = :favorite, updatedAt = :now WHERE id = :id")
     suspend fun setFavorite(id: String, favorite: Boolean, now: Long)
+
+    @Query("UPDATE garments SET catalogImage = :file, updatedAt = :now WHERE id = :id AND deletedAt IS NULL")
+    suspend fun setCatalogImage(id: String, file: String?, now: Long): Int
 
     @Query("UPDATE garments SET locationId = :locationId, updatedAt = :now WHERE id IN (:ids)")
     suspend fun moveToLocation(ids: List<String>, locationId: String?, now: Long)

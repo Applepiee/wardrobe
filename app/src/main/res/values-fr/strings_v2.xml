@@ -163,7 +163,6 @@
     <string name="v2_tryon_biu_btn_queued">Hop~ Mis en file ✨</string>
     <string name="v2_tryon_biu_toast_title">Hop~ Essayage lancé ✨</string>
     <string name="v2_tryon_biu_toast_queued_title">Hop~ Ajouté à la file ✨</string>
-    <string name="v2_tryon_biu_toast_sub">%1$s · %2$d vue(s) en préparation</string>
     <string name="v2_tryon_biu_view_progress">Suivre</string>
     <string name="v2_tryon_outfit_applied">✨ Tenue appliquée au mannequin</string>
     <string name="v2_wizard_tab_standard">À l\'usage / Gratuit</string>

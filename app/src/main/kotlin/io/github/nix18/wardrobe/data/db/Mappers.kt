@@ -1,10 +1,12 @@
 package io.github.nix18.wardrobe.data.db
 
+import io.github.nix18.wardrobe.data.image.thumbPathOf
 import io.github.nix18.wardrobe.core.model.BodyProfile
 import io.github.nix18.wardrobe.core.model.Garment
 import io.github.nix18.wardrobe.core.model.GarmentImage
 import io.github.nix18.wardrobe.core.model.GarmentSummary
 import io.github.nix18.wardrobe.core.model.ImageSignature
+import io.github.nix18.wardrobe.core.model.LegacyChinese
 import io.github.nix18.wardrobe.core.model.Outfit
 import io.github.nix18.wardrobe.core.model.PoseSkeleton
 import io.github.nix18.wardrobe.core.model.PoseTemplate
@@ -34,6 +36,7 @@ fun GarmentEntity.toDomain(images: List<GarmentImage> = emptyList()) = Garment(
     price = price,
     favorite = favorite,
     images = images,
+    catalogImage = catalogImage,
     aiStatus = aiStatus,
     aiError = aiError,
     analyzedBy = analyzedBy,
@@ -65,6 +68,7 @@ fun Garment.toEntity(searchText: String) = GarmentEntity(
     createdAt = createdAt,
     updatedAt = updatedAt,
     deletedAt = deletedAt,
+    catalogImage = catalogImage,
 )
 
 fun GarmentImageEntity.toDomain() = GarmentImage(
@@ -103,19 +107,20 @@ fun GarmentImage.toEntity() = GarmentImageEntity(
 fun GarmentSummaryRow.toDomain() = GarmentSummary(
     id = id,
     name = name.ifBlank {
-        (tags[TagDimension.COLOR].firstOrNull().orEmpty() + tags[TagDimension.CATEGORY].firstOrNull().orEmpty())
-            .ifBlank { "未命名衣物" }
+        listOfNotNull(tags[TagDimension.COLOR].firstOrNull(), tags[TagDimension.CATEGORY].firstOrNull()).joinToString(" ")
+            .ifBlank { "Unnamed item" }
     },
     categoryIds = categoryIds.ifEmpty { listOfNotNull(categoryId) },
     locationId = locationId,
-    thumbName = thumbName,
+    thumbName = catalogImage?.let(::thumbPathOf) ?: thumbName,
     favorite = favorite,
     primaryColor = tags[TagDimension.COLOR].firstOrNull(),
     aiStatus = aiStatus,
     createdAt = createdAt,
     updatedAt = updatedAt,
-    coverAspect = aspectOf(coverWidth, coverHeight),
+    coverAspect = if (catalogImage != null) 1f else aspectOf(coverWidth, coverHeight),
     parts = tryOn.identifiedParts,
+    catalogThumb = catalogImage != null,
 )
 
 /** 宽高比（宽 / 高）；尺寸未知时为 null */
@@ -125,7 +130,7 @@ fun aspectOf(width: Int?, height: Int?): Float? =
 fun TaxonomyEntity.toDomain() = TaxonomyItem(
     id = id,
     kind = kind,
-    name = name,
+    name = LegacyChinese.taxonomyName(id, name),
     note = note,
     garmentType = garmentType,
     parentId = parentId,

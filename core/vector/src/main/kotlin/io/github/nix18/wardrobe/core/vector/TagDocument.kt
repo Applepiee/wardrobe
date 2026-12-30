@@ -18,7 +18,7 @@ data class TagDocument(
         fields.toSortedMap().forEach { (key, values) ->
             if (values.isEmpty()) return@forEach
             val label = TagDimension.fromKey(key)?.label ?: key
-            append(label).append("：").append(values.joinToString("、")).append("；")
+            append(label).append(": ").append(values.joinToString(", ")).append("; ")
         }
         if (text.isNotBlank()) append(text.trim())
     }

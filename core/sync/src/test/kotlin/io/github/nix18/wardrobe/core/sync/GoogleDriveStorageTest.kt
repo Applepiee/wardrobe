@@ -201,7 +201,7 @@ class GoogleDriveStorageTest {
 
         drive.validToken = "nobody"
         val e = assertFailsWith<SyncException> { storage(tokens).read("snapshot.json") }
-        assertTrue(e.message!!.contains("重新登录"))
+        assertTrue(e.message!!.contains("Sign in again"))
     }
 
     @Test

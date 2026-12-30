@@ -1,5 +1,6 @@
 package io.github.nix18.wardrobe.di
 
+import io.github.nix18.wardrobe.data.db.AiUsageDao
 import android.content.Context
 import androidx.room.Room
 import androidx.work.WorkManager
@@ -61,6 +62,8 @@ object AppModule {
     @Provides fun poseTemplateDao(db: AppDatabase): PoseTemplateDao = db.poseTemplateDao()
 
     @Provides fun backgroundDao(db: AppDatabase): BackgroundDao = db.backgroundDao()
+
+    @Provides fun aiUsageDao(db: AppDatabase): AiUsageDao = db.aiUsageDao()
 
     @Provides fun vectorDao(db: AppDatabase): VectorDao = db.vectorDao()
 

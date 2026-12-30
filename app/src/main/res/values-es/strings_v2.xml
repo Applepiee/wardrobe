@@ -163,7 +163,6 @@
     <string name="v2_tryon_biu_btn_queued">¡Zas! En cola de espera ✨</string>
     <string name="v2_tryon_biu_toast_title">¡Zas! Prueba enviada ✨</string>
     <string name="v2_tryon_biu_toast_queued_title">¡Zas! Añadida a la cola ✨</string>
-    <string name="v2_tryon_biu_toast_sub">%1$s · generando %2$d vista(s)</string>
     <string name="v2_tryon_biu_view_progress">Progreso</string>
     <string name="v2_tryon_outfit_applied">✨ Conjunto aplicado a la modelo</string>
     <string name="v2_wizard_tab_standard">Por uso / Gratis</string>

@@ -67,7 +67,7 @@ internal object AnthropicMessagesAdapter : ApiFormatAdapter {
 
     override fun parseResponse(root: JsonObject): ChatResult {
         val content = root["content"].asArrayOrNull()
-            ?: throw AiException(AiException.Kind.EMPTY_RESPONSE, "响应中没有 content")
+            ?: throw AiException(AiException.Kind.EMPTY_RESPONSE, "The reply has no content")
         val texts = mutableListOf<String>()
         val thinking = mutableListOf<String>()
         content.forEach { block ->

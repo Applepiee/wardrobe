@@ -1,5 +1,7 @@
 package io.github.nix18.wardrobe.data.settings
 
+import io.github.nix18.wardrobe.core.ai.image.ImagePreset
+import io.github.nix18.wardrobe.core.ai.ShoppingSuggestion
 import android.content.Context
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.MutablePreferences
@@ -34,7 +36,7 @@ import javax.inject.Singleton
 
 private val Context.settingsStore: DataStore<Preferences> by preferencesDataStore(name = "settings")
 
-enum class ThemeMode(val label: String) { SYSTEM("跟随系统"), LIGHT("浅色"), DARK("深色") }
+enum class ThemeMode(val label: String) { SYSTEM("Follow system"), LIGHT("Light"), DARK("Dark") }
 
 /** 自动检查更新频率（本地设备偏好，不参与云同步） */
 enum class UpdateCheckInterval(val intervalMs: Long) {
@@ -46,8 +48,8 @@ enum class UpdateCheckInterval(val intervalMs: Long) {
 }
 
 enum class EmbeddingMode(val label: String) {
-    LOCAL("本地（离线，默认）"),
-    REMOTE("远程 Embedding 接口"),
+    LOCAL("On this device (offline, default)"),
+    REMOTE("Remote embedding API"),
 }
 
 /** 向量化方式；远程模式复用某个 AI 服务的地址与密钥 */
@@ -83,17 +85,34 @@ data class AppSettings(
     val privacyAcceptedVersion: Int = 0,
     /** 已同意使用人物照片（发送给 AI 生成模特与试穿图前的单独同意）；与设备相关，不同步 */
     val portraitConsent: Boolean = false,
-    /** 试穿的几个视角并排画在一张图里一起生成（穿法更一致、只调用一次，每个视角的清晰度降低）；支持组图的服务不看这一项 */
-    val tryOnTogether: Boolean = false,
+    /** Draw a catalog thumbnail for every new item */
+    val autoCatalog: Boolean = true,
+    /** The user closed the offer to draw the missing thumbnails; not synced */
+    val catalogOfferClosed: Boolean = false,
+    /** Chosen speed and quality per kind of image, by [presetKey]; tasks that are not listed use the recommended one */
+    val imagePresets: Map<AiTask, ImagePreset> = emptyMap(),
     /** 自动检查更新频率（关闭 / 12h / 24h / 3d / 7d）；与设备相关，不同步 */
-    val updateCheckInterval: UpdateCheckInterval = UpdateCheckInterval.HOURS_24,
+    val updateCheckInterval: UpdateCheckInterval = UpdateCheckInterval.OFF,
     /** 上次完成更新检查的时间戳（毫秒，0 表示尚未检查）；与设备相关，不同步 */
     val lastUpdateCheckAt: Long = 0L,
     /** 用户选择“忽略此版本”的版本号；与设备相关，不同步 */
     val skippedUpdateVersion: String? = null,
 ) {
     fun providerFor(task: AiTask): String? = taskProviders[task] ?: defaultProviderId.takeUnless { task.generatesImage }
+
+    fun imagePreset(task: AiTask): ImagePreset = presetKey(task).let { imagePresets[it] ?: ImagePreset.recommended(it) }
+
+    companion object {
+        /** The kinds of images with a quality setting of their own: thumbnails, try-ons, and models with backgrounds */
+        val PRESET_TASKS = listOf(AiTask.CATALOG, AiTask.TRY_ON, AiTask.MODEL_CREATE)
+
+        fun presetKey(task: AiTask): AiTask = task.takeIf { it in PRESET_TASKS } ?: AiTask.MODEL_CREATE
+    }
 }
+
+/** The last answer of the shopping tab */
+@Serializable
+data class SavedShopping(val wish: String = "", val at: Long = 0, val suggestions: List<ShoppingSuggestion> = emptyList())
 
 /** 一项参与同步的设置：[key] 为偏好键名，[updatedAt] 为用户最后一次修改它的时间 */
 data class SyncedSetting(val key: String, val updatedAt: Long, val value: JsonElement)
@@ -131,7 +150,12 @@ class SettingsRepository @Inject constructor(
         val ONBOARDING_DONE = booleanPreferencesKey("onboarding_done")
         val PRIVACY_VERSION = intPreferencesKey("privacy_accepted_version")
         val PORTRAIT_CONSENT = booleanPreferencesKey("portrait_consent")
-        val TRY_ON_TOGETHER = booleanPreferencesKey("try_on_together")
+        val AUTO_CATALOG = booleanPreferencesKey("auto_catalog")
+        val CATALOG_OFFER_CLOSED = booleanPreferencesKey("catalog_offer_closed")
+        val IMAGE_PRESETS = stringPreferencesKey("image_presets")
+
+        /** The last shopping suggestions, so they are still there after a restart */
+        val SHOPPING = stringPreferencesKey("shopping_suggestions")
         val UPDATE_CHECK_INTERVAL = stringPreferencesKey("update_check_interval")
         val LAST_UPDATE_CHECK_AT = longPreferencesKey("last_update_check_at")
         val SKIPPED_UPDATE_VERSION = stringPreferencesKey("skipped_update_version")
@@ -144,8 +168,8 @@ class SettingsRepository @Inject constructor(
     }
 
     /** 参与同步的设置项（同步记录 id 为偏好键名） */
-    private val syncedStringKeys = listOf(Keys.THEME, Keys.DEFAULT_PROVIDER, Keys.TASK_PROVIDERS, Keys.DEDUPE, Keys.EMBEDDING, Keys.DEFAULT_BODY)
-    private val syncedBooleanKeys = listOf(Keys.DYNAMIC_COLOR, Keys.AUTO_ANALYZE, Keys.CHECK_DUP_ON_ADD, Keys.TRY_ON_TOGETHER)
+    private val syncedStringKeys = listOf(Keys.THEME, Keys.DEFAULT_PROVIDER, Keys.TASK_PROVIDERS, Keys.DEDUPE, Keys.EMBEDDING, Keys.DEFAULT_BODY, Keys.IMAGE_PRESETS)
+    private val syncedBooleanKeys = listOf(Keys.DYNAMIC_COLOR, Keys.AUTO_ANALYZE, Keys.CHECK_DUP_ON_ADD, Keys.AUTO_CATALOG)
 
     private val stampsSerializer = MapSerializer(String.serializer(), Long.serializer())
 
@@ -176,10 +200,14 @@ class SettingsRepository @Inject constructor(
             onboardingDone = p[Keys.ONBOARDING_DONE] ?: false,
             privacyAcceptedVersion = p[Keys.PRIVACY_VERSION] ?: 0,
             portraitConsent = p[Keys.PORTRAIT_CONSENT] ?: false,
-            tryOnTogether = p[Keys.TRY_ON_TOGETHER] ?: false,
+            autoCatalog = p[Keys.AUTO_CATALOG] ?: true,
+            catalogOfferClosed = p[Keys.CATALOG_OFFER_CLOSED] ?: false,
+            imagePresets = p[Keys.IMAGE_PRESETS]?.let { raw ->
+                decode(taskMapSerializer, raw, emptyMap()).mapNotNull { (k, v) -> runCatching { AiTask.valueOf(k) to ImagePreset.valueOf(v) }.getOrNull() }.toMap()
+            }.orEmpty(),
             updateCheckInterval = p[Keys.UPDATE_CHECK_INTERVAL]
                 ?.let { runCatching { UpdateCheckInterval.valueOf(it) }.getOrNull() }
-                ?: UpdateCheckInterval.HOURS_24,
+                ?: UpdateCheckInterval.OFF,
             lastUpdateCheckAt = p[Keys.LAST_UPDATE_CHECK_AT] ?: 0L,
             skippedUpdateVersion = p[Keys.SKIPPED_UPDATE_VERSION],
         )
@@ -257,8 +285,19 @@ class SettingsRepository @Inject constructor(
 
     suspend fun setCheckDuplicateOnAdd(enabled: Boolean) = editSynced { it[Keys.CHECK_DUP_ON_ADD] = enabled }
 
-    suspend fun setTryOnTogether(enabled: Boolean) = editSynced { it[Keys.TRY_ON_TOGETHER] = enabled }
+    suspend fun setAutoCatalog(enabled: Boolean) = editSynced { it[Keys.AUTO_CATALOG] = enabled }
 
+    suspend fun closeCatalogOffer() = store.edit { it[Keys.CATALOG_OFFER_CLOSED] = true }
+
+    suspend fun setImagePreset(task: AiTask, preset: ImagePreset) = editSynced { prefs ->
+        val current = prefs[Keys.IMAGE_PRESETS]?.let { decode(taskMapSerializer, it, emptyMap()) }.orEmpty()
+        prefs[Keys.IMAGE_PRESETS] = AppJson.encodeToString(taskMapSerializer, current + (AppSettings.presetKey(task).name to preset.name))
+    }
+
+    suspend fun shoppingResult(): SavedShopping? =
+        store.data.first()[Keys.SHOPPING]?.let { raw -> runCatching { AppJson.decodeFromString(SavedShopping.serializer(), raw) }.getOrNull() }
+
+    suspend fun saveShoppingResult(result: SavedShopping) = store.edit { it[Keys.SHOPPING] = AppJson.encodeToString(SavedShopping.serializer(), result) }
 
     suspend fun setDedupe(settings: DedupeSettings) =
         editSynced { it[Keys.DEDUPE] = AppJson.encodeToString(DedupeSettings.serializer(), settings) }

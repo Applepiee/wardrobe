@@ -1,6 +1,5 @@
 package io.github.nix18.wardrobe.ui.tryon
 
-import io.github.nix18.wardrobe.ui.components.localizedLabel
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
@@ -21,56 +20,11 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.offset
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Surface
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.drawscope.rotate
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.InfiniteAnimationPolicy
-import androidx.compose.ui.platform.LocalHapticFeedback
-import androidx.compose.ui.res.painterResource
-import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.PathEffect
-import androidx.compose.ui.graphics.TransformOrigin
-import io.github.nix18.wardrobe.ui.components.atelier.AtelierBackdrop
-import io.github.nix18.wardrobe.ui.components.atelier.BreezePreset
-import io.github.nix18.wardrobe.ui.components.atelier.InteractiveRongrong
-import io.github.nix18.wardrobe.ui.components.atelier.LocalRongrongWhisper
-import io.github.nix18.wardrobe.ui.components.atelier.OutfitDeckSheet
-import io.github.nix18.wardrobe.ui.components.atelier.RongrongCatAvatar
-import io.github.nix18.wardrobe.ui.components.atelier.RongrongEvent
-import io.github.nix18.wardrobe.ui.components.atelier.RongrongMood
-import io.github.nix18.wardrobe.ui.components.atelier.RongrongScene
-import io.github.nix18.wardrobe.ui.components.atelier.SafePeriodicMotionEffect
-import io.github.nix18.wardrobe.ui.components.atelier.TactilePreset
-import io.github.nix18.wardrobe.ui.components.atelier.atelierFrame
-import io.github.nix18.wardrobe.ui.components.atelier.breezeCard
-import io.github.nix18.wardrobe.ui.components.atelier.rememberMotionAllowed
-import io.github.nix18.wardrobe.ui.components.atelier.tactileClickable
-import io.github.nix18.wardrobe.ui.components.atelier.tactilePress
-import kotlin.math.PI
-import kotlin.math.atan2
-import kotlin.math.cos
-import kotlin.math.sin
-import kotlinx.coroutines.currentCoroutineContext
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -82,6 +36,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -90,6 +45,7 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -102,14 +58,17 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -118,8 +77,25 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.InfiniteAnimationPolicy
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -138,14 +114,12 @@ import io.github.nix18.wardrobe.core.model.TryOnSlot
 import io.github.nix18.wardrobe.core.model.WornGarment
 import io.github.nix18.wardrobe.data.ai.AiStylistUiState
 import io.github.nix18.wardrobe.data.ai.StylistDeckPiece
-import io.github.nix18.wardrobe.ui.components.GarmentPartImage
-import io.github.nix18.wardrobe.core.model.TryOnView
-import io.github.nix18.wardrobe.data.tryon.StepState
 import io.github.nix18.wardrobe.data.tryon.TryOnJob
 import io.github.nix18.wardrobe.ui.components.AppIcon
 import io.github.nix18.wardrobe.ui.components.AppTextField
 import io.github.nix18.wardrobe.ui.components.CardAction
 import io.github.nix18.wardrobe.ui.components.FormSwitchRow
+import io.github.nix18.wardrobe.ui.components.GarmentPartImage
 import io.github.nix18.wardrobe.ui.components.ImageLabel
 import io.github.nix18.wardrobe.ui.components.LocalImage
 import io.github.nix18.wardrobe.ui.components.NoticeCard
@@ -153,13 +127,36 @@ import io.github.nix18.wardrobe.ui.components.PillSearchField
 import io.github.nix18.wardrobe.ui.components.SectionCard
 import io.github.nix18.wardrobe.ui.components.SectionHeader
 import io.github.nix18.wardrobe.ui.components.TagPill
+import io.github.nix18.wardrobe.ui.components.atelier.AtelierBackdrop
+import io.github.nix18.wardrobe.ui.components.atelier.BreezePreset
+import io.github.nix18.wardrobe.ui.components.atelier.InteractiveRongrong
+import io.github.nix18.wardrobe.ui.components.atelier.LocalRongrongWhisper
+import io.github.nix18.wardrobe.ui.components.atelier.OutfitDeckSheet
+import io.github.nix18.wardrobe.ui.components.atelier.RongrongCatAvatar
+import io.github.nix18.wardrobe.ui.components.atelier.RongrongEvent
+import io.github.nix18.wardrobe.ui.components.atelier.RongrongMood
+import io.github.nix18.wardrobe.ui.components.atelier.RongrongScene
+import io.github.nix18.wardrobe.ui.components.atelier.SafePeriodicMotionEffect
+import io.github.nix18.wardrobe.ui.components.atelier.TactilePreset
+import io.github.nix18.wardrobe.ui.components.atelier.atelierFrame
+import io.github.nix18.wardrobe.ui.components.atelier.breezeCard
+import io.github.nix18.wardrobe.ui.components.atelier.rememberMotionAllowed
+import io.github.nix18.wardrobe.ui.components.atelier.tactileClickable
+import io.github.nix18.wardrobe.ui.components.atelier.tactilePress
+import io.github.nix18.wardrobe.ui.components.formatShortDateTime
+import io.github.nix18.wardrobe.ui.components.formatUsd
+import io.github.nix18.wardrobe.ui.components.localizedLabel
 import io.github.nix18.wardrobe.ui.settings.rememberPortraitConsent
 import io.github.nix18.wardrobe.ui.theme.FeedCardShape
 import io.github.nix18.wardrobe.ui.theme.extraColors
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
+import kotlin.math.PI
+import kotlin.math.atan2
+import kotlin.math.cos
+import kotlin.math.sin
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 
 @Composable
 fun TryOnScreen(
@@ -178,7 +175,7 @@ fun TryOnScreen(
     val showHistory by viewModel.showHistory.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
     val context = LocalContext.current
-    val languageTag = LocalConfiguration.current.locales[0]?.toLanguageTag().orEmpty().ifBlank { "zh-CN" }
+    val languageTag = LocalConfiguration.current.locales[0]?.toLanguageTag().orEmpty().ifBlank { "en" }
     var dispatchedEvent by remember { mutableStateOf<TryOnDispatchedEvent?>(null) }
     var dispatchToken by remember { mutableIntStateOf(0) }
     LaunchedEffect(Unit) { viewModel.messages.collect { snackbar.showSnackbar(context.getString(it)) } }
@@ -258,14 +255,12 @@ fun TryOnScreen(
             onBackground = { editingBackgrounds = true },
             onPreviewPose = { previewPoseId = it.id },
             onCreatePose = { posePhotoPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
-            onToggleView = viewModel::toggleView,
             onNote = viewModel::setNote,
             onLook = viewModel::setLook,
-            onTogether = viewModel::setTogether,
             onGenerate = { withPortraitConsent(viewModel::generate) },
             onCancelJob = viewModel::cancelJob,
             onDismissJob = viewModel::dismissJob,
-            onRetryJob = viewModel::retryFailedViews,
+            onRetryJob = viewModel::retryJob,
             onHistoryShown = viewModel::historyShown,
             onHistoryQuery = viewModel::setHistoryQuery,
             onHistoryPage = viewModel::setHistoryPage,
@@ -302,10 +297,8 @@ internal class TryOnActions(
     val onBackground: () -> Unit = {},
     val onPreviewPose: (PoseGuide) -> Unit = {},
     val onCreatePose: () -> Unit = {},
-    val onToggleView: (TryOnView) -> Unit = {},
     val onNote: (String) -> Unit = {},
     val onLook: (LookOverride) -> Unit = {},
-    val onTogether: (Boolean) -> Unit = {},
     val onGenerate: () -> Unit = {},
     val onCancelJob: (String) -> Unit = {},
     val onDismissJob: (String) -> Unit = {},
@@ -571,34 +564,7 @@ internal fun TryOnContent(
             }
 
             item(key = "options") {
-                SectionCard(title = stringResource(R.string.tryon_views)) {
-                    Row(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        TryOnView.entries.forEach { view ->
-                            TagPill(
-                                text = stringResource(view.labelRes()),
-                                selected = view in state.views,
-                                onClick = { actions.onToggleView(view) },
-                            )
-                        }
-                    }
-                    if (state.views.size >= 2) {
-                        if (state.imageSets) {
-                            Text(
-                                stringResource(R.string.tryon_together_sets),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 10.dp),
-                            )
-                        } else {
-                            FormSwitchRow(
-                                label = stringResource(R.string.tryon_together),
-                                checked = state.together,
-                                onCheckedChange = actions.onTogether,
-                                description = stringResource(R.string.tryon_together_desc),
-                                modifier = Modifier.padding(top = 4.dp),
-                            )
-                        }
-                    }
+                SectionCard(title = stringResource(R.string.tryon_options)) {
                     if (lookBase != null) {
                         LookOverrideRow(
                             base = lookBase,
@@ -629,19 +595,13 @@ internal fun TryOnContent(
                         onClick = actions.onGenerate,
                         modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
                     )
-                    if (state.views.isNotEmpty()) {
-                        Text(
-                            if (state.generatesTogether && state.imageSets) {
-                                stringResource(R.string.tryon_generate_cost_set, state.views.size, state.rounds * 20, state.rounds * 80)
-                            } else {
-                                stringResource(R.string.tryon_generate_cost, state.imageCalls, state.rounds * 20, state.rounds * 80)
-                            },
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            textAlign = TextAlign.Center,
-                            modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 8.dp),
-                        )
-                    }
+                    Text(
+                        state.imageCost?.let { stringResource(R.string.tryon_generate_cost, formatUsd(it)) } ?: stringResource(R.string.tryon_generate_time),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 8.dp),
+                    )
                 }
             }
 
@@ -1104,14 +1064,12 @@ private fun JobCard(
     onOpenTasks: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val done = job.views.values.count { it == StepState.Done }
     val queued = job.running && job.queued
     val title = when {
         queued && position != null -> stringResource(R.string.tryon_progress_queued_at, position)
         queued -> stringResource(R.string.tryon_progress_queued)
         job.running -> stringResource(R.string.tryon_progress_running)
-        job.error != null || done == 0 -> stringResource(R.string.tryon_progress_failed)
-        job.failedCount > 0 -> stringResource(R.string.tryon_progress_partial)
+        job.error != null -> stringResource(R.string.tryon_progress_failed)
         else -> stringResource(R.string.tryon_progress_done)
     }
     Card(
@@ -1138,7 +1096,7 @@ private fun JobCard(
                     overflow = TextOverflow.Ellipsis,
                 )
             }
-            ViewProgressRows(job)
+            if (job.error != null) ImageProgressRow(job)
             if (otherTasks > 0) {
                 Text(
                     stringResource(R.string.tryon_other_tasks, otherTasks),
@@ -1152,8 +1110,8 @@ private fun JobCard(
                     TextButton(onClick = onCancel) { Text(stringResource(R.string.action_cancel)) }
                 } else {
                     TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_close)) }
-                    if (job.retryableViews.isNotEmpty()) {
-                        TextButton(onClick = onRetry) { Text(stringResource(R.string.tryon_retry_failed, job.retryableViews.size)) }
+                    if (job.error != null) {
+                        TextButton(onClick = onRetry) { Text(stringResource(R.string.action_retry)) }
                     }
                 }
                 if (job.outfitId != null) {
@@ -1283,7 +1241,6 @@ private fun HistoryTile(
 ) {
     val extra = MaterialTheme.extraColors
     val scheme = MaterialTheme.colorScheme
-    val format = remember { SimpleDateFormat("MM-dd HH:mm", Locale.getDefault()) }
     val ornaments = FittingCardOrnament.entries
     val ornament = remember(outfit.id) {
         ornaments[(outfit.id.hashCode().ushr(1)) % ornaments.size]
@@ -1368,7 +1325,7 @@ private fun HistoryTile(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
-                    "✦ " + format.format(Date(outfit.createdAt)),
+                    "✦ " + formatShortDateTime(outfit.createdAt),
                     fontSize = 11.sp,
                     color = scheme.onSurfaceVariant,
                     maxLines = 1,
@@ -1736,7 +1693,7 @@ internal fun TryOnDispatchedBanner(
                     overflow = TextOverflow.Ellipsis,
                 )
                 Text(
-                    text = stringResource(R.string.v2_tryon_biu_toast_sub, event.title, event.viewCount),
+                    text = stringResource(R.string.v2_tryon_biu_toast_sub, event.title),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,

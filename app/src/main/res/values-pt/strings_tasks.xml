@@ -20,14 +20,10 @@
     <string name="tasks_failed_unknown">O reconhecimento falhou</string>
     <string name="tasks_kind_tryon">Prova virtual</string>
     <string name="tasks_kind_model">Modelar imagens</string>
-    <string name="tasks_retry_views">Repetir as visualizações do %1$d</string>
-    <string name="tasks_view_partial">Ver as imagens geradas</string>
     <string name="tasks_analysis_empty_title">Sem tarefas de marcação</string>
     <string name="tasks_analysis_empty_message">Quando você adiciona roupas, IA reconhece categorias, cores e estilos no fundo. As tarefas bem-sucedidas são removidas.</string>
     <string name="tasks_images_empty_title">Sem tarefas de geração de imagens</string>
-    <string name="tasks_images_empty_message">As tarefas Prova virtual e de geração de modelos são executadas a partir desta fila. As tarefas bem- sucedidas são removidas e os resultados aparecem no histórico ou modelos Prova virtual.</string>
     <string name="tasks_analysis_footer">As tarefas bem- sucedidas deixam a lista automaticamente. Se canceladas, as peças de vestuário permanecem não reconhecidas e podem ser reconhecidas mais tarde na tela de edição.</string>
-    <string name="tasks_images_footer">As tarefas de geração de imagens são executadas em ordem e deixar a lista quando tiver sucesso. As tarefas pendentes são realizadas na memória. Envie-as novamente se o Android fechar o aplicativo.</string>
     <string name="tasks_stalled">O reconhecimento parou após um erro de serviço do IA. Verifique suas configurações e reinicie o reconhecimento para as roupas em fila.</string>
     <string name="tasks_resume">Iniciar o reconhecimento</string>
     <string name="tasks_setup_ai">Configurar</string>

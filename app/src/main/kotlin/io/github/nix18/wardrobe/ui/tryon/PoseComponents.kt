@@ -47,14 +47,12 @@ import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.github.nix18.wardrobe.R
-import io.github.nix18.wardrobe.core.domain.PoseViews
 import io.github.nix18.wardrobe.core.model.PoseGuide
-import io.github.nix18.wardrobe.core.model.PoseJoint
 import io.github.nix18.wardrobe.core.model.PoseSkeleton
-import io.github.nix18.wardrobe.core.model.TryOnView
 import io.github.nix18.wardrobe.data.pose.PoseRenderer
 import io.github.nix18.wardrobe.ui.components.AppDialog
 import io.github.nix18.wardrobe.ui.components.AppIcon
@@ -70,10 +68,9 @@ fun PoseSkeletonView(
     skeleton: PoseSkeleton,
     modifier: Modifier = Modifier,
     background: Color = SkeletonBackground,
-    far: Set<PoseJoint> = emptySet(),
 ) {
     Canvas(modifier.background(background)) {
-        drawIntoCanvas { PoseRenderer.draw(it.nativeCanvas, skeleton, 0f, 0f, size.width, size.height, far) }
+        drawIntoCanvas { PoseRenderer.draw(it.nativeCanvas, skeleton, 0f, 0f, size.width, size.height) }
     }
 }
 
@@ -149,7 +146,8 @@ private fun PoseTileFrame(
         Text(
             label,
             style = MaterialTheme.typography.labelSmall,
-            maxLines = 1,
+            textAlign = TextAlign.Center,
+            maxLines = 2,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.padding(top = 4.dp),
         )
@@ -204,15 +202,12 @@ fun PosePreviewDialog(
                     contentScale = ContentScale.Fit,
                     modifier = Modifier.fillMaxWidth().height(220.dp).graphicsLayer { scaleX = if (pose.sourceMirrored) -1f else 1f },
                 )
-                val back = PoseViews.project(pose.skeleton, TryOnView.BACK)
-                if (back != null) {
-                    Text(stringResource(R.string.pose_rear_turn), style = MaterialTheme.typography.labelMedium)
-                    PoseSkeletonView(back, Modifier.height(150.dp).aspectRatio(PoseSkeleton.ASPECT).align(Alignment.CenterHorizontally))
-                    Text(stringResource(R.string.pose_rear_turn_hint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
                 Text(stringResource(R.string.pose_photo_reference_hint), style = MaterialTheme.typography.bodySmall)
             } else {
-                PoseViewsPreview(pose.skeleton)
+                PoseSkeletonView(
+                    pose.skeleton,
+                    Modifier.fillMaxWidth(0.6f).aspectRatio(PoseSkeleton.ASPECT).clip(MaterialTheme.shapes.medium).align(Alignment.CenterHorizontally),
+                )
                 if (!pose.isPreset) Text(stringResource(R.string.pose_legacy_hint), style = MaterialTheme.typography.bodySmall)
             }
             if (!pose.isPreset) MirrorRow(onMirror)
@@ -331,30 +326,6 @@ private fun MirrorRow(onMirror: () -> Unit) {
             AppIcon(R.drawable.ic_swap_horiz, null, size = 18.dp)
             Spacer(Modifier.width(6.dp))
             Text(stringResource(R.string.pose_mirror))
-        }
-    }
-}
-
-/** 正面、侧面、背面三个视角的骨骼（侧面、背面由深度推算，与生成时发送给模型的一致）；没有深度时只显示正面 */
-@Composable
-fun PoseViewsPreview(skeleton: PoseSkeleton) {
-    val views = remember(skeleton) { TryOnView.entries.mapNotNull { v -> PoseViews.project(skeleton, v)?.let { v to it } } }
-    if (views.size == 1) {
-        Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-            PoseSkeletonView(skeleton, Modifier.fillMaxWidth(0.6f).aspectRatio(PoseSkeleton.ASPECT).clip(MaterialTheme.shapes.medium))
-        }
-        return
-    }
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        views.forEach { (view, projected) ->
-            Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
-                PoseSkeletonView(
-                    projected,
-                    Modifier.fillMaxWidth().aspectRatio(PoseSkeleton.ASPECT).clip(MaterialTheme.shapes.small),
-                    far = PoseViews.farJoints(view),
-                )
-                Text(stringResource(view.labelRes()), style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(top = 2.dp))
-            }
         }
     }
 }

@@ -470,7 +470,7 @@ internal fun TagSearchBody(state: SearchUiState, snackbar: SnackbarHostState, ac
                         state.taxonomy.localizedNames(state.categoryIds.toList()) +
                             state.taxonomy.localizedNames(state.styleIds.toList()) +
                             state.taxonomy.localizedNames(state.locationIds.toList())
-                        ).joinToString("、")
+                        ).joinToString(", ")
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically,
@@ -650,7 +650,7 @@ internal fun TagSearchBody(state: SearchUiState, snackbar: SnackbarHostState, ac
                     val subtitle = if (result.matchedParts.isNotEmpty()) {
                         stringResource(R.string.search_matched, result.matchedParts.joinToString(", ") { it.name })
                     } else if (result.matchedTerms.isNotEmpty()) {
-                        stringResource(R.string.search_matched, result.matchedTerms.joinToString("、"))
+                        stringResource(R.string.search_matched, result.matchedTerms.joinToString(", "))
                     } else {
                         val selectedFilterCat = state.categoryIds.singleOrNull()
                         listOfNotNull(
@@ -2068,7 +2068,7 @@ private fun TwinPolaroidCandidateCard(
                                     .padding(start = 9.dp),
                             ) {
                                 Text(
-                                    text = stringResource(R.string.dedupe_differences, verdict.differences.joinToString("、")),
+                                    text = stringResource(R.string.dedupe_differences, verdict.differences.joinToString(", ")),
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )

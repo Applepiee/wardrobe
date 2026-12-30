@@ -46,7 +46,7 @@
 
 `LayeredTryOnExperiment` 默认跳过。设置 `WARDROBE_EXPERIMENT=1`、`WARDROBE_LAYERED_PHOTO`（外部原图）、`WARDROBE_ANALYSIS_OUTPUT`（真实识别 JSON）、
 `WARDROBE_POSE_LANDMARKS`（设备 PoseProbe 关键点 JSON）和 `WARDROBE_MODEL_DIR`（既有模特设定图目录）后运行。若省略关节点路径则仅检查模特默认站姿的衣物结构。
-默认生成一次三视角拼图；`WARDROBE_LAYERED_VIEW=BACK` 等可只检查一个独立视角。结果保存在忽略的 `build/layered-experiment/`。
+只生成一张正面图。结果保存在忽略的 `build/layered-experiment/`。
 
 参考：
 - https://docs.bfl.ai/guides/prompting_editing_multi_reference ：按图编号、明确身份/商品/场景角色。

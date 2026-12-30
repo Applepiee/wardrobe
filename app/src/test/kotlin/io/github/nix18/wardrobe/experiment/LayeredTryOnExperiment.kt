@@ -16,8 +16,6 @@ import java.io.File
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 import java.util.concurrent.TimeUnit
-import javax.imageio.ImageIO
-import java.awt.image.BufferedImage
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.*
 import okhttp3.OkHttpClient
@@ -79,34 +77,17 @@ class LayeredTryOnExperiment {
                 }
             }
             val skeleton = requireNotNull(PoseFitter.fromBlazePose(raw))
-            val poseImage = PoseRenderer.photoGuideForAi(store.readPoseForAi(photo.fileName, false), skeleton)
-            File(out, "input_pose.png").writeBytes(poseImage.bytes)
-            TryOnAiService.PoseInput(null, "", photo = poseImage, backGuide = true)
+            val poseImage = store.readPoseForAi(photo.fileName, false)
+            File(out, "input_pose.jpg").writeBytes(poseImage.bytes)
+            TryOnAiService.PoseInput(PoseRenderer.renderForAi(skeleton), "", photo = poseImage)
         }
         val modelDir = File(requireNotNull(System.getenv("WARDROBE_MODEL_DIR")))
         val front = store.importBytes(File(modelDir, "model_front.png").readBytes()).fileName
-        val bases = TryOnView.entries.associateWith { front }
-        val head = store.importBytes(File(modelDir, "model_head.png").readBytes())
-        val identity = TryOnAiService.IdentityInput(store.readForAi(head.fileName, 1024), ImagePrompts.Identity.HEAD)
+        val head = store.importBytes(File(modelDir, "model_head.png").readBytes()).fileName
         val scene = BackgroundPresets.get("background-window")!!
         val background = TryOnAiService.BackgroundInput(BackgroundRenderer.forAi(scene), scene.description)
-        val only = System.getenv("WARDROBE_LAYERED_VIEW")?.let { TryOnView.valueOf(it) }
-        if (only == null) {
-            val base = store.viewSheetForAi(TryOnView.entries.map { bases.getValue(it) }, 1536)
-            val generated = service.tryOnTogether(config, ImagePrompts.Together.GRID, TryOnView.entries, listOf(base), refs,
-                pose = pose, identity = identity, background = background).first()
-            File(out, "tryon_sheet.png").writeBytes(generated.bytes)
-            val panels = requireNotNull(ModelSheet.splitViews(store.decodeSheet(generated.bytes), 3, preserveScene = true))
-            TryOnView.entries.zip(panels).forEach { (view, image) ->
-                val buffered = BufferedImage(image.width, image.height, BufferedImage.TYPE_INT_RGB)
-                buffered.setRGB(0, 0, image.width, image.height, image.pixels, 0, image.width)
-                ImageIO.write(buffered, "png", File(out, "tryon_${view.name.lowercase()}.png"))
-            }
-        } else {
-            val generated = service.tryOn(config, only, store.readForAi(bases.getValue(only), 1536), TryOnView.FRONT, refs, pose = pose,
-                identity = identity, background = background)
-            File(out, "tryon_${only.name.lowercase()}.png").writeBytes(generated.bytes)
-        }
+        val generated = service.tryOn(config, store.readForAi(front, 1536), refs, pose = pose, identity = store.readForAi(head, 1024), background = background)
+        File(out, "tryon_front.png").writeBytes(generated.bytes)
         File(out, "inventory.json").writeText(json.encodeToString(GarmentAnalysis.serializer(), analysis))
         println("Layered regression: ${parts.size} independent pieces retained; output ${out.canonicalPath}")
     }

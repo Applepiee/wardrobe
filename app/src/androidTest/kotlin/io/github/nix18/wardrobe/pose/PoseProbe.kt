@@ -28,7 +28,7 @@ class PoseProbe : Instrumentation() {
                 .put("landmarks", JSONArray(raw.map { l -> l?.let {
                     JSONObject().put("x", it.x).put("y", it.y).put("z", it.z).put("confidence", it.confidence)
                 } ?: JSONObject.NULL }))
-                .put("description", guide.promptText).put("descriptionEn", guide.promptTextEn)
+                .put("description", guide.promptText)
             val output = File(targetContext.cacheDir, "pose-probe.json")
             output.writeText(json.toString(2))
             bitmap.recycle()

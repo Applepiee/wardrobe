@@ -22,9 +22,9 @@ object TryOnResolver {
     /** 精确选件丢失时停止，不回退为同类别的另一件。旧记录按类别或整张照片展开。 */
     fun selectedParts(parts: List<TryOnPart>, selection: WornGarment): List<TryOnPart> = when {
         selection.partId != null -> listOf(parts.firstOrNull { it.id == selection.partId }
-            ?: error("所选单品已修改、移除或停用，请重新选择衣物"))
+            ?: error("A selected item was changed, removed or turned off. Choose the clothes again"))
         selection.type != null -> parts.filter { it.type == selection.type }.also {
-            check(it.isNotEmpty()) { "所选部位已修改，请重新选择衣物" }
+            check(it.isNotEmpty()) { "A selected part was changed. Choose the clothes again" }
         }
         else -> parts
     }

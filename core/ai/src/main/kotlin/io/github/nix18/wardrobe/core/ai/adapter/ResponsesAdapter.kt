@@ -54,6 +54,7 @@ internal object ResponsesAdapter : ApiFormatAdapter {
                 }
             }
             if (temperature != null && quirks.supportsTemperature) put("temperature", temperature)
+            quirks.reasoningEffort?.let { effort -> putJsonObject("reasoning") { put("effort", effort) } }
             if (maxTokens != null) put("max_output_tokens", maxTokens)
             if (request.jsonMode) {
                 putJsonObject("text") {
@@ -84,11 +85,14 @@ internal object ResponsesAdapter : ApiFormatAdapter {
         // 部分兼容实现直接给出 output_text 汇总字段
         if (texts.isEmpty()) root["output_text"].asStringOrNull()?.let(texts::add)
         if (texts.isEmpty() && reasoning.isEmpty() && root["output"] == null) {
-            throw AiException(AiException.Kind.EMPTY_RESPONSE, "响应中没有 output")
+            throw AiException(AiException.Kind.EMPTY_RESPONSE, "The reply has no output")
         }
 
         val usage = root["usage"].asObjectOrNull()?.let {
-            TokenUsage(it["input_tokens"].asIntOrNull(), it["output_tokens"].asIntOrNull())
+            TokenUsage(
+                it["input_tokens"].asIntOrNull(), it["output_tokens"].asIntOrNull(),
+                cachedInputTokens = it["input_tokens_details"].asObjectOrNull()?.get("cached_tokens").asIntOrNull(),
+            )
         }
         val status = root["status"].asStringOrNull()
         val incompleteReason = root["incomplete_details"].asObjectOrNull()?.get("reason").asStringOrNull()

@@ -169,7 +169,7 @@ class TaxonomyRepository @Inject constructor(
             return
         }
         // 已有数据：补上后续版本新增的默认项（用户删过或已有同名项的不补）
-        val active = dao.getAll()
+        val active = dao.getAll().map { it.toDomain() }
         val missing = DefaultTaxonomy.addedLater(System.currentTimeMillis()).filter { item ->
             dao.get(item.id) == null && active.none { it.kind == item.kind && it.name == item.name }
         }

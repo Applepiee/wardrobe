@@ -45,15 +45,15 @@ object AigcLabel {
      * 已经带有本标识时原样返回，避免重复标识；不是 JPEG 时抛出 [IllegalArgumentException]。
      */
     fun inject(jpeg: ByteArray, xmp: String): ByteArray {
-        require(jpeg.size >= 4 && jpeg[0] == MARKER && jpeg[1] == SOI) { "不是 JPEG 数据" }
+        require(jpeg.size >= 4 && jpeg[0] == MARKER && jpeg[1] == SOI) { "Not JPEG data" }
         if (hasLabel(jpeg)) return jpeg
         val payload = XMP_HEADER.toByteArray(Charsets.US_ASCII) + xmp.toByteArray(Charsets.UTF_8)
         val length = payload.size + 2
-        require(length <= 0xFFFF) { "XMP 过长" }
+        require(length <= 0xFFFF) { "XMP is too long" }
         var pos = 2
         if (jpeg.size >= 6 && jpeg[2] == MARKER && jpeg[3] == APP0) {
             pos = 4 + (((jpeg[4].toInt() and 0xFF) shl 8) or (jpeg[5].toInt() and 0xFF))
-            require(pos <= jpeg.size) { "JPEG 段长度错误" }
+            require(pos <= jpeg.size) { "Invalid JPEG segment length" }
         }
         val out = ByteArrayOutputStream(jpeg.size + length + 2)
         out.write(jpeg, 0, pos)

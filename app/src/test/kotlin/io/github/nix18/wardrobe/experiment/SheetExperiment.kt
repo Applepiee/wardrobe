@@ -12,7 +12,6 @@ import io.github.nix18.wardrobe.core.domain.ModelSheet
 import io.github.nix18.wardrobe.core.domain.PoseFitter
 import kotlinx.serialization.json.*
 import io.github.nix18.wardrobe.core.domain.PosePresets
-import io.github.nix18.wardrobe.core.domain.PoseViews
 import io.github.nix18.wardrobe.core.domain.ReferenceCleaner
 import io.github.nix18.wardrobe.core.domain.toGuide
 import io.github.nix18.wardrobe.core.model.AiProviderConfig
@@ -22,14 +21,9 @@ import io.github.nix18.wardrobe.core.model.Expression
 import io.github.nix18.wardrobe.core.model.LookOverride
 import io.github.nix18.wardrobe.core.model.Makeup
 import io.github.nix18.wardrobe.core.model.PhotoStyle
-import io.github.nix18.wardrobe.core.model.PoseGuide
-import io.github.nix18.wardrobe.core.model.PoseJoint
-import io.github.nix18.wardrobe.core.model.PosePoint
-import io.github.nix18.wardrobe.core.model.PoseSkeleton
 import io.github.nix18.wardrobe.core.model.PoseTemplate
 import io.github.nix18.wardrobe.core.model.Retouch
 import io.github.nix18.wardrobe.core.model.TryOnSlot
-import io.github.nix18.wardrobe.core.model.TryOnView
 import io.github.nix18.wardrobe.data.pose.PoseRenderer
 import java.awt.Color
 import java.awt.Font
@@ -59,21 +53,18 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 /**
- * 出图链路实验（会真实调用图像接口并产生费用，约 6 次生图）：生成一张模特设定图并切开，用切出的视角试穿正面、侧面、背面，
- * 再加两组外观（韩系清透 + 甜美、朴素的电商棚拍）的正面，拼成一张总览图。用于调整提示词、切分阈值与请求尺寸。
+ * Checks the whole image chain with real, paid calls (about 4 images): draws a model sheet, cuts it, dresses the front view
+ * and repeats that with two other looks, then puts everything in one overview. For tuning prompts, cutting and sizes.
  *
- * 默认跳过；设置环境变量 WARDROBE_EXPERIMENT=1、且仓库外有接口配置文件 ~/.wardrobe-poc.env
- * （API_BASE / API_KEY / API_MODEL，可选 API_FORMAT，默认 OPENAI_IMAGES）时运行：
+ * Skipped unless WARDROBE_EXPERIMENT=1 is set and ~/.wardrobe-poc.env exists (outside the repository) with
+ * API_BASE / API_KEY / API_MODEL and optionally API_FORMAT (default OPENAI_IMAGES):
  *   WARDROBE_EXPERIMENT=1 ./gradlew :app:testDebugUnitTest --tests '*SheetExperiment.generate'
- * 结果写到仓库根目录的 build/sheet-experiment/<时间>/（git 忽略），密钥不写入任何输出。
- * WARDROBE_MODEL_DIR=<上次的结果目录>：沿用那次切出的 model_*.png，不再生成设定图（只调整试穿提示词时省一次生图）。
- * 报告里记下每张图背景两角的色调（R-G、R-B），用来检查试穿有没有把背景调色。
- * 与应用相同，三个视角各自独立、并行生成；WARDROBE_TOGETHER=1 时改为并排画在一张图里一起生成（1 次生图），在本机切开。
- * WARDROBE_GARMENTS=coat：只试穿一件外套，参考图是穿在人身上的照片（里面是酒红连衣裙），检查别的视角会不会把照片里的内搭穿上；
- * WARDROBE_GARMENTS=outfit-pants：参考图是一整套穿搭的照片，只穿其中的长裤，检查会不会把照片里的上衣也穿上；
- * WARDROBE_VARIANTS=0：不生成两组外观的正面；WARDROBE_POSE=<内置动作 id>：按动作试穿（与应用相同，发送各视角的骨骼图和文字说明）。
- * WARDROBE_POSE_PHOTO=old|new：把该内置动作当作照片识别的结果（ML Kit 式深度、没有说明），old 为修复前直接投影，new 为现在的处理。
- * v1.0.12 与旧链路的对比结论见 docs/architecture.md 的“AI 试穿 → 流程”。
+ * Results go to build/sheet-experiment/<time>/ (ignored by git); keys are never written anywhere.
+ * WARDROBE_MODEL_DIR=<earlier result>: reuse its model_*.png instead of drawing a new sheet.
+ * WARDROBE_GARMENTS=coat: only a coat, photographed on a person who wears a red dress under it, to check that the dress stays out.
+ * WARDROBE_GARMENTS=outfit-pants: only the trousers from a photo of a whole outfit.
+ * WARDROBE_VARIANTS=0: skip the two other looks. WARDROBE_POSE=<built-in pose id>: try on in that pose.
+ * WARDROBE_POSE_LANDMARKS=<PoseProbe json>, WARDROBE_POSE_SOURCE=<photo>: use a pose detected on a device.
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -131,7 +122,7 @@ class SheetExperiment {
         assumeTrue("设置 WARDROBE_SHEET 才运行", !path.isNullOrBlank())
         val file = File(path!!)
         val split = ModelSheet.split(toImage(ImageIO.read(file))) ?: error("切分失败")
-        mapOf("head" to split.head, "front" to split.front, "side" to split.side, "back" to split.back).forEach { (name, image) ->
+        mapOf("head" to split.head, "front" to split.front).forEach { (name, image) ->
             writePng(image, File(file.parentFile, "resplit_$name.png"))
             println("$name ${image.width}x${image.height}")
         }
@@ -143,7 +134,7 @@ class SheetExperiment {
         val split = System.getenv("WARDROBE_MODEL_DIR")?.takeIf { it.isNotBlank() }?.let { dir ->
             fun load(name: String) = toImage(ImageIO.read(File(dir, "model_$name.png"))).also { writePng(it, File(out, "model_$name.png")) }
             note("沿用 $dir 的模特图")
-            ModelSheet.Split(load("head"), load("front"), load("side"), load("back"), evenly = false)
+            ModelSheet.Split(load("head"), load("front"), evenly = false)
         } ?: generateSheet(service, config, profile, out) ?: return
         val background = System.getenv("WARDROBE_BACKGROUND")?.let { key ->
             val preset = BackgroundPresets.get(key)
@@ -160,31 +151,14 @@ class SheetExperiment {
             File(out, "input_background.png").writeBytes(payload.bytes)
             TryOnAiService.BackgroundInput(payload, preset?.description.orEmpty())
         }
-        val head = TryOnAiService.IdentityInput(payload(split.head, maxSide = 1024), ImagePrompts.Identity.HEAD)
-        val bases = mapOf(TryOnView.FRONT to split.front, TryOnView.SIDE to split.side, TryOnView.BACK to split.back).mapValues { payload(it.value) }
+        val head = payload(split.head, maxSide = 1024)
+        val base = payload(split.front)
         val refs = garments.map { TryOnAiService.GarmentReference(it.payload, listOf(ImagePrompts.GarmentInfo(it.slot, it.description))) }
         val variants = listOf(
             "korean" to LookOverride(makeup = Makeup.GLOW, expression = Expression.SWEET, style = PhotoStyle.KOREAN),
             "catalog" to LookOverride(makeup = Makeup.NATURAL, retouch = Retouch.LIGHT, style = PhotoStyle.CATALOG),
         )
-        // WARDROBE_FRONT_ONLY=1：只试穿正面（调整妆容、表情时省几次生图）
-        val views = System.getenv("WARDROBE_VIEWS")?.split(",")?.map { TryOnView.valueOf(it.uppercase()) }
-            ?: if (System.getenv("WARDROBE_FRONT_ONLY") == "1") listOf(TryOnView.FRONT) else TryOnView.entries
-        // 动作：与 TryOnGenerator 相同，各视角的骨骼由带深度的正面骨骼推算，画成骨骼图发送
-        // WARDROBE_POSE_PHOTO=old|new：把内置动作当作照片识别的结果（深度改成 ML Kit 那样：幅度偏大、带噪声、脸部没有深度，没有文字说明），
-        // old 按 v1.0.13 之前直接投影，new 按现在的 toGuide（重建深度、补上按骨骼写出的说明）
         val preset = PosePresets.get(System.getenv("WARDROBE_POSE"))
-        val presetGuide = when (val photo = System.getenv("WARDROBE_POSE_PHOTO")) {
-            null -> preset
-            else -> preset?.let { p ->
-                val face = setOf(PoseJoint.NOSE, PoseJoint.RIGHT_EYE, PoseJoint.LEFT_EYE, PoseJoint.RIGHT_EAR, PoseJoint.LEFT_EAR)
-                val raw = PoseSkeleton(PoseJoint.entries.mapIndexed { i, j ->
-                    p.skeleton[j]?.let { q -> PosePoint(q.x, q.y, if (j in face) 0f else (q.z ?: 0f) * 4f + if (i % 2 == 0) 0.012f else -0.012f) }
-                })
-                val template = PoseTemplate("photo", "照片动作", "", raw, 0, 0)
-                if (photo == "old") PoseGuide(template.id, template.name, "", "", raw, isPreset = false) else template.toGuide()
-            }
-        }
         // Replay actual ML Kit output without requiring a device for each generation.
         val detected = System.getenv("WARDROBE_POSE_LANDMARKS")?.let { path ->
             val json = Json.parseToJsonElement(File(path).readText()).jsonObject
@@ -195,106 +169,41 @@ class SheetExperiment {
                 }
             }
             val skeleton = requireNotNull(PoseFitter.fromBlazePose(landmarks))
-            val baseline = System.getenv("WARDROBE_POSE_BASELINE") == "1"
-            val source = System.getenv("WARDROBE_POSE_SOURCE").takeUnless { baseline }
-            val g = PoseTemplate("real-photo", "真实照片动作", "", skeleton, 0, 0, sourceImage = source).toGuide()
-            if (baseline) g.copy(promptText = json.getValue("description").jsonPrimitive.content,
-                promptTextEn = json.getValue("descriptionEn").jsonPrimitive.content) else g
+            PoseTemplate("real-photo", "Detected pose", "", skeleton, 0, 0, sourceImage = System.getenv("WARDROBE_POSE_SOURCE")).toGuide()
         }
-        val guide = detected ?: presetGuide
+        val guide = detected ?: preset
         val sourcePhoto = guide?.sourceImage?.let { payload(toImage(ImageIO.read(File(it)))) }
         sourcePhoto?.let { File(out, "input_pose_photo.jpg").writeBytes(it.bytes) }
-        guide?.let { note("动作说明：${it.promptText}｜${it.promptTextEn}") }
-        val projections = guide?.let { g ->
-            TryOnView.entries.mapNotNull { v -> PoseViews.project(g.skeleton, v)?.let { v to (it to PoseViews.farJoints(v)) } }.toMap()
-        }.orEmpty()
-        val skeletons = projections.mapValues { (_, p) -> PoseRenderer.renderForAi(p.first, p.second) }
-        skeletons.forEach { (view, image) -> File(out, "input_skeleton_${view.name.lowercase()}.png").writeBytes(image.bytes) }
-        fun poseFor(view: TryOnView) = guide?.let { g ->
-            val skeletonView = if (skeletons.containsKey(view)) view else TryOnView.FRONT
-            TryOnAiService.PoseInput(skeletons[skeletonView], g.promptText, g.promptTextEn, skeletonView, photo = sourcePhoto)
+        val pose = guide?.let { g ->
+            note("Pose: ${g.promptText}")
+            val skeleton = PoseRenderer.renderForAi(g.skeleton)
+            File(out, "input_skeleton.png").writeBytes(skeleton.bytes)
+            TryOnAiService.PoseInput(skeleton, g.promptText, photo = sourcePhoto)
         }
-        val together = System.getenv("WARDROBE_TOGETHER") == "1" && views.size > 1
         coroutineScope {
-            val tryOns = if (together) {
-                // 与 TryOnGenerator 的“一张图同时生成”相同：各视角底图并排拼成一张，画好后切开
-                listOf(
-                    async {
-                        runCatching {
-                            val sheet = sideBySide(views.map { split.view(it) })
-                            writePng(sheet, File(out, "input_sheet.png"))
-                            val bytes = timed("一起生成 ${views.size} 个视角") {
-                                val pose = guide?.let { g ->
-                                    val sheetSkeleton = if (views.all { it in projections }) PoseRenderer.renderSheetForAi(views.map { projections.getValue(it) }) else null
-                                    sheetSkeleton?.let { File(out, "input_skeleton.png").writeBytes(it.bytes) }
-                                    TryOnAiService.PoseInput(sheetSkeleton, g.promptText, g.promptTextEn, photo = sourcePhoto)
-                                }
-                                service.tryOnTogether(
-                                    config, ImagePrompts.Together.GRID, views, listOf(payload(sheet, maxSide = 4096)), refs,
-                                    pose = pose, look = TryOnAiService.LookInput(profile.look, profile.gender), identity = head, background = background,
-                                ).first().bytes
-                            }
-                            save(bytes, out, "tryon_sheet")
-                            val panels = ModelSheet.splitViews(decode(bytes), views.size, preserveScene = background != null) ?: error("切不开")
-                            views.zip(panels).forEach { (view, panel) -> writePng(panel, File(out, "tryon_${view.name.lowercase()}.png")) }
-                        }.onFailure { note("一起生成失败：$it") }
-                    },
-                )
-            } else {
-                views.map { view ->
-                    async {
-                        runCatching {
-                            timed("试穿${view.label}") {
-                                service.tryOn(
-                                    config, view, bases.getValue(view), view, refs,
-                                    pose = poseFor(view),
-                                    background = background,
-                                    look = TryOnAiService.LookInput(profile.look, profile.gender),
-                                    identity = head.takeIf { view != TryOnView.BACK },
-                                ).bytes
-                            }.also { save(it, out, "tryon_${view.name.lowercase()}") }
-                        }.onFailure { note("试穿${view.label} 失败：$it") }
-                    }
-                }
+            val front = async {
+                runCatching {
+                    timed("Try-on") {
+                        service.tryOn(config, base, refs, pose = pose, look = TryOnAiService.LookInput(profile.look, profile.gender), identity = head, background = background).bytes
+                    }.also { save(it, out, "tryon_front") }
+                }.onFailure { note("Try-on failed: $it") }
             }
             val looks = variants.filter { System.getenv("WARDROBE_VARIANTS") != "0" }.map { (name, override) ->
                 async {
                     runCatching {
-                        val look = profile.look.with(override)
-                        timed("试穿正面（$name）") {
-                            service.tryOn(
-                                config, TryOnView.FRONT, bases.getValue(TryOnView.FRONT), TryOnView.FRONT, refs,
-                                look = TryOnAiService.LookInput(look, profile.gender, changed = true), identity = head,
-                            ).bytes
-                        }.also { save(it, out, "tryon_front_$name") }
-                    }.onFailure { note("试穿正面（$name）失败：$it") }
+                        val look = TryOnAiService.LookInput(profile.look.with(override), profile.gender, changed = true)
+                        timed("Try-on ($name)") { service.tryOn(config, base, refs, look = look, identity = head).bytes }.also { save(it, out, "tryon_front_$name") }
+                    }.onFailure { note("Try-on ($name) failed: $it") }
                 }
             }
-            (tryOns + looks).awaitAll()
+            (looks + front).awaitAll()
         }
         out.listFiles { f -> f.name.startsWith("model_") || f.name.startsWith("tryon_") }!!.sortedBy { it.name }.forEach {
             note("背景色调 ${it.nameWithoutExtension}：${backdropTone(toImage(ImageIO.read(it)))}")
         }
     }
 
-    private fun ModelSheet.Split.view(view: TryOnView) = when (view) {
-        TryOnView.FRONT -> front
-        TryOnView.SIDE -> side
-        TryOnView.BACK -> back
-    }
-
-    /** 几张 3:4 的图按同样的高度并排（与 ImageStore.viewSheetForAi 相同） */
-    private fun sideBySide(images: List<ReferenceCleaner.Image>): ReferenceCleaner.Image {
-        val h = images.first().height
-        val w = h * 3 / 4
-        val scaled = images.map { if (it.width == w && it.height == h) it else ReferenceCleaner.resize(it, w, h) }
-        return ReferenceCleaner.Image(IntArray(w * images.size * h) { k ->
-            val x = k % (w * images.size)
-            scaled[x / w].pixels[(k / (w * images.size)) * w + x % w]
-        }, w * images.size, h)
-    }
-
-    /** 生成设定图并切开，切出的四张存为 model_*.png；切分失败时返回 null */
+    /** 生成设定图并切开，切出的两张存为 model_*.png；切分失败时返回 null */
     private suspend fun generateSheet(service: TryOnAiService, config: AiProviderConfig, profile: BodyProfile, out: File): ModelSheet.Split? {
         val sheetBytes = timed("设定图") { service.createSheet(config, profile).bytes }
         save(sheetBytes, out, "sheet")
@@ -304,8 +213,8 @@ class SheetExperiment {
             note("设定图切分失败")
             return null
         }
-        note("切分：" + if (split.evenly) "没有明显空隙，按四等分" else "按空隙切开")
-        mapOf("head" to split.head, "front" to split.front, "side" to split.side, "back" to split.back).forEach { (name, image) ->
+        note("切分：" + if (split.evenly) "没有明显空隙，按两等分" else "按空隙切开")
+        mapOf("head" to split.head, "front" to split.front).forEach { (name, image) ->
             // 与 ImageStore.saveGenerated 相同：去格纹、不去颗粒
             writePng(ReferenceCleaner.clean(image, 2048, grain = false).image, File(out, "model_$name.png"))
             note("切出的 $name：${image.width}x${image.height}")
@@ -336,13 +245,13 @@ class SheetExperiment {
     /** 第一行模特形象，第二行试穿（含两组外观） */
     private fun collage(out: File) {
         val rows = listOf(
-            "model" to listOf("model_head", "model_front", "model_side", "model_back"),
-            "try-on" to listOf("tryon_front", "tryon_side", "tryon_back", "tryon_front_korean", "tryon_front_catalog"),
+            "model" to listOf("model_head", "model_front"),
+            "try-on" to listOf("tryon_front", "tryon_front_korean", "tryon_front_catalog"),
         )
         val cellW = 360
         val cellH = 480
         val labelW = 90
-        val canvas = BufferedImage(labelW + cellW * 5, cellH * rows.size, BufferedImage.TYPE_INT_RGB)
+        val canvas = BufferedImage(labelW + cellW * 3, cellH * rows.size, BufferedImage.TYPE_INT_RGB)
         val g = canvas.createGraphics()
         g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BICUBIC)
         g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON)

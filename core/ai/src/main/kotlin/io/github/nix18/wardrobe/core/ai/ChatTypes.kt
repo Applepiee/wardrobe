@@ -34,8 +34,6 @@ sealed interface ContentPart {
     }
 }
 
-data class TokenUsage(val inputTokens: Int?, val outputTokens: Int?)
-
 data class ChatResult(
     val text: String,
     /** 推理模型的思考内容（DeepSeek reasoning_content、Claude thinking 等），可能为空 */

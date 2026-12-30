@@ -1,5 +1,7 @@
 package io.github.nix18.wardrobe.ui.garment
 
+import io.github.nix18.wardrobe.data.repo.AiProviderRepository
+import io.github.nix18.wardrobe.data.catalog.CatalogGenerator
 import android.util.Log
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
@@ -36,6 +38,8 @@ class GarmentDetailViewModel @Inject constructor(
     private val garments: GarmentRepository,
     private val imageStore: ImageStore,
     taxonomy: TaxonomyRepository,
+    private val catalog: CatalogGenerator,
+    providers: AiProviderRepository,
 ) : ViewModel() {
 
     private val route = savedStateHandle.toRoute<GarmentDetailRoute>()
@@ -67,6 +71,20 @@ class GarmentDetailViewModel @Inject constructor(
             missingImageCount = missing,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), GarmentDetailUiState())
+
+    /** The thumbnail section; null while the item loads */
+    val thumbnail: StateFlow<CatalogThumbnail?> = combine(garments.observe(id), catalog.jobs, providers.providers) { garment, jobs, list ->
+        garment?.takeIf { it.images.isNotEmpty() }
+            ?.let { CatalogThumbnail(it.catalogImage, jobs[id], canDraw = list.any { p -> p.apiFormat.generatesImages }) }
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    fun drawThumbnail() = catalog.generate(id)
+
+    fun cancelThumbnail() = catalog.cancel(id)
+
+    fun removeThumbnail() {
+        viewModelScope.launch { catalog.remove(id) }
+    }
 
     /** 离开详情页（退到后台或导航进入编辑/备份页）时标记，返回恢复时执行一次磁盘存在性复检 */
     fun markNeedsImageAudit() {

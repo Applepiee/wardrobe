@@ -82,7 +82,7 @@ class DuplicateCheckService @Inject constructor(
 
         val env = object : DedupeEnvironment {
             override suspend fun analyze(): GarmentAnalysis = presetAnalysis
-                ?: ai.analyze(payload ?: error("缺少待查图片"))
+                ?: ai.analyze(payload ?: error("The photo to check is missing"))
 
             override suspend fun findCandidates(analysis: GarmentAnalysis, topK: Int, minScore: Float) =
                 vectorIndex.search(documentOf(analysis), topK, minScore) { it != excludeId }.map { it.id to it.score }
@@ -94,7 +94,7 @@ class DuplicateCheckService @Inject constructor(
             }
 
             override suspend fun compare(garmentId: String, analysis: GarmentAnalysis): ComparisonVerdict {
-                val candidate = garment(garmentId) ?: error("衣物不存在")
+                val candidate = garment(garmentId) ?: error("This item no longer exists")
                 val snapshot = taxonomy.current()
                 val candidateImage = candidate.coverImage?.let { ai.compareImage(it.fileName) }
                 return ai.compare(

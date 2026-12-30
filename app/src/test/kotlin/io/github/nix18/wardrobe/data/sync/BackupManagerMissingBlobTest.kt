@@ -7,6 +7,7 @@ import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import io.github.nix18.wardrobe.core.model.Garment
 import io.github.nix18.wardrobe.core.model.GarmentImage
+import io.github.nix18.wardrobe.data.ai.AiUsageRepository
 import io.github.nix18.wardrobe.data.db.AppDatabase
 import io.github.nix18.wardrobe.data.db.toEntity
 import io.github.nix18.wardrobe.data.image.ImageStore
@@ -68,6 +69,7 @@ class BackupManagerMissingBlobTest {
                 settings = settings,
                 providers = providers,
                 http = OkHttpClient(),
+                usage = AiUsageRepository(db.aiUsageDao(), scope),
                 scope = scope,
             )
             val backupManager = BackupManager(context, source, settings, vectorIndex, scope)

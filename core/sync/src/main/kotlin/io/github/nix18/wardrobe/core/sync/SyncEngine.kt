@@ -62,11 +62,11 @@ class SyncEngine(
             val remote = storage.read(SyncSnapshot.FILE_NAME)
             val remoteSnapshot = remote?.let {
                 runCatching { SyncSnapshot.decode(it.bytes) }.getOrElse { e ->
-                    throw SyncException("远端 snapshot.json 无法解析，可能由更新版本的应用写入", e)
+                    throw SyncException("The remote snapshot.json can't be read. A newer version of the app may have written it", e)
                 }
             }
             if (remoteSnapshot != null && remoteSnapshot.schemaVersion > SyncSnapshot.SCHEMA_VERSION) {
-                throw SyncException("远端数据格式版本 ${remoteSnapshot.schemaVersion} 高于当前应用，请先升级应用")
+                throw SyncException("The remote data uses format ${remoteSnapshot.schemaVersion}, which is newer than this app. Update the app first")
             }
 
             onProgress(SyncProgress.Merging)
@@ -83,7 +83,7 @@ class SyncEngine(
                     storage.write(SyncSnapshot.FILE_NAME, SyncSnapshot.encode(snapshot), ifMatch = remote?.etag)
                     pushed = true
                 } catch (e: RemoteConflictException) {
-                    if (attempt >= maxAttempts) throw SyncException("远端数据频繁变化，请稍后重试", e)
+                    if (attempt >= maxAttempts) throw SyncException("The remote data keeps changing. Try again later", e)
                     continue
                 }
             }

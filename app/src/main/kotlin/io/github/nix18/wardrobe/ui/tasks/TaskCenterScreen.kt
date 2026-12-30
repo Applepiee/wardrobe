@@ -55,7 +55,6 @@ import io.github.nix18.wardrobe.R
 import io.github.nix18.wardrobe.core.model.AnalysisStatus
 import io.github.nix18.wardrobe.data.tasks.AnalysisTask
 import io.github.nix18.wardrobe.data.tasks.BackgroundLimits
-import io.github.nix18.wardrobe.data.tryon.StepState
 import io.github.nix18.wardrobe.ui.components.AppIcon
 import io.github.nix18.wardrobe.ui.components.BackButton
 import io.github.nix18.wardrobe.ui.components.EmptyState
@@ -67,7 +66,7 @@ import io.github.nix18.wardrobe.ui.components.cardGroupItem
 import io.github.nix18.wardrobe.ui.navigation.TaskCenterTab
 import io.github.nix18.wardrobe.ui.theme.extraColors
 import io.github.nix18.wardrobe.ui.tryon.GeneratedImage
-import io.github.nix18.wardrobe.ui.tryon.ViewProgressRows
+import io.github.nix18.wardrobe.ui.tryon.ImageProgressRow
 
 /**
  * 后台任务：打标签与生图分两个二级标签页，按“进行中 → 排队中 → 失败”分组。
@@ -77,7 +76,6 @@ import io.github.nix18.wardrobe.ui.tryon.ViewProgressRows
 fun TaskCenterScreen(
     onBack: () -> Unit,
     onOpenGarment: (String) -> Unit,
-    onOpenOutfit: (String) -> Unit,
     onOpenModel: (String) -> Unit,
     onOpenAiSettings: () -> Unit,
     viewModel: TaskCenterViewModel = hiltViewModel(),
@@ -117,7 +115,7 @@ fun TaskCenterScreen(
             when {
                 state.loading -> LoadingBox()
                 tab == TaskCenterTab.ANALYSIS -> AnalysisTaskList(state, viewModel, onOpenGarment, onOpenAiSettings)
-                else -> ImageTaskList(state, viewModel, onOpenOutfit, onOpenModel)
+                else -> ImageTaskList(state, viewModel, onOpenGarment, onOpenModel)
             }
         }
     }
@@ -275,7 +273,7 @@ private fun AnalysisTaskRow(task: AnalysisTask, onClick: () -> Unit, actions: @C
 private fun ImageTaskList(
     state: TaskCenterUiState,
     viewModel: TaskCenterViewModel,
-    onOpenOutfit: (String) -> Unit,
+    onOpenGarment: (String) -> Unit,
     onOpenModel: (String) -> Unit,
 ) {
     if (state.images.isEmpty()) {
@@ -294,9 +292,9 @@ private fun ImageTaskList(
     val failedTitle = stringResource(R.string.tasks_section_failed, failed.size)
     val open: (ImageTaskItem) -> Unit = { item ->
         when (item.kind) {
-            ImageTaskItem.Kind.TRY_ON -> item.outfitId?.let(onOpenOutfit)
             ImageTaskItem.Kind.MODEL -> onOpenModel(item.modelId)
-            ImageTaskItem.Kind.BACKGROUND -> Unit
+            ImageTaskItem.Kind.THUMBNAIL -> item.garmentId?.let(onOpenGarment)
+            ImageTaskItem.Kind.TRY_ON, ImageTaskItem.Kind.BACKGROUND -> Unit
         }
     }
 
@@ -380,11 +378,9 @@ private fun ImageTaskCard(
         ImageTaskItem.State.QUEUED ->
             item.position?.let { stringResource(R.string.tasks_position, it) } ?: stringResource(R.string.tasks_waiting)
         ImageTaskItem.State.RUNNING -> stringResource(R.string.tryon_step_running)
-        ImageTaskItem.State.FAILED ->
-            if (progress.error != null || progress.views.values.none { it == StepState.Done }) stringResource(R.string.tryon_progress_failed)
-            else stringResource(R.string.tryon_progress_partial)
+        ImageTaskItem.State.FAILED -> stringResource(R.string.tryon_progress_failed)
     }
-    val canOpen = item.kind == ImageTaskItem.Kind.MODEL || item.outfitId != null
+    val canOpen = item.kind == ImageTaskItem.Kind.MODEL || item.garmentId != null
     Card(
         shape = MaterialTheme.shapes.large,
         border = BorderStroke(0.8.dp, MaterialTheme.colorScheme.outlineVariant),
@@ -400,7 +396,14 @@ private fun ImageTaskCard(
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text(
-                        if (item.kind == ImageTaskItem.Kind.BACKGROUND) stringResource(R.string.background_extraction) else stringResource(if (item.kind == ImageTaskItem.Kind.TRY_ON) R.string.tasks_kind_tryon else R.string.tasks_kind_model),
+                        stringResource(
+                            when (item.kind) {
+                                ImageTaskItem.Kind.TRY_ON -> R.string.tasks_kind_tryon
+                                ImageTaskItem.Kind.MODEL -> R.string.tasks_kind_model
+                                ImageTaskItem.Kind.BACKGROUND -> R.string.background_extraction
+                                ImageTaskItem.Kind.THUMBNAIL -> R.string.tasks_kind_thumbnail
+                            },
+                        ),
                         style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -426,18 +429,12 @@ private fun ImageTaskCard(
                     }
                 }
             }
-            if (item.kind == ImageTaskItem.Kind.BACKGROUND) {
-                progress.error?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error) }
-            } else if (item.state != ImageTaskItem.State.QUEUED) ViewProgressRows(progress)
+            if (progress.error != null) ImageProgressRow(progress)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.align(Alignment.End)) {
                 if (item.state == ImageTaskItem.State.FAILED) {
                     TextButton(onClick = onDismiss) { Text(stringResource(R.string.tasks_dismiss)) }
-                    if (item.kind == ImageTaskItem.Kind.TRY_ON && item.outfitId != null) {
-                        TextButton(onClick = onOpen) { Text(stringResource(R.string.tasks_view_partial)) }
-                    }
-                    val retryable = progress.retryableViews.size
-                    if (retryable > 0) {
-                        OutlinedButton(onClick = onRetry) { Text(if (item.kind == ImageTaskItem.Kind.BACKGROUND) stringResource(R.string.background_retry_extract) else stringResource(R.string.tasks_retry_views, retryable)) }
+                    OutlinedButton(onClick = onRetry) {
+                        Text(stringResource(if (item.kind == ImageTaskItem.Kind.BACKGROUND) R.string.background_retry_extract else R.string.action_retry))
                     }
                 } else {
                     TextButton(onClick = onCancel) { Text(stringResource(R.string.tasks_cancel)) }

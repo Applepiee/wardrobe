@@ -68,6 +68,7 @@ internal object ChatCompletionsAdapter : ApiFormatAdapter {
             }
             if (temperature != null && quirks.supportsTemperature) put("temperature", temperature)
             if (maxTokens != null) put(quirks.maxTokensField, maxTokens)
+            quirks.reasoningEffort?.let { put("reasoning_effort", it) }
             if (request.jsonMode) putJsonObject("response_format") { put("type", "json_object") }
             put("stream", false)
         }
@@ -75,13 +76,16 @@ internal object ChatCompletionsAdapter : ApiFormatAdapter {
 
     override fun parseResponse(root: JsonObject): ChatResult {
         val choice = root["choices"].asArrayOrNull()?.firstOrNull().asObjectOrNull()
-            ?: throw AiException(AiException.Kind.EMPTY_RESPONSE, "响应中没有 choices")
+            ?: throw AiException(AiException.Kind.EMPTY_RESPONSE, "The reply has no choices")
         val message = choice["message"].asObjectOrNull()
         val text = contentToText(message?.get("content"))
         val reasoning = message?.get("reasoning_content").asStringOrNull()
             ?: message?.get("reasoning").asStringOrNull()
         val usage = root["usage"].asObjectOrNull()?.let {
-            TokenUsage(it["prompt_tokens"].asIntOrNull(), it["completion_tokens"].asIntOrNull())
+            TokenUsage(
+                it["prompt_tokens"].asIntOrNull(), it["completion_tokens"].asIntOrNull(),
+                cachedInputTokens = it["prompt_tokens_details"].asObjectOrNull()?.get("cached_tokens").asIntOrNull(),
+            )
         }
         return ChatResult(
             text = text,

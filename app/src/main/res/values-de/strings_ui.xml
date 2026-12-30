@@ -6,7 +6,6 @@
     <string name="background_task_count">Hintergrundaufgaben: %1$d · Fortschritt anzeigen</string>
     <string name="background_choose">Wählen Sie Hintergrund</string>
     <string name="background_choose_tryon">Wählen Sie virtuelle Anprobe Hintergrund</string>
-    <string name="background_fixed_camera">Alle drei Ansichten verwenden den gleichen Hintergrund. Die Kamera bleibt fixiert, wenn sich das Modell dreht.</string>
     <string name="background_default_short">Standardlicht grau</string>
     <string name="background_add_photo">Fügen Sie das Foto hinzu</string>
     <string name="background_queued">Warteschlange...</string>
@@ -27,8 +26,6 @@
     <string name="background_remove_off_notice">Schalten Sie dies aus, wenn die Szene bereits leer ist.</string>
     <string name="background_extract_notice">Senden Sie das Foto an Ihre virtuelle Anprobe KI Provider generiert einmal einen leeren Hintergrund. Wiederverwenden für die Zukunft virtuelle Anprobe ohne die Ergebnisse danach zu bearbeiten.</string>
     <string name="background_keep_notice">Speichern Sie das Originalfoto. Es geht nur an Ihren KI-Provider, wenn Sie es in einem virtuelle Anprobe verwenden.</string>
-    <string name="pose_rear_turn">Rückblick-Kurvenreferenz</string>
-    <string name="pose_rear_turn_hint">Nur der Blickwinkel ändert sich. Halten Sie die gleiche Hand und das gleiche Bein. Die Rückansicht ist bereits gedreht, so dass es nicht nötig ist, sie umzudrehen.</string>
     <string name="background_extraction">Hintergrundextraktion</string>
     <string name="background_retry_extract">Extraktion von Versuchstieren</string>
     <string name="edit_outfit">Bearbeiten Outfit</string>

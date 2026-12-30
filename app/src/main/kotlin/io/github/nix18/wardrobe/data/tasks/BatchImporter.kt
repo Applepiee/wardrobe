@@ -1,5 +1,6 @@
 package io.github.nix18.wardrobe.data.tasks
 
+import io.github.nix18.wardrobe.data.catalog.CatalogGenerator
 import io.github.nix18.wardrobe.R
 import dagger.hilt.android.qualifiers.ApplicationContext
 import android.content.Context
@@ -36,6 +37,7 @@ class BatchImporter @Inject constructor(
     private val providers: AiProviderRepository,
     private val scheduler: WorkScheduler,
     private val settings: SettingsRepository,
+    private val catalog: CatalogGenerator,
 ) {
     private val _progress = MutableStateFlow<ImportProgress?>(null)
     val progress: StateFlow<ImportProgress?> = _progress.asStateFlow()
@@ -59,8 +61,9 @@ class BatchImporter @Inject constructor(
                 }
                 val aiConfigured = providers.getAll().any { !it.apiFormat.generatesImages }
                 val autoAnalyze = aiConfigured && settings.current().autoAnalyze
-                garments.createFromImages(stored, pendingAnalysis = autoAnalyze)
-                if (autoAnalyze) scheduler.enqueuePendingAnalysis()
+                val created = garments.createFromImages(stored, pendingAnalysis = autoAnalyze)
+                // Recognition starts the thumbnail itself, once it knows what is in the photo
+                if (autoAnalyze) scheduler.enqueuePendingAnalysis() else created.forEach { catalog.onItemReady(it.id) }
                 _result.value = buildString {
                     append(context.getString(R.string.import_result_count, stored.size))
                     if (failures.isNotEmpty()) append(context.getString(R.string.import_result_errors, failures.size, failures.distinct().joinToString("; ")))

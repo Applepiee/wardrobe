@@ -106,7 +106,7 @@ class GoogleDriveStorage(
             val name = prefix + RemotePaths.join(path)
             val existing = find(name, fresh = ifMatch != null)
             if (ifMatch != null && existing?.version != ifMatch) {
-                throw RemoteConflictException("$path 已被其他设备修改")
+                throw RemoteConflictException("$path was changed by another device")
             }
             cache[name] = if (existing == null) create(name, bytes) else update(existing.id, bytes)
         }
@@ -193,7 +193,7 @@ class GoogleDriveStorage(
                 .build()
         }.use { response ->
             ensureSuccess(response)
-            response.header("Location") ?: throw SyncException("云端硬盘没有返回上传地址")
+            response.header("Location") ?: throw SyncException("Google Drive returned no upload address")
         }
         return json(call { Request.Builder().url(location).put(bytes.toRequestBody(OCTET_STREAM)).auth(it).build() }).toDriveFileOrThrow()
     }
@@ -211,7 +211,7 @@ class GoogleDriveStorage(
     private suspend fun execute(request: Request): Response = try {
         http.newCall(request).await()
     } catch (e: IOException) {
-        throw SyncException("网络错误：${e.message}", e)
+        throw SyncException("Network error: ${e.message}", e)
     }
 
     private fun get(url: HttpUrl, token: String): Request = Request.Builder().url(url).get().auth(token).build()
@@ -232,7 +232,7 @@ class GoogleDriveStorage(
         ensureSuccess(it)
         val text = it.body.string()
         runCatching { Json.parseToJsonElement(text).jsonObject }.getOrElse { e ->
-            throw SyncException("云端硬盘返回了无法识别的内容：${text.take(200)}", e)
+            throw SyncException("Google Drive returned something unexpected: ${text.take(200)}", e)
         }
     }
 
@@ -242,13 +242,13 @@ class GoogleDriveStorage(
         val error = runCatching { Json.parseToJsonElement(text).jsonObject["error"] as? JsonObject }.getOrNull()
         val reason = (error?.get("errors") as? JsonArray)?.firstNotNullOfOrNull { (it as? JsonObject)?.string("reason") }
         val message = when {
-            response.code == 401 -> "Google 授权已失效，请在同步设置中重新登录"
-            reason == "storageQuotaExceeded" -> "Google 云端硬盘空间已满"
-            reason == "rateLimitExceeded" || reason == "userRateLimitExceeded" || response.code == 429 -> "请求过于频繁，请稍后再同步"
-            response.code == 403 && reason == "accessNotConfigured" -> "Google Cloud 项目未启用 Drive API"
+            response.code == 401 -> "Google access has expired. Sign in again in the sync settings"
+            reason == "storageQuotaExceeded" -> "Your Google Drive is full"
+            reason == "rateLimitExceeded" || reason == "userRateLimitExceeded" || response.code == 429 -> "Too many requests. Sync again later"
+            response.code == 403 && reason == "accessNotConfigured" -> "The Drive API is not turned on for the Google Cloud project"
             else -> error?.string("message") ?: text.take(200)
         }
-        throw SyncException("Google 云端硬盘请求失败（HTTP ${response.code}）：$message")
+        throw SyncException("Google Drive request failed (HTTP ${response.code}): $message")
     }
 
     private fun JsonObject.toDriveFile(): DriveFile? {
@@ -263,7 +263,7 @@ class GoogleDriveStorage(
         )
     }
 
-    private fun JsonObject.toDriveFileOrThrow(): DriveFile = toDriveFile() ?: throw SyncException("云端硬盘返回的文件信息不完整")
+    private fun JsonObject.toDriveFileOrThrow(): DriveFile = toDriveFile() ?: throw SyncException("Google Drive returned incomplete file details")
 
     private fun JsonObject.string(key: String): String? = (this[key] as? JsonPrimitive)?.takeIf { it.isString || it.content != "null" }?.content
 

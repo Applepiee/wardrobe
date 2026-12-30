@@ -48,6 +48,28 @@ import coil3.SingletonImageLoader
 import coil3.imageDecoderEnabled
 import coil3.request.allowHardware
 import io.github.nix18.wardrobe.R
+import io.github.nix18.wardrobe.core.ai.AiFeature
+import io.github.nix18.wardrobe.core.ai.ShoppingSuggestion
+import io.github.nix18.wardrobe.core.model.AiProviderConfig
+import io.github.nix18.wardrobe.core.model.ApiFormat
+import io.github.nix18.wardrobe.core.model.WornGarment
+import io.github.nix18.wardrobe.data.ai.ShoppingState
+import io.github.nix18.wardrobe.data.ai.StylistDeckPiece
+import io.github.nix18.wardrobe.data.catalog.CatalogJob
+import io.github.nix18.wardrobe.data.db.AiUsageEntity
+import io.github.nix18.wardrobe.data.db.AiUsageTotal
+import io.github.nix18.wardrobe.data.settings.AppSettings
+import io.github.nix18.wardrobe.data.tryon.StepState
+import io.github.nix18.wardrobe.ui.garment.CatalogThumbnail
+import io.github.nix18.wardrobe.ui.garment.CatalogThumbnailCard
+import io.github.nix18.wardrobe.ui.shopping.ShoppingContent
+import io.github.nix18.wardrobe.ui.shopping.ShoppingUiState
+import io.github.nix18.wardrobe.ui.usage.CheaperModel
+import io.github.nix18.wardrobe.ui.usage.UsageActions
+import io.github.nix18.wardrobe.ui.usage.UsageContent
+import io.github.nix18.wardrobe.ui.usage.UsageUiState
+import io.github.nix18.wardrobe.ui.usage.UsageViewModel
+import io.github.nix18.wardrobe.ui.wardrobe.WardrobeNotice
 import io.github.nix18.wardrobe.core.domain.PosePresets
 import io.github.nix18.wardrobe.core.model.AnalysisStatus
 import io.github.nix18.wardrobe.core.model.BodyProfile
@@ -190,13 +212,13 @@ class ScreenshotTest {
     fun resetImageLoader() = SingletonImageLoader.reset()
 
     private fun layeredGarment(): Garment = io.github.nix18.wardrobe.core.domain.GarmentClassification.normalize(sampleGarment().copy(
-        name = "蓝衬衫与白T叠穿",
+        name = "Blue shirt over a white tee",
         images = listOf(GarmentImage("look", "g", "thumbs/look1.jpg", "thumbs/look1.jpg", 750, 1000, createdAt = 0, updatedAt = 0)),
         tryOn = TryOnSpec(detected = listOf(
-            TryOnPart(GarmentType.TOP, io.github.nix18.wardrobe.core.model.NormalizedRect(0.3f, 0.1f, 0.7f, 0.5f), "白色圆领短袖T恤", id = "inner", description = "白色圆领，衬衫敞开露出内搭"),
-            TryOnPart(GarmentType.TOP, io.github.nix18.wardrobe.core.model.NormalizedRect(0.18f, 0.08f, 0.8f, 0.58f), "浅蓝色敞开长袖衬衫", id = "outer", description = "敞开穿着，长袖卷至手肘下方"),
-            TryOnPart(GarmentType.PANTS, io.github.nix18.wardrobe.core.model.NormalizedRect(0.2f, 0.4f, 0.8f, 0.66f), "深蓝色直筒牛仔裤", id = "skirt"),
-            TryOnPart(GarmentType.SHOES, io.github.nix18.wardrobe.core.model.NormalizedRect(0.25f, 0.82f, 0.75f, 0.99f), "黑白帆布鞋", id = "shoes"),
+            TryOnPart(GarmentType.TOP, io.github.nix18.wardrobe.core.model.NormalizedRect(0.3f, 0.1f, 0.7f, 0.5f), "White crew-neck T-shirt", id = "inner", description = "White crew neck, visible under the open shirt"),
+            TryOnPart(GarmentType.TOP, io.github.nix18.wardrobe.core.model.NormalizedRect(0.18f, 0.08f, 0.8f, 0.58f), "Light blue shirt, worn open", id = "outer", description = "Worn open, sleeves rolled up to below the elbow"),
+            TryOnPart(GarmentType.PANTS, io.github.nix18.wardrobe.core.model.NormalizedRect(0.2f, 0.4f, 0.8f, 0.66f), "Dark blue straight-leg jeans", id = "skirt"),
+            TryOnPart(GarmentType.SHOES, io.github.nix18.wardrobe.core.model.NormalizedRect(0.25f, 0.82f, 0.75f, 0.99f), "Black and white canvas shoes", id = "shoes"),
         )),
     ), io.github.nix18.wardrobe.core.model.CategoryCatalog(io.github.nix18.wardrobe.core.model.DefaultTaxonomy.all(0)))
 
@@ -204,7 +226,7 @@ class ScreenshotTest {
         val g = layeredGarment()
         val chosen = g.tryOn.identifiedParts.take(2)
         io.github.nix18.wardrobe.ui.tryon.OutfitInfo(io.github.nix18.wardrobe.ui.tryon.OutfitDetailUiState(
-            loading=false, outfit=Outfit("history","两件上装叠穿",createdAt=now,updatedAt=now), modelName="标准模特",
+            loading=false, outfit=Outfit("history","Two layered tops",createdAt=now,updatedAt=now), modelName="Standard model",
             garments=chosen.map { io.github.nix18.wardrobe.ui.tryon.OutfitGarment("${g.id}#${it.id}",it.name,"thumbs/look1.jpg",g.id,it.bbox) }
         ), { _, _ -> })
     }
@@ -213,28 +235,28 @@ class ScreenshotTest {
     @Test fun layeredPartsDark() = shoot("layered-parts-dark", ThemeMode.DARK) { LayeredEditor() }
     @Composable private fun LayeredEditor() {
         Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).verticalScroll(rememberScrollState())) {
-            SubPageTopBar("编辑穿搭", onBack = {}, actions = { TextButton(onClick = {}) { Text("保存") } })
+            SubPageTopBar("Edit outfit", onBack = {}, actions = { TextButton(onClick = {}) { Text("Save") } })
             io.github.nix18.wardrobe.ui.garment.GarmentPartsEditor(layeredGarment().tryOn.identifiedParts,
-                listOf(io.github.nix18.wardrobe.ui.garment.PartImageSource("look", "thumbs/look1.jpg", 0.75f, "照片 1")), {}, {}, { _, _ -> })
+                listOf(io.github.nix18.wardrobe.ui.garment.PartImageSource("look", "thumbs/look1.jpg", 0.75f, "Photo 1")), {}, {}, { _, _ -> })
         }
     }
     @Test fun layeredPartsDetail() = shoot("layered-parts-detail", ThemeMode.LIGHT) {
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-            Text("蓝衬衫与白T叠穿", style = MaterialTheme.typography.titleLarge)
+            Text("Blue shirt over a white tee", style = MaterialTheme.typography.titleLarge)
             io.github.nix18.wardrobe.ui.garment.GarmentPartsOverview(layeredGarment(), {})
         }
     }
     @Test fun layeredPartsCard() = shoot("layered-parts-card", ThemeMode.LIGHT) {
         Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).padding(16.dp)) {
-            io.github.nix18.wardrobe.ui.components.GarmentCard(sampleSummaries().first().copy(name = "蓝衬衫与白T叠穿", thumbName = "thumbs/look1.jpg", parts = layeredGarment().tryOn.identifiedParts), "衣柜A", {}, Modifier.width(180.dp))
+            io.github.nix18.wardrobe.ui.components.GarmentCard(sampleSummaries().first().copy(name = "Blue shirt over a white tee", thumbName = "thumbs/look1.jpg", parts = layeredGarment().tryOn.identifiedParts), "Wardrobe A", {}, Modifier.width(180.dp))
         }
     }
     @Test fun layeredCropEditor() = shoot("layered-crop-editor", ThemeMode.LIGHT) {
         Column(Modifier.fillMaxSize().padding(20.dp)) {
-            Text("取图范围", style = MaterialTheme.typography.titleLarge)
-            Text("拖动边角调整，叠穿范围可重叠。", modifier = Modifier.padding(vertical = 12.dp))
+            Text("Crop area", style = MaterialTheme.typography.titleLarge)
+            Text("Drag the corners to adjust. Layered areas may overlap.", modifier = Modifier.padding(vertical = 12.dp))
             io.github.nix18.wardrobe.ui.garment.PartCropEditor(
-                io.github.nix18.wardrobe.ui.garment.PartImageSource("p", "thumbs/look1.jpg", 0.75f, "照片 1"),
+                io.github.nix18.wardrobe.ui.garment.PartImageSource("p", "thumbs/look1.jpg", 0.75f, "Photo 1"),
                 io.github.nix18.wardrobe.core.model.NormalizedRect(0.16f, 0.12f, 0.78f, 0.62f), {})
         }
     }
@@ -258,7 +280,7 @@ class ScreenshotTest {
     @Test
     fun photoPosePreview() = shoot("photo-pose-preview", ThemeMode.LIGHT) {
         io.github.nix18.wardrobe.ui.tryon.PosePreviewDialog(
-            pose = PosePresets.all.first().copy(id = "photo", name = "照片动作", description = "", isPreset = false,
+            pose = PosePresets.all.first().copy(id = "photo", name = "Photo pose", description = "", isPreset = false,
                 sourceImage = "thumbs/look1.jpg"), selected = true,
             onUse = {}, onSave = { _, _ -> }, onMirror = {}, onDelete = {}, onDismiss = {},
         )
@@ -269,7 +291,7 @@ class ScreenshotTest {
         val photo = BitmapFactory.decodeFile(File(context.filesDir, "thumbs/look1.jpg").path)
         io.github.nix18.wardrobe.ui.tryon.PoseCreateDialog(
             creation = io.github.nix18.wardrobe.ui.tryon.PoseCreation.Ready(photo, PosePresets.all.first().skeleton,
-                PosePresets.all.first().skeleton, name = "照片动作"),
+                PosePresets.all.first().skeleton, name = "Photo pose"),
             onEdit = { _, _ -> }, onMirror = {}, onSave = {}, onDismiss = {},
         )
     }
@@ -372,12 +394,12 @@ class ScreenshotTest {
             Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.4f)), contentAlignment = Alignment.Center) {
                 Box(Modifier.padding(horizontal = 40.dp)) {
                     AppDialogContent(
-                        title = "删除这件衣物？",
-                        message = "照片和标签会一起删除，此操作无法撤销。",
-                        confirmText = "删除",
+                        title = "Delete this item?",
+                        message = "The photo and tags are deleted with it. This can’t be undone.",
+                        confirmText = "Delete",
                         onConfirm = {},
                         confirmEnabled = true,
-                        dismissText = "取消",
+                        dismissText = "Cancel",
                         onDismiss = {},
                         content = null,
                     )
@@ -397,11 +419,11 @@ class ScreenshotTest {
                 modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth(),
             ) {
                 ActionSheetContent(
-                    title = "主题",
+                    title = "Theme",
                     actions = listOf(
-                        SheetAction("跟随系统", {}, selected = true),
-                        SheetAction("浅色", {}),
-                        SheetAction("深色", {}),
+                        SheetAction("Follow system", {}, selected = true),
+                        SheetAction("Light", {}),
+                        SheetAction("Dark", {}),
                     ),
                     onDismissRequest = {},
                 )
@@ -414,47 +436,47 @@ class ScreenshotTest {
         Scaffold(
             containerColor = MaterialTheme.colorScheme.background,
             contentWindowInsets = WindowInsets(0, 0, 0, 0),
-            topBar = { SubPageTopBar("编辑模特", onBack = {}) { TextButton(onClick = {}) { Text("保存") } } },
-            bottomBar = { BottomActionBar("添加模特", onClick = {}) },
+            topBar = { SubPageTopBar("Edit model", onBack = {}) { TextButton(onClick = {}) { Text("Save") } } },
+            bottomBar = { BottomActionBar("Add model", onClick = {}) },
         ) { padding ->
             Column(
                 Modifier.padding(padding).verticalScroll(rememberScrollState()).padding(top = 4.dp, bottom = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                FormCard(title = "基本信息") {
-                    AppTextField(value = "我", onValueChange = {}, label = { Text("名称") }, singleLine = true)
-                    FormBlock(label = "性别") {
-                        SegmentedChoice(listOf("女", "男"), "女", { it }, {})
+                FormCard(title = "Basics") {
+                    AppTextField(value = "Me", onValueChange = {}, label = { Text("Name") }, singleLine = true)
+                    FormBlock(label = "Gender") {
+                        SegmentedChoice(listOf("Female", "Male"), "Female", { it }, {})
                     }
                     AppTextField(
                         value = "",
                         onValueChange = {},
-                        label = { Text("外貌描述") },
-                        placeholder = { Text("25 岁左右的亚洲女性，黑色长发，自然妆容") },
+                        label = { Text("Appearance") },
+                        placeholder = { Text("Asian woman around 25, long black hair, natural makeup") },
                         minLines = 2,
                     )
-                    AppTextField(value = "165", onValueChange = {}, label = { Text("身高") }, suffix = { Text("cm") }, singleLine = true)
+                    AppTextField(value = "165", onValueChange = {}, label = { Text("Height") }, suffix = { Text("cm") }, singleLine = true)
                     AppTextField(
                         value = "300",
                         onValueChange = {},
-                        label = { Text("体重") },
+                        label = { Text("Weight") },
                         suffix = { Text("kg") },
                         isError = true,
-                        supportingText = { Text("请输入 25～250 之间的数字") },
+                        supportingText = { Text("Enter a number between 25 and 250") },
                         singleLine = true,
                     )
-                    SelectField("尺码", "M", listOf("S", "M", "L"), { it }, {})
+                    SelectField("Size", "M", listOf("S", "M", "L"), { it }, {})
                 }
-                FormCard(title = "云同步", footer = "开启后，衣物、标签与试穿结果会自动备份到云端。") {
-                    FormValueRow("同步方式", "谷歌云盘", onClick = {})
-                    FormValueRow("学校", null, placeholder = "选择学校", onClick = {})
-                    FormSwitchRow("自动同步", checked = true, onCheckedChange = {}, description = "数据变化后在后台同步")
-                    FormSwitchRow("仅 Wi-Fi", checked = false, onCheckedChange = {})
+                FormCard(title = "Cloud sync", footer = "Items, tags and try-ons are backed up to the cloud automatically.") {
+                    FormValueRow("Sync with", "Google Drive", onClick = {})
+                    FormValueRow("School", null, placeholder = "Choose a school", onClick = {})
+                    FormSwitchRow("Auto sync", checked = true, onCheckedChange = {}, description = "Syncs in the background after changes")
+                    FormSwitchRow("Wi-Fi only", checked = false, onCheckedChange = {})
                 }
-                FormCard(title = "风格") {
+                FormCard(title = "Styles") {
                     FormBlock {
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            listOf("简约", "通勤", "复古", "街头").forEachIndexed { i, t -> TagPill(t, selected = i < 2, onClick = {}) }
+                            listOf("Minimal", "Workwear", "Vintage", "Street").forEachIndexed { i, t -> TagPill(t, selected = i < 2, onClick = {}) }
                         }
                     }
                 }
@@ -583,14 +605,15 @@ class ScreenshotTest {
         TryOnContent(
             state = TryOnUiState(
                 loading = false,
-                models = listOf(model("m1", "我", "thumbs/look1.jpg", default = true)),
+                models = listOf(model("m1", example("model_me"), "thumbs/look1.jpg", default = true)),
                 garments = listOf(
-                    WearableGarment("7", "浅蓝牛津纺长袖衬衫", "thumbs/shirt.jpg", TryOnSlot.TOP),
-                    WearableGarment("8", "驼色双排扣大衣", "thumbs/coat.jpg", TryOnSlot.OUTER),
+                    WearableGarment("7", example("shirt"), "thumbs/shirt.jpg", TryOnSlot.TOP),
+                    WearableGarment("8", example("coat"), "thumbs/coat.jpg", TryOnSlot.OUTER),
                 ),
                 selection = mapOf(TryOnSlot.TOP to listOf("7"), TryOnSlot.OUTER to listOf("8")),
                 poses = PosePresets.all,
                 look = LookOverride(makeup = Makeup.GLOW, expression = Expression.SWEET),
+                imageCost = 0.034,
             ),
             snackbar = remember { SnackbarHostState() },
             actions = TryOnActions(),
@@ -608,7 +631,7 @@ class ScreenshotTest {
                 modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth(),
             ) {
                 Column {
-                    SheetTitle("妆容与表情", onClose = {})
+                    SheetTitle("Makeup and expression", onClose = {})
                     LookOverrideContent(
                         base = ModelLook(),
                         override = LookOverride(makeup = Makeup.GLOW, expression = Expression.SWEET),
@@ -627,7 +650,7 @@ class ScreenshotTest {
             Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).padding(top = 12.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            FormCard(title = "模特形象") {
+            FormCard(title = "Model images") {
                 FormBlock {
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         listOf("look1", "look2", "look3").forEach { name ->
@@ -644,7 +667,7 @@ class ScreenshotTest {
     }
 
     @Composable
-    private fun WardrobeHome() {
+    private fun WardrobeHome(notice: WardrobeNotice? = null, drawing: Set<String> = emptySet()) {
         Scaffold(
             contentWindowInsets = WindowInsets(0, 0, 0, 0),
             bottomBar = { BottomBar(TopLevelDestination.WARDROBE, onSelect = {}, onAdd = {}, badges = mapOf(TopLevelDestination.SETTINGS to 2)) },
@@ -657,15 +680,107 @@ class ScreenshotTest {
                         totalCount = 128,
                         taxonomy = taxonomy,
                         filters = WardrobeFilters(),
-                        pendingAnalysis = 3,
+                        pendingAnalysis = if (notice == null) 3 else 0,
                         aiConfigured = true,
                     ),
                     importProgress = null,
                     failedAnalysis = 0,
                     snackbar = remember { SnackbarHostState() },
                     actions = WardrobeActions(),
+                    notice = notice,
+                    drawing = drawing,
                 )
             }
+        }
+    }
+
+    // ---------------------------------------------------------------- Thumbnails, suggestions and AI costs
+
+    @Test
+    fun usage() = shoot("usage", ThemeMode.LIGHT) { UsagePage() }
+
+    @Test
+    @Config(qualifiers = "+h1700dp")
+    fun usageFull() = shoot("usage-full", ThemeMode.LIGHT) { UsagePage() }
+
+    @Test
+    fun usageDark() = shoot("usage-dark", ThemeMode.DARK) { UsagePage() }
+
+    @Composable
+    private fun UsagePage() {
+        fun row(feature: AiFeature, model: String, cost: Double?, images: Int) =
+            AiUsageEntity(at = now, feature = feature.name, provider = "OpenAI", model = model, inputTokens = 1800, cachedInputTokens = 0,
+                imageInputTokens = 1500, outputTokens = 1132, images = images, cost = cost)
+        val openAi = AiProviderConfig("o", "OpenAI", apiFormat = ApiFormat.OPENAI_IMAGES, baseUrl = "https://api.openai.com/v1", apiKey = "", model = "gpt-image-2")
+        Scaffold(containerColor = MaterialTheme.colorScheme.background, topBar = { SubPageTopBar(stringResource(R.string.usage_title), onBack = {}) }) { padding ->
+            UsageContent(
+                UsageUiState(
+                    loading = false,
+                    totals = listOf(
+                        AiUsageTotal(AiFeature.TRY_ON.name, 9, 9, 24_000, 0.412, 0),
+                        AiUsageTotal(AiFeature.THUMBNAIL.name, 42, 42, 51_000, 0.301, 0),
+                        AiUsageTotal(AiFeature.TAGGING.name, 42, 0, 96_000, 0.012, 1),
+                        AiUsageTotal(AiFeature.SHOPPING.name, 3, 0, 9_000, 0.002, 0),
+                    ),
+                    recent = listOf(row(AiFeature.TRY_ON, "gpt-image-2.6-sunburst", 0.0461, 1), row(AiFeature.THUMBNAIL, "gpt-image-2.5-flare", 0.0071, 1), row(AiFeature.TAGGING, "gpt-6-luna", null, 0)),
+                    images = AppSettings.PRESET_TASKS.associateWith { UsageViewModel.imageCosts(it, openAi, AppSettings()) },
+                    missingThumbnails = 14,
+                    cheaper = listOf(CheaperModel("c", "ChatGPT", "gpt-5.4-mini", "gpt-6-luna")),
+                ),
+                UsageActions(),
+                Modifier.padding(padding),
+            )
+        }
+    }
+
+    @Test
+    fun shopping() = shoot("shopping", ThemeMode.LIGHT) { ShoppingPage(filled = true) }
+
+    @Test
+    fun shoppingDark() = shoot("shopping-dark", ThemeMode.DARK) { ShoppingPage(filled = true) }
+
+    @Test
+    fun shoppingEmpty() = shoot("shopping-empty", ThemeMode.LIGHT) { ShoppingPage(filled = false) }
+
+    @Composable
+    private fun ShoppingPage(filled: Boolean) {
+        val owned = listOf("jeans" to TryOnSlot.BOTTOM, "tee" to TryOnSlot.TOP, "sneaker" to TryOnSlot.SHOES, "shirt" to TryOnSlot.TOP)
+            .associate { (key, slot) -> key to StylistDeckPiece(key, WornGarment(key), key, null, example(key), "thumbs/$key.jpg", null, slot, emptyList()) }
+        val suggestions = listOf(
+            ShoppingSuggestion("Navy unstructured blazer", "Blazer", listOf("navy"), "Relaxed fit, patch pockets, hip length",
+                "You have casual tops and jeans but no smart layer. This turns them into an outfit for work or dinner.", "navy unstructured blazer", listOf("jeans", "tee", "shirt")),
+            ShoppingSuggestion("White leather sneakers", "Shoes", listOf("white"), "Low, plain, rubber sole", "Lighter than your canvas pair and works with the dress too.", "white leather sneakers", listOf("jeans", "shirt")),
+        )
+        Scaffold(contentWindowInsets = WindowInsets(0, 0, 0, 0), bottomBar = { BottomBar(TopLevelDestination.SHOPPING, onSelect = {}, onAdd = {}) }) { padding ->
+            Box(Modifier.padding(padding)) {
+                ShoppingContent(ShoppingUiState(if (filled) ShoppingState(wish = "Something for the office", suggestions = suggestions, at = now) else ShoppingState(), owned))
+            }
+        }
+    }
+
+    @Test
+    fun wardrobeThumbnailOffer() = shoot("wardrobe-thumbnail-offer", ThemeMode.LIGHT) { WardrobeHome(WardrobeNotice.Thumbnails(42, 0.25), drawing = setOf("2")) }
+
+    @Test
+    fun wardrobeTranslateOffer() = shoot("wardrobe-translate-offer", ThemeMode.DARK) { WardrobeHome(WardrobeNotice.Translate(17)) }
+
+    @Test
+    @Config(qualifiers = "+h1400dp")
+    fun garmentThumbnail() = shoot("garment-thumbnail", ThemeMode.LIGHT) {
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            GarmentDetailContent(garment = sampleGarment(), taxonomy = taxonomy, thumbnail = CatalogThumbnail("thumbs/tee.jpg"))
+        }
+    }
+
+    @Test
+    fun thumbnailCards() = shoot("thumbnail-cards", ThemeMode.LIGHT) {
+        Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).padding(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+            listOf(
+                CatalogThumbnail(null),
+                CatalogThumbnail("thumbs/tee.jpg"),
+                CatalogThumbnail(null, CatalogJob("g", "Coat", null, StepState.Running)),
+                CatalogThumbnail(null, CatalogJob("g", "Coat", null, StepState.Failed("Your OpenAI balance is empty"))),
+            ).forEach { CatalogThumbnailCard(it, {}, {}, {}) }
         }
     }
 

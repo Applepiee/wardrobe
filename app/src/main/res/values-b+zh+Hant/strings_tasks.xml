@@ -20,14 +20,10 @@
     <string name="tasks_failed_unknown">識別失敗</string>
     <string name="tasks_kind_tryon">試穿</string>
     <string name="tasks_kind_model">模特形象</string>
-    <string name="tasks_retry_views">重試 %1$d 個視角</string>
-    <string name="tasks_view_partial">檢視已生成</string>
     <string name="tasks_analysis_empty_title">沒有打標籤任務</string>
     <string name="tasks_analysis_empty_message">新增衣物後，AI 會在後臺依次識別類別、顏色、風格等標籤。識別成功的任務不保留記錄</string>
     <string name="tasks_images_empty_title">沒有生圖任務</string>
-    <string name="tasks_images_empty_message">試穿與模特形象生成會在這裡排隊，依次執行。成功的任務不保留記錄，結果可在試穿記錄與模特頁檢視</string>
     <string name="tasks_analysis_footer">識別成功的衣物會自動移出列表。取消後衣物保持“未識別”，之後可以在編輯頁手動識別</string>
-    <string name="tasks_images_footer">生圖任務依次執行，成功後自動移出列表。排隊中的任務只儲存在記憶體中，應用被系統關閉後需要重新提交</string>
     <string name="tasks_stalled">排隊的衣物沒有在識別：後臺識別遇到 AI 服務錯誤後會暫停，請檢查配置後重新開始</string>
     <string name="tasks_resume">開始識別</string>
     <string name="tasks_setup_ai">配置</string>

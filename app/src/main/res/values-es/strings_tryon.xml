@@ -2,7 +2,6 @@
 <resources>
     <!-- 模特列表 -->
     <string name="body_list_title">Modelos</string>
-    <string name="body_list_hint">IA prueba virtual utiliza imágenes frontales, laterales y de base de longitud completa. Elija un preset para generar un modelo o subir su propia foto y tener IA generar una referencia de longitud completa limpia.</string>
     <string name="body_add">Añadir modelo</string>
     <string name="body_empty_title">Todavía no hay modelos</string>
     <string name="body_empty_message">Añadir un modelo preestablecido o subir una foto de ti mismo.</string>
@@ -13,7 +12,6 @@
     <string name="body_delete_message">Se eliminarán las imágenes del modelo. Se mantendrán los resultados prueba virtual existentes.</string>
     <string name="body_no_image">No hay imágenes modelo</string>
     <string name="body_add_presets">Modelo Preset</string>
-    <string name="body_add_presets_hint">IA genera un retrato de cabeza y hombros y vistas frontales, laterales y traseras del cuerpo seleccionado y la apariencia en una sola petición.</string>
     <string name="body_add_custom">Modelo personalizado</string>
     <string name="body_add_custom_desc">Cargue su propia foto para una referencia de longitud completa limpia o genere un modelo de sus mediciones y apariencia.</string>
 
@@ -45,10 +43,8 @@
     <string name="body_appearance">Descripción de la apariencia</string>
     <string name="body_appearance_hint">Edad, peinado, tono de piel, aspecto general y otros detalles para la generación IA. Predeterminado: %1$s</string>
     <string name="body_section_images">Imágenes modelo</string>
-    <string name="body_images_hint">Estas tres vistas sirven como referencias prueba virtual. IA las genera y un retrato de cabezas y hombros en una sola petición (generalmente 20-90 segundos). Se aplican cargos de proveedor. La generación continúa en el fondo.</string>
     <string name="body_generate_all">Generar modelo con IA</string>
     <string name="body_head_title">Referencia cara</string>
-    <string name="body_head_desc">Un retrato de cabezas y hombros generado junto a las tres vistas. Ayuda a preservar el detalle facial y la semejanza en imágenes de prueba virtual.</string>
     <string name="body_section_look">Apariencia</string>
     <string name="body_look_hint">Estos ajustes controlan el maquillaje, la expresión y la iluminación. Prueba virtual los usan por defecto, con anulas opcionales. Regenerar el modelo para actualizar sus imágenes.</string>
     <string name="look_makeup">Maquillaje</string>
@@ -58,12 +54,8 @@
     <string name="body_generate_from_photo">Generado en mi foto</string>
     <string name="body_photo_title">¿Cómo se debe usar esta foto?</string>
     <string name="body_photo_cleanup">Generar un modelo de longitud completa limpio con IA (recomendado)</string>
-    <string name="body_photo_cleanup_desc">Mantén la forma de cara y cuerpo, usando una posición estándar, ropa básica y un fondo plano. Generar un retrato y tres puntos de vista juntos.</string>
-    <string name="body_photo_direct">Usar como imagen de la base delantera</string>
-    <string name="body_photo_direct_desc">Utilice una foto frontal de longitud completa con un fondo plano. IA genera sólo las vistas laterales y traseras.</string>
     <string name="body_view_replace">Reemplazar con una foto (sin IA)</string>
     <string name="body_view_clear">Despejado</string>
-    <string name="body_need_image_provider">Añade un servicio de generación de imágenes antes de generar modelos o prueba virtual, como Doubao Seedream, Qwen Image o Gemini.</string>
     <string name="body_add_image_provider">Agregar servicio</string>
     <string name="body_generation_started">La generación comienza, puedes dejar esta pantalla.</string>
     <string name="body_busy">Este modelo se está generando, por favor espere.</string>
@@ -94,7 +86,6 @@
     <string name="pose_default">Predeterminado</string>
     <string name="pose_from_photo">Crear de una foto</string>
     <string name="pose_hint_default">El predeterminado utiliza la posición original del modelo. Toque y mantenga una pose para previsualizarlo, o cree su propia plantilla de una foto.</string>
-    <string name="pose_hint_selected">Utilice la pose “%1$s”. Cada vista utiliza su esqueleto de coincidencia, con vistas laterales y traseras inferidas de la pose.</string>
     <string name="pose_use">Usa esta pose</string>
     <string name="pose_custom_title">Mi pose</string>
     <string name="pose_name">Nombre</string>
@@ -109,23 +100,16 @@
     <string name="pose_mirror">Flip horizontalmente</string>
     <string name="pose_mirror_hint">Los selfies espejo y las fotos de cámara delantera pueden ser revertidos. Flip la foto antes de guardar si es necesario.</string>
     <string name="pose_saved">Pose guardado y seleccionado para este prueba virtual</string>
-    <string name="tryon_views">Vistas para generar</string>
     <string name="tryon_note">Instrucciones adicionales (opcional)</string>
     <string name="tryon_note_placeholder">p. ej. Botón arriba el abrigo o la camisa en los pantalones</string>
     <string name="tryon_generate">Generar prueba virtual</string>
-    <string name="tryon_generate_cost">Solicitudes de imagen: %1$d · Tiempo estimado: %2$d–%3$d segundos</string>
     <string name="tryon_look">Maquillaje y expresión</string>
     <string name="tryon_look_follow">Configuración del modelo</string>
     <string name="tryon_look_follow_value">Ajustes del modelo · %1$s</string>
     <string name="tryon_look_hint">Los cambios se aplican sólo a este prueba virtual. Otros ajustes de apariencia vienen del modelo.</string>
     <string name="tryon_look_reset">Use todos los ajustes de modelo</string>
-    <string name="tryon_together">Generar juntos en una imagen</string>
-    <string name="tryon_together_desc">Las vistas seleccionadas se generan juntas y recortadas. Esto mantiene las poses y los detalles de la prenda consistentes en una solicitud, con menor resolución por vista.</string>
-    <string name="tryon_together_sets">Este servicio admite conjuntos de imágenes. Las vistas seleccionadas se generan en una solicitud para mantener las poses y los detalles de la prenda consistentes.</string>
-    <string name="tryon_generate_cost_set">Imágenes en una solicitud: %1$d · Tiempo estimado: %2$d–%3$d segundos</string>
     <string name="tryon_need_model_image">El modelo seleccionado aún no tiene imágenes</string>
     <string name="tryon_need_garment">Seleccione por lo menos una prenda</string>
-    <string name="tryon_need_view">Seleccione por lo menos una vista</string>
     <string name="tryon_busy">Un prueba virtual idéntico ya está apagado o funcionando</string>
     <string name="body_job_queued">Queued. Las tareas de imagen funcionan en orden.</string>
     <string name="tryon_queued">Se añade a la cola. La generación comienza después de que las tareas anteriores terminen.</string>
@@ -134,13 +118,11 @@
     <string name="tryon_other_tasks">Otras tareas de imagen: %1$d · Ver tareas de fondo ›</string>
     <string name="tryon_progress_running">Genera tu prueba virtual</string>
     <string name="tryon_progress_done">Generación completa</string>
-    <string name="tryon_progress_partial">No se pueden generar algunas opiniones</string>
     <string name="tryon_progress_failed">La generación falló</string>
     <string name="tryon_step_pending">Esperando</string>
     <string name="tryon_step_running">Generando...</string>
     <string name="tryon_step_done">Completa</string>
     <string name="tryon_view_result">Resultado</string>
-    <string name="tryon_retry_failed">Retry puntos de vista fallidos (%1$d)</string>
     <string name="tryon_history">Historial de pruebas virtuales</string>
     <string name="tryon_history_empty">Las imágenes de prueba virtual generadas aparecen aquí</string>
 
@@ -149,7 +131,7 @@
     <string name="outfit_share">Compartir</string>
     <string name="outfit_share_title">Resultado de prueba virtual</string>
     <string name="outfit_save">Guardar fotos</string>
-    <string name="outfit_saved">Guardado a las imágenes/llamada</string>
+    <string name="outfit_saved">Guardado en Pictures/Wardrobe</string>
     <string name="outfit_save_failed">No se pudo salvar: %1$s</string>
     <string name="outfit_save_unsupported">En esta versión de Android, utilice Compartir para guardar imágenes</string>
     <string name="outfit_delete_title">Eliminar este prueba virtual?</string>
@@ -164,7 +146,5 @@
     <string name="outfit_not_found">Prueba virtual no se encontró</string>
     <string name="outfit_model_deleted">(suprimido)</string>
     <string name="pose_source_photo">Foto de origen de Pose</string>
-    <string name="pose_photo_reference_hint">Prueba virtual utiliza la foto pose fuente y la geometría de la vista trasera calculada localmente. Apariencia facial y prendas vienen del modelo y los elementos que selecciona.</string>
-    <string name="pose_legacy_hint">Las poses más antiguas almacenan sólo posiciones conjuntas. Se calculan las vistas laterales y traseras. Recrear la pose de la foto original si es necesario para preservar los gestos y las curvas de rodilla.</string>
     <string name="tryon_selection_changed">Algunas piezas han cambiado o ya no están disponibles. Revise las prendas seleccionadas antes de intentarlo de nuevo.</string>
 </resources>

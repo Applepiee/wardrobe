@@ -52,6 +52,8 @@ class AiClient(
     httpClient: OkHttpClient,
     private val logger: AiLogger = AiLogger.NONE,
     private val limiter: RequestLimiter = RequestLimiter.Shared,
+    private val usage: UsageSink = UsageSink.NONE,
+    private val feature: AiFeature = AiFeature.TEST,
 ) {
     private val http: OkHttpClient = httpClient.newBuilder()
         .connectTimeout(20, TimeUnit.SECONDS)
@@ -72,7 +74,7 @@ class AiClient(
                 execute(request.copy(jsonMode = jsonMode))
             } catch (e: AiException) {
                 if (!jsonMode || e.kind != AiException.Kind.BAD_REQUEST) throw e
-                logger.log("JSON 模式被拒绝（${e.message}），关闭 JSON 模式后重试")
+                logger.log("JSON mode was rejected (${e.message}); retrying without it")
                 jsonMode = false
                 execute(request.copy(jsonMode = false))
             }
@@ -83,12 +85,12 @@ class AiClient(
     suspend fun listModels(): List<String> {
         EndpointResolver.validate(config.baseUrl)?.let { throw AiException(AiException.Kind.CONFIG, it) }
         val url = EndpointResolver.modelsEndpoint(config.baseUrl, config.apiFormat)
-            ?: throw AiException(AiException.Kind.UNSUPPORTED, "该接口没有模型列表，请参考服务商文档手动填写模型名")
+            ?: throw AiException(AiException.Kind.UNSUPPORTED, "This API has no model list. Look up the model name in the provider's docs")
         val request = Request.Builder().url(url).get().applyHeaders().build()
         val body = send(request)
         val root = parseRoot(body)
         val data = root["data"].asArrayOrNull() ?: root["models"].asArrayOrNull()
-            ?: throw AiException(AiException.Kind.PARSE, "无法识别的模型列表格式")
+            ?: throw AiException(AiException.Kind.PARSE, "The model list has an unknown format")
         return data.mapNotNull { el ->
             (el.asObjectOrNull()?.firstOf("id", "name", "model").asStringOrNull() ?: el.asStringOrNull())?.removePrefix("models/")
         }.distinct().sorted()
@@ -111,13 +113,14 @@ class AiClient(
             .applyHeaders()
             .build()
 
-        logger.log("POST $endpoint model=${config.model} json=${request.jsonMode} 超时 ${config.timeoutSeconds} 秒")
+        logger.log("POST $endpoint model=${config.model} json=${request.jsonMode} timeout ${config.timeoutSeconds}s")
         val start = System.nanoTime()
         val text = send(httpRequest)
         val root = parseRoot(text)
         val result = adapter.parseResponse(root)
+        usage.record(ApiUsage(feature, config.name, config.baseUrl, config.model, result.usage))
         val latency = (System.nanoTime() - start) / 1_000_000
-        logger.log("完成 ${latency}ms finish=${result.finishReason} usage=${result.usage}")
+        logger.log("Done in ${latency}ms finish=${result.finishReason} usage=${result.usage}")
         if (result.text.isBlank() && result.reasoning.isNullOrBlank()) {
             throw AiException(AiException.Kind.EMPTY_RESPONSE, "finish_reason=${result.finishReason}", responseBody = text.take(2000))
         }
@@ -130,7 +133,7 @@ class AiClient(
         val root = try {
             LenientJson.parseToJsonElement(text).jsonObject
         } catch (e: Exception) {
-            throw AiException(AiException.Kind.PARSE, "响应不是合法的 JSON：${text.take(200)}", responseBody = text.take(2000), cause = e)
+            throw AiException(AiException.Kind.PARSE, "The reply is not valid JSON: ${text.take(200)}", responseBody = text.take(2000), cause = e)
         }
         // 部分服务以 HTTP 200 返回错误体
         val error = root["error"]
@@ -144,9 +147,9 @@ class AiClient(
 
     private fun validateConfig() {
         EndpointResolver.validate(config.baseUrl)?.let { throw AiException(AiException.Kind.CONFIG, it) }
-        if (config.model.isBlank()) throw AiException(AiException.Kind.CONFIG, "请填写模型名")
+        if (config.model.isBlank()) throw AiException(AiException.Kind.CONFIG, "Enter a model name")
         if (config.apiFormat.generatesImages) {
-            throw AiException(AiException.Kind.CONFIG, "“${config.name}”是图像生成服务，不能用于对话类任务，请在“任务分配”中更换")
+            throw AiException(AiException.Kind.CONFIG, "“${config.name}” only makes images, so it can't do text tasks. Choose another service under “Task assignment”")
         }
     }
 
@@ -161,7 +164,7 @@ class AiClient(
             val extraObj = try {
                 LenientJson.parseToJsonElement(extra).jsonObject
             } catch (e: Exception) {
-                throw AiException(AiException.Kind.CONFIG, "“额外请求参数”不是合法的 JSON 对象", cause = e)
+                throw AiException(AiException.Kind.CONFIG, "“Extra parameters” is not a valid JSON object", cause = e)
             }
             return deepMerge(body, extraObj)
         }
@@ -242,7 +245,7 @@ internal suspend fun <T> OkHttpClient.fetch(
         if (clock != null && clock.expired) {
             throw AiException(
                 AiException.Kind.TIMEOUT,
-                prefix + "已等待 ${clock.seconds} 秒（本机超时设置 ${clock.limitSeconds} 秒，不含应用被系统冻结的时间）：timeout",
+                prefix + "waited ${clock.seconds}s (limit on this device ${clock.limitSeconds}s, not counting time the app was frozen): timeout",
                 cause = e,
             )
         }
@@ -287,17 +290,17 @@ class ActiveClock(val limitSeconds: Long, private val tickMillis: Long = 1000) {
  */
 internal fun IOException.toAiException(prefix: String = "", elapsedSeconds: Long? = null, timeoutSeconds: Long? = null): AiException {
     if (isConnectFailure()) {
-        val within = elapsedSeconds?.let { "$it 秒内" }.orEmpty()
+        val within = elapsedSeconds?.let { "within ${it}s " }.orEmpty()
         return AiException(
             AiException.Kind.NETWORK,
-            prefix + within + "没有连上服务器（与超时设置无关，请检查网络，以及服务地址和端口能否访问）：" + (message ?: javaClass.simpleName),
+            prefix + within + "couldn't reach the server (not a timeout setting: check your network and the service address): " + (message ?: javaClass.simpleName),
             cause = this,
         )
     }
     val waited = when {
         elapsedSeconds == null -> ""
-        timeoutSeconds != null && this is InterruptedIOException -> "已等待 $elapsedSeconds 秒（本机超时设置 $timeoutSeconds 秒）："
-        else -> "第 $elapsedSeconds 秒时连接中断："
+        timeoutSeconds != null && this is InterruptedIOException -> "waited ${elapsedSeconds}s (limit on this device ${timeoutSeconds}s): "
+        else -> "connection lost after ${elapsedSeconds}s: "
     }
     return if (this is InterruptedIOException) {
         AiException(AiException.Kind.TIMEOUT, prefix + waited + (message ?: "timeout"), cause = this)

@@ -4,37 +4,37 @@ import kotlinx.serialization.Serializable
 
 /** 妆容（选项按此顺序显示） */
 enum class Makeup(val label: String) {
-    SWEET("甜美妆"),
-    BARE("素颜感"),
-    NATURAL("自然淡妆"),
-    REFINED("精致妆容"),
-    GLOW("韩系清透"),
-    SOFT("日系元气"),
+    SWEET("Soft glam"),
+    BARE("Bare-faced"),
+    NATURAL("Natural"),
+    REFINED("Polished"),
+    GLOW("K-beauty glow"),
+    SOFT("Fresh Japanese style"),
 }
 
 /** 美颜（皮肤与五官的修饰程度） */
 enum class Retouch(val label: String) {
-    NONE("真实质感"),
-    LIGHT("轻度修饰"),
-    STRONG("精修美颜"),
+    NONE("Natural texture"),
+    LIGHT("Light retouch"),
+    STRONG("Full retouch"),
 }
 
 /** 表情 */
 enum class Expression(val label: String) {
-    RELAXED("自然放松"),
-    SMILE("微笑"),
-    SWEET("甜美"),
-    COOL("清冷"),
-    PLAYFUL("俏皮"),
+    RELAXED("Relaxed"),
+    SMILE("Smile"),
+    SWEET("Sweet"),
+    COOL("Cool"),
+    PLAYFUL("Playful"),
 }
 
 /** 画面风格（光线与色调；背景始终是纯色无缝背景，试穿时各视角的底图才一致） */
 enum class PhotoStyle(val label: String) {
-    DREAMY("甜美写真"),
-    CATALOG("电商棚拍"),
-    EDITORIAL("时尚写真"),
-    FRESH("日系清新"),
-    KOREAN("韩系氛围"),
+    DREAMY("Soft portrait"),
+    CATALOG("Studio catalog"),
+    EDITORIAL("Fashion editorial"),
+    FRESH("Fresh Japanese"),
+    KOREAN("Korean portrait"),
 }
 
 /**

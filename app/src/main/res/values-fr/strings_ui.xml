@@ -6,7 +6,6 @@
     <string name="background_task_count">Tâches de fond : %1$d · Voir l\'état d\'avancement</string>
     <string name="background_choose">Choisir l\'arrière plan</string>
     <string name="background_choose_tryon">Choisir essayage virtuel arrière-plan</string>
-    <string name="background_fixed_camera">Les trois vues utilisent le même fond. La caméra reste fixe au fur et à mesure que le modèle tourne.</string>
     <string name="background_default_short">Par défaut gris clair</string>
     <string name="background_add_photo">Ajouter sur la photo</string>
     <string name="background_queued">Enquêté...</string>
@@ -27,8 +26,6 @@
     <string name="background_remove_off_notice">Éteignez ça si la scène est déjà vide.</string>
     <string name="background_extract_notice">Envoyez la photo à votre fournisseur essayage virtuel IA pour générer un arrière-plan vide une fois. Réutilisez-la pour essayage virtuel futur sans modifier les résultats par la suite.</string>
     <string name="background_keep_notice">Enregistrez la photo originale. Elle est envoyée à votre fournisseur d’IA uniquement lorsque vous l\'utilisez dans un essayage virtuel.</string>
-    <string name="pose_rear_turn">Référence du virage de la vue arrière</string>
-    <string name="pose_rear_turn_hint">Seul l\'angle de vision change. Garder la même main et la même jambe. La vue du dos est déjà tournée, donc il n\'y a pas besoin de la retourner. La profondeur doit encore être déduite d\'une seule photo.</string>
     <string name="background_extraction">Extraction de fonds</string>
     <string name="background_retry_extract">Extraction de réessayer</string>
     <string name="edit_outfit">Édition de la tenue</string>

@@ -1,5 +1,6 @@
 package io.github.nix18.wardrobe.work
 
+import io.github.nix18.wardrobe.data.catalog.CatalogGenerator
 import android.content.Context
 import androidx.hilt.work.HiltWorker
 import androidx.work.BackoffPolicy
@@ -52,6 +53,7 @@ class AnalyzeWorker @AssistedInject constructor(
     private val garments: GarmentRepository,
     private val ai: AiService,
     private val tracker: AnalysisTracker,
+    private val catalog: CatalogGenerator,
 ) : CoroutineWorker(context, params) {
 
     override suspend fun doWork(): Result {
@@ -101,6 +103,7 @@ class AnalyzeWorker @AssistedInject constructor(
             }
             val analysis = ai.analyzeFile(cover.fileName)
             garments.applyAnalysis(id, analysis, overwrite = false, sourceImageId = cover.id)
+            catalog.onItemReady(id)
         } catch (e: CancellationException) {
             // 用户取消的不再排队（由调用方处理）；整批被系统中止的重新排队。已取消的协程里要用 NonCancellable 才能写库
             if (!tracker.isCancelled(id)) withContext(NonCancellable) { garments.setAiStatus(id, AnalysisStatus.PENDING) }

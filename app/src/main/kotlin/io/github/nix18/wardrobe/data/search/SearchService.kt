@@ -30,9 +30,9 @@ class SearchService @Inject constructor(private val garmentDao: GarmentDao, priv
         var warning: String? = null
         val scores = if (query.hasSemanticPart) try { vectorIndex.scoreAll(query.toDocument(), docs.map { it.key }) }
             catch (e: CancellationException) { throw e } catch (_: Exception) {
-                warning = "语义检索暂不可用，已显示本地文字匹配结果"; emptyMap()
+                warning = "Smart search is unavailable right now, so these are text matches"; emptyMap()
             } else emptyMap()
-        if (query.hasSemanticPart && warning == null && vectorIndex.missing(docs.map { it.key }).isNotEmpty()) warning = "部分单品的语义索引尚未就绪，文字匹配仍可使用"
+        if (query.hasSemanticPart && warning == null && vectorIndex.missing(docs.map { it.key }).isNotEmpty()) warning = "Some items aren't ready for smart search yet. Text matching still works"
         val terms = SearchDocumentFactory.terms(query)
         val categoryTerms = terms.filter { group -> CategoryCatalog.aliases.values.any { values -> values.map(io.github.nix18.wardrobe.core.vector.TextNormalizer::normalize) == group } }
         val hits = docs.mapNotNull { doc ->

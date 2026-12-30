@@ -123,10 +123,10 @@ object EndpointResolver {
     /** 基本校验，返回错误描述；合法返回 null */
     fun validate(baseUrl: String): String? {
         val raw = baseUrl.trim().removeSuffix("#")
-        if (raw.isEmpty()) return "请填写 Base URL"
-        val uri = runCatching { URI(raw) }.getOrNull() ?: return "Base URL 格式不正确"
-        if (uri.scheme !in setOf("http", "https")) return "Base URL 需以 http:// 或 https:// 开头"
-        if (uri.host.isNullOrBlank()) return "Base URL 缺少主机名"
+        if (raw.isEmpty()) return "Enter a Base URL"
+        val uri = runCatching { URI(raw) }.getOrNull() ?: return "The Base URL isn't valid"
+        if (uri.scheme !in setOf("http", "https")) return "The Base URL must start with http:// or https://"
+        if (uri.host.isNullOrBlank()) return "The Base URL has no host name"
         return null
     }
 }

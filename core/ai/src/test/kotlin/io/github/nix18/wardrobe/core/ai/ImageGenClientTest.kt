@@ -119,7 +119,7 @@ class ImageGenClientTest {
         assertTrue(text.contains("1024x1536"))
     }
 
-    /** 画布按模型选：gpt-image-2、Seedream 4 起支持任意尺寸，尽量大一些（脸上分到的像素更多） */
+    /** OpenAI bills output by size, so its images stay at the standard sizes; Seedream 4 and later draw larger ones for the same price */
     @Test
     fun sizesFollowTheModel() = runTest {
         suspend fun sizeOf(format: ApiFormat, model: String, aspect: ImageAspect): String {
@@ -127,12 +127,12 @@ class ImageGenClientTest {
             ImageGenClient(config(format, model = model), http).generate(ImageGenRequest("模特", aspect = aspect))
             return server.takeRequest().json()["size"]!!.jsonPrimitive.content
         }
-        assertEquals("1536x2048", sizeOf(ApiFormat.OPENAI_IMAGES, "gpt-image-2.5", ImageAspect.PORTRAIT))
-        assertEquals("3072x1536", sizeOf(ApiFormat.OPENAI_IMAGES, "openai/gpt-image-2", ImageAspect.SHEET))
+        assertEquals("1024x1536", sizeOf(ApiFormat.OPENAI_IMAGES, "gpt-image-2.5-flare", ImageAspect.PORTRAIT))
+        assertEquals("1536x1024", sizeOf(ApiFormat.OPENAI_IMAGES, "openai/gpt-image-2", ImageAspect.SHEET))
         assertEquals("1024x1536", sizeOf(ApiFormat.OPENAI_IMAGES, "gpt-image-1", ImageAspect.PORTRAIT))
         assertEquals("1536x1024", sizeOf(ApiFormat.OPENAI_IMAGES, "gpt-image-1.5", ImageAspect.SHEET))
         assertEquals("1728x2304", sizeOf(ApiFormat.ARK_IMAGES, "doubao-seedream-4-0-250828", ImageAspect.PORTRAIT))
-        assertEquals("2944x1472", sizeOf(ApiFormat.ARK_IMAGES, "doubao-seedream-5-0-pro", ImageAspect.SHEET))
+        assertEquals("2400x1600", sizeOf(ApiFormat.ARK_IMAGES, "doubao-seedream-5-0-pro", ImageAspect.SHEET))
         assertEquals("2K", sizeOf(ApiFormat.ARK_IMAGES, "doubao-seedream-3-0-t2i", ImageAspect.PORTRAIT))
     }
 
@@ -142,7 +142,7 @@ class ImageGenClientTest {
         ImageGenClient(config(ApiFormat.GEMINI_IMAGE, base = server.url("/").toString(), model = "gemini-3-pro-image-preview"), http)
             .generate(ImageGenRequest("模特", aspect = ImageAspect.SHEET))
         val image = server.takeRequest().json()["generationConfig"]!!.jsonObject["imageConfig"]!!.jsonObject
-        assertEquals("16:9", image["aspectRatio"]!!.jsonPrimitive.content)
+        assertEquals("3:2", image["aspectRatio"]!!.jsonPrimitive.content)
         assertEquals("2K", image["imageSize"]!!.jsonPrimitive.content)
     }
 
@@ -276,7 +276,7 @@ class ImageGenClientTest {
         }
         assertEquals(AiException.Kind.TIMEOUT, e.kind)
         val limit = ImageGenClient.MIN_TIMEOUT_SECONDS + ImageGenClient.TRANSFER_SECONDS
-        assertTrue("已等待 $limit 秒（本机超时设置 $limit 秒" in e.message.orEmpty(), e.message)
+        assertTrue("waited ${limit}s (limit on this device ${limit}s" in e.message.orEmpty(), e.message)
         assertTrue(System.nanoTime() - started < TimeUnit.SECONDS.toNanos(10), "没有按计时器取消请求")
     }
 

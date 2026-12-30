@@ -71,6 +71,7 @@ enum class DrawerEntry(@param:DrawableRes val icon: Int, @param:StringRes val la
     LOCATIONS(R.drawable.ic_wardrobe, R.string.settings_locations),
     MODELS(R.drawable.ic_mannequin, R.string.settings_bodies),
     AI(R.drawable.ic_ai, R.string.settings_ai_providers),
+    USAGE(R.drawable.ic_list, R.string.usage_title),
     SYNC(R.drawable.ic_cloud, R.string.drawer_sync),
     DEDUPE(R.drawable.ic_scan, R.string.search_tab_image),
     ABOUT(R.drawable.ic_info, R.string.drawer_about),
@@ -99,7 +100,7 @@ internal fun AppDrawer(
 private val DrawerGroups = listOf(
     listOf(DrawerEntry.IMPORT, DrawerEntry.TASKS),
     listOf(DrawerEntry.CATEGORIES, DrawerEntry.STYLES, DrawerEntry.LOCATIONS),
-    listOf(DrawerEntry.MODELS, DrawerEntry.AI, DrawerEntry.SYNC),
+    listOf(DrawerEntry.MODELS, DrawerEntry.AI, DrawerEntry.USAGE, DrawerEntry.SYNC),
     listOf(DrawerEntry.DEDUPE, DrawerEntry.SETTINGS, DrawerEntry.ABOUT),
 )
 

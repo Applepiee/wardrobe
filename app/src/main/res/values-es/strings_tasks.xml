@@ -20,14 +20,10 @@
     <string name="tasks_failed_unknown">El reconocimiento falló</string>
     <string name="tasks_kind_tryon">Prueba virtual</string>
     <string name="tasks_kind_model">Imágenes modelo</string>
-    <string name="tasks_retry_views">Retry %1$d vistas</string>
-    <string name="tasks_view_partial">Ver imágenes generadas</string>
     <string name="tasks_analysis_empty_title">Sin tareas de etiquetado</string>
     <string name="tasks_analysis_empty_message">Cuando agregas prendas, IA reconoce categorías, colores y estilos en el fondo. Se eliminan tareas exitosas.</string>
     <string name="tasks_images_empty_title">Sin tareas de generación de imágenes</string>
-    <string name="tasks_images_empty_message">Prueba virtual y las tareas de generación de modelos se ejecutan desde esta cola. Se eliminan tareas exitosas y los resultados aparecen en la historia o modelos Prueba virtual.</string>
     <string name="tasks_analysis_footer">Las tareas exitosas dejan la lista automáticamente. Si se cancela, las prendas permanecen sin ser reconocidas y pueden ser reconocidas más adelante desde la pantalla de edición.</string>
-    <string name="tasks_images_footer">Las tareas de generación de imágenes se ejecutan en orden y salen de la lista cuando tienen éxito. Las tareas pendientes se llevan a cabo en memoria.</string>
     <string name="tasks_stalled">El reconocimiento se detuvo después de un error de servicio IA. Compruebe su configuración y reiniciar el reconocimiento de las prendas extenuadas.</string>
     <string name="tasks_resume">Reconocimiento inicial</string>
     <string name="tasks_setup_ai">Configuración</string>

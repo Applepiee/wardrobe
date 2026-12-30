@@ -11,7 +11,7 @@
 
 `SheetExperiment` 默认跳过，只有 `WARDROBE_EXPERIMENT=1` 才调用付费接口；配置在原实验使用的 `.wardrobe-poc.env`，不得提交密钥。
 `WARDROBE_BACKGROUND` 可为 `background-window` 等内置 id 或本地图片路径；`WARDROBE_EXTRACT_BACKGROUND=1` 对路径先提取一次背景；
-`WARDROBE_VIEWS=BACK` 验证单背面，`WARDROBE_TOGETHER=1` 验证拼图。实际出图保存到 `build/sheet-experiment`。
+`WARDROBE_VARIANTS=0` 不生成另外两组外观。实际出图保存到 `build/sheet-experiment`。
 
 ## PR 与应用发布
 

@@ -129,7 +129,7 @@ fun PromptTemplatesScreen(
                 val users = state.providersUsing(family)
                 Text(
                     if (users.isEmpty()) stringResource(R.string.prompt_family_unused)
-                    else stringResource(R.string.prompt_family_used_by, users.joinToString("、")),
+                    else stringResource(R.string.prompt_family_used_by, users.joinToString(", ")),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(horizontal = 16.dp),

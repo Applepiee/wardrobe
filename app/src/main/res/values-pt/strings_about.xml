@@ -3,7 +3,6 @@
     <string name="log_empty_title">Nenhum pedido ainda</string>
     <string name="log_empty_message">Os pedidos IA para marcação, verificação duplicada, testes prova virtual e conexão aparecem aqui. Os registros são mantidos na memória.</string>
     <string name="about_version">Versão %1$s (%2$d)</string>
-    <string name="about_description">Organize roupas por categoria, marque fotos e encontre duplicatas com IA, e gere vistas dianteiras, laterais e traseiras de roupas em um modelo.</string>
     <string name="about_privacy">Privacidade</string>
     <string name="about_privacy_text">Wardrobe não tem nenhuma infra- estrutura própria, e todos os dados permanecem no seu dispositivo por padrão. As fotos vão para o provedor de IA que você configurar apenas quando você usa recursos IA. Se você habilitar a sincronização, os dados vão para o seu próprio servidor WebDAV ou FTP ou Google Drive. Android Keystore criptografa suas chaves API.</string>
     <string name="about_licenses">Componentes de código aberto</string>

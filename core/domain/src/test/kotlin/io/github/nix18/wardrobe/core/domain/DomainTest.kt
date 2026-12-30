@@ -30,7 +30,7 @@ class DomainTest {
         val heavy = BodyEstimator.recommend(BodyGender.FEMALE, 160f, 72f)
         assertTrue(heavy.measurements.waistCm - slim.measurements.waistCm > 15f)
         assertTrue(heavy.bodyType > slim.bodyType, "${heavy.bodyType} 应比 ${slim.bodyType} 更宽松")
-        assertEquals("肥胖", heavy.bmiLabel)
+        assertEquals("Obese", heavy.bmiLabel)
         assertTrue(BodyEstimator.warnings(heavy.measurements).isEmpty())
     }
 

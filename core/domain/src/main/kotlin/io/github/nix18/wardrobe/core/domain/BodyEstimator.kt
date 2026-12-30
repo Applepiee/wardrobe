@@ -74,10 +74,10 @@ object BodyEstimator {
 
     /** 中国成人 BMI 标准 */
     fun bmiLabel(bmi: Float): String = when {
-        bmi < 18.5f -> "偏瘦"
-        bmi < 24f -> "正常"
-        bmi < 28f -> "超重"
-        else -> "肥胖"
+        bmi < 18.5f -> "Underweight"
+        bmi < 24f -> "Normal"
+        bmi < 28f -> "Overweight"
+        else -> "Obese"
     }
 
     /**
@@ -108,10 +108,10 @@ object BodyEstimator {
 
     /** 参数合理性提示（不阻止保存） */
     fun warnings(m: BodyMeasurements): List<String> = buildList {
-        if (m.waistCm > m.bustCm + 15) add("腰围明显大于胸围，请确认数据")
-        if (m.hipCm < m.waistCm - 10) add("臀围明显小于腰围，请确认数据")
-        if (m.inseamCm > m.heightCm * 0.55f || m.inseamCm < m.heightCm * 0.35f) add("腿长与身高比例不常见")
-        if (m.shoulderCm > m.heightCm * 0.32f || m.shoulderCm < m.heightCm * 0.18f) add("肩宽与身高比例不常见")
+        if (m.waistCm > m.bustCm + 15) add("The waist is much larger than the bust. Check the numbers")
+        if (m.hipCm < m.waistCm - 10) add("The hips are much smaller than the waist. Check the numbers")
+        if (m.inseamCm > m.heightCm * 0.55f || m.inseamCm < m.heightCm * 0.35f) add("The leg length is unusual for this height")
+        if (m.shoulderCm > m.heightCm * 0.32f || m.shoulderCm < m.heightCm * 0.18f) add("The shoulder width is unusual for this height")
     }
 
     private fun round1(v: Float): Float = (v * 10f).roundToInt() / 10f

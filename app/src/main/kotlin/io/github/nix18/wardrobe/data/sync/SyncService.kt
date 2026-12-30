@@ -53,10 +53,10 @@ class SyncService @Inject constructor(
         runCatching {
             RemoteStorageFactory.create(config, http, googleAuth).use { storage ->
                 if (storage is GoogleDriveStorage) {
-                    "连接成功 · " + storage.about().describe()
+                    "Connected · " + storage.about().describe()
                 } else {
                     storage.testConnection()
-                    "连接成功"
+                    "Connected"
                 }
             }
         }
@@ -69,10 +69,10 @@ class SyncService @Inject constructor(
     suspend fun syncNow(): Result<SyncReport> = mutex.withLock {
         val config = settings.current().sync
         if (!config.isReady) {
-            val reason = if (config.type == SyncBackendType.GOOGLE_DRIVE) "尚未登录 Google 账号" else "尚未配置云同步"
+            val reason = if (config.type == SyncBackendType.GOOGLE_DRIVE) "You're not signed in to Google" else "Cloud sync isn't set up"
             return Result.failure(IllegalStateException(reason))
         }
-        _state.value = SyncState.Running("正在连接…")
+        _state.value = SyncState.Running("Connecting…")
         val result = withContext(Dispatchers.IO) {
             try {
                 val report = RemoteStorageFactory.create(config, http, googleAuth).use { storage ->
@@ -94,11 +94,11 @@ class SyncService @Inject constructor(
         if (result.isSuccess) source.mergedFingerprint?.let { settings.setSyncedFingerprint(it) }
         result.onSuccess { report ->
             _state.value = SyncState.Succeeded(report)
-            settings.setLastSync(now, "成功：共 ${report.totalRecords} 条记录，拉取 ${report.pulledRecords}，上传图片 ${report.uploadedBlobs}，下载图片 ${report.downloadedBlobs}")
+            settings.setLastSync(now, "Done: ${report.totalRecords} records, ${report.pulledRecords} received, ${report.uploadedBlobs} images uploaded, ${report.downloadedBlobs} downloaded")
         }.onFailure { e ->
             val message = e.message ?: e.javaClass.simpleName
             _state.value = SyncState.Failed(message)
-            settings.setLastSync(now, "失败：$message")
+            settings.setLastSync(now, "Failed: $message")
         }
         result
     }
@@ -107,7 +107,7 @@ class SyncService @Inject constructor(
     suspend fun hasUnsyncedChanges(): Boolean = fingerprint.current() != settings.syncedFingerprint.first()
 
     private fun DriveAccount.describe(): String {
-        val usage = usageBytes?.let { used -> "已用 ${formatBytes(used)}" + (limitBytes?.let { " / ${formatBytes(it)}" } ?: "") }
+        val usage = usageBytes?.let { used -> "${formatBytes(used)} used" + (limitBytes?.let { " / ${formatBytes(it)}" } ?: "") }
         return listOfNotNull(email.ifBlank { null }, usage).joinToString(" · ")
     }
 
@@ -118,9 +118,9 @@ class SyncService @Inject constructor(
     }
 
     private fun SyncProgress.describe(): String = when (this) {
-        SyncProgress.Connecting -> "正在连接…"
-        SyncProgress.Merging -> "正在合并数据…"
-        is SyncProgress.TransferringBlobs -> "正在传输图片 $done/$total"
-        SyncProgress.Uploading -> "正在上传…"
+        SyncProgress.Connecting -> "Connecting…"
+        SyncProgress.Merging -> "Merging data…"
+        is SyncProgress.TransferringBlobs -> "Transferring images $done/$total"
+        SyncProgress.Uploading -> "Uploading…"
     }
 }

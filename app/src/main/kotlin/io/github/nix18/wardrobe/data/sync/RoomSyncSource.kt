@@ -1,5 +1,7 @@
 package io.github.nix18.wardrobe.data.sync
 
+import kotlinx.serialization.json.JsonNull
+import io.github.nix18.wardrobe.core.model.LegacyChinese
 import androidx.room.withTransaction
 import io.github.nix18.wardrobe.core.model.AiProviderConfig
 import android.util.Log
@@ -136,10 +138,17 @@ class RoomSyncSource @Inject constructor(
         val rawGarments = byType[TYPE_GARMENT].orEmpty().associate { it.id to (it.payload as? JsonObject) }
         val garments = byType[TYPE_GARMENT].decodeAll(GarmentSyncSerializer).map { incoming ->
             val rawParts = ((rawGarments[incoming.id]?.get("tryOn") as? JsonObject)?.get("detected") as? JsonArray).orEmpty()
+            // Apps without catalog pictures leave the key out: keep ours then
+            val localCatalog = if (rawGarments[incoming.id]?.containsKey("catalogImage") == false) garmentDao.get(incoming.id)?.garment?.catalogImage else null
+            val updated = incoming.copy(
+                catalogImage = incoming.catalogImage ?: localCatalog,
+                tags = LegacyChinese.tags(incoming.tags),
+                tryOn = LegacyChinese.tryOn(incoming.tryOn),
+            )
             val oldParts = rawParts.mapNotNull { it as? JsonObject }.filter { "categoryId" !in it }.mapNotNull { it["id"]?.jsonPrimitive?.contentOrNull }.toSet()
-            if (oldParts.isEmpty()) incoming else {
+            if (oldParts.isEmpty()) updated else {
                 val local = garmentDao.get(incoming.id)?.toDomain()?.tryOn?.identifiedParts.orEmpty().associateBy { it.id }
-                incoming.copy(tryOn = incoming.tryOn.copy(detected = incoming.tryOn.identifiedParts.map { part ->
+                updated.copy(tryOn = updated.tryOn.copy(detected = updated.tryOn.identifiedParts.map { part ->
                     val saved = local[part.id]
                     if (part.id in oldParts && saved != null && part.type == saved.type)
                         part.copy(categoryId = saved.categoryId, tags = saved.tags, wearing = saved.wearing) else part
@@ -164,6 +173,9 @@ class RoomSyncSource @Inject constructor(
             val local = backgroundDao.get(incoming.id)?.toDomain() ?: return@flatMap emptyList()
             local.imageFiles - if (incoming.deletedAt == null) incoming.imageFiles.toSet() else emptySet()
         }
+        val staleCatalogFiles = garments.mapNotNull { incoming ->
+            garmentDao.get(incoming.id)?.garment?.catalogImage?.takeIf { incoming.deletedAt != null || incoming.catalogImage != it }
+        }
         db.withTransaction {
             if (backgrounds.isNotEmpty()) backgroundDao.upsertAll(backgrounds.map { it.toEntity() })
             if (poses.isNotEmpty()) poseDao.upsertAll(poses.map { it.toEntity() })
@@ -185,7 +197,7 @@ class RoomSyncSource @Inject constructor(
         imageStore.delete(images.filter { it.deletedAt != null }.flatMap { listOf(it.fileName, it.thumbName) })
         imageStore.deleteWithThumbs(staleFiles)
 
-        imageStore.deleteWithThumbs(stalePoseFiles + staleBackgroundFiles)
+        imageStore.deleteWithThumbs(stalePoseFiles + staleBackgroundFiles + staleCatalogFiles)
         applyProviders(byType[TYPE_PROVIDER].orEmpty())
         applyPrompts(byType[TYPE_PROMPT].orEmpty())
         settings.applySyncedSettings(
@@ -273,8 +285,10 @@ class RoomSyncSource @Inject constructor(
     private object GarmentSyncSerializer : JsonTransformingSerializer<Garment>(Garment.serializer()) {
         override fun transformSerialize(element: JsonElement): JsonElement {
             val obj = element as? JsonObject ?: return element
-            val primary = (obj["categoryIds"] as? JsonArray)?.firstOrNull() ?: return obj
-            return JsonObject(obj + (LEGACY_CATEGORY to primary))
+            // Written as null too, so a removed picture differs from an app version that doesn't know the field
+            val garment = obj + ("catalogImage" to (obj["catalogImage"] ?: JsonNull))
+            val primary = (obj["categoryIds"] as? JsonArray)?.firstOrNull() ?: return JsonObject(garment)
+            return JsonObject(garment + (LEGACY_CATEGORY to primary))
         }
 
         override fun transformDeserialize(element: JsonElement): JsonElement {
@@ -298,6 +312,7 @@ class RoomSyncSource @Inject constructor(
         .flatMap { record ->
             val fields = when (record.type) {
                 TYPE_IMAGE -> listOf("fileName")
+                TYPE_GARMENT -> listOf("catalogImage")
                 TYPE_BODY -> listOf("sourceImage", "frontImage", "sideImage", "backImage", "headImage")
                 TYPE_OUTFIT -> listOf("frontImage", "sideImage", "backImage")
                 TYPE_POSE -> listOf("sourceImage")
@@ -329,7 +344,8 @@ class RoomSyncSource @Inject constructor(
             outfitDao.getAllIncludingDeleted().filter { it.deletedAt == null }.flatMap { it.toDomain().let { o -> o.imageFiles + o.garmentSelection.mapNotNull { w -> w.sourceFile } } }
         val posePhotos = poseDao.getAllIncludingDeleted().filter { it.deletedAt == null }.mapNotNull { it.sourceImage }
         val backgroundPhotos = backgroundDao.getAllIncludingDeleted().filter { it.deletedAt == null }.flatMap { it.toDomain().imageFiles }
-        (generated + posePhotos + backgroundPhotos).forEach { fileName ->
+        val catalog = garmentDao.getAllIncludingDeleted().filter { it.deletedAt == null }.mapNotNull { it.catalogImage }
+        (generated + posePhotos + backgroundPhotos + catalog).forEach { fileName ->
             pairs.putIfAbsent(fileName, imageStore.thumbOf(fileName))
         }
         var created = 0
@@ -348,7 +364,7 @@ class RoomSyncSource @Inject constructor(
     }
 
     private fun blobPath(name: String): String {
-        require('/' !in name && '\\' !in name && name != ".." ) { "非法的文件名：$name" }
+        require('/' !in name && '\\' !in name && name != ".." ) { "Invalid file name: $name" }
         return "${ImageStore.IMAGE_DIR}/$name"
     }
 

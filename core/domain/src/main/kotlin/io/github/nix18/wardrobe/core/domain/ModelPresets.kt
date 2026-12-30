@@ -19,12 +19,12 @@ object ModelPresets {
     )
 
     val all: List<Preset> = listOf(
-        Preset("female-fresh", "清爽女生 160", BodyGender.FEMALE, 160f, 50f, "22 岁左右的东亚女性，黑色及肩直发，五官清秀"),
-        Preset("female-tall", "高挑女生 170", BodyGender.FEMALE, 170f, 55f, "26 岁左右的东亚女性，黑色长发扎成低马尾，气质干练"),
-        Preset("female-curvy", "丰满女生 162", BodyGender.FEMALE, 162f, 66f, "28 岁左右的东亚女性，栗色中长卷发，面容亲和"),
-        Preset("male-standard", "标准男生 175", BodyGender.MALE, 175f, 68f, "25 岁左右的东亚男性，黑色短发，五官干净"),
-        Preset("male-athletic", "健壮男生 182", BodyGender.MALE, 182f, 80f, "28 岁左右的东亚男性，黑色寸头，肩宽背厚，身材健硕"),
-        Preset("male-relaxed", "微胖男生 172", BodyGender.MALE, 172f, 82f, "30 岁左右的东亚男性，黑色短发，戴细框眼镜，面容随和"),
+        Preset("female-fresh", "Fresh look · 160 cm", BodyGender.FEMALE, 160f, 50f, "East Asian woman around 22, with straight shoulder-length black hair and delicate features"),
+        Preset("female-tall", "Tall woman · 170 cm", BodyGender.FEMALE, 170f, 55f, "East Asian woman around 26, with long black hair in a low ponytail and a polished look"),
+        Preset("female-curvy", "Curvy woman · 162 cm", BodyGender.FEMALE, 162f, 66f, "East Asian woman around 28, with shoulder-length chestnut curls and a friendly face"),
+        Preset("male-standard", "Standard build · 175 cm", BodyGender.MALE, 175f, 68f, "East Asian man around 25, with short black hair and clean-cut features"),
+        Preset("male-athletic", "Athletic man · 182 cm", BodyGender.MALE, 182f, 80f, "East Asian man around 28, with closely cropped black hair, broad shoulders and an athletic build"),
+        Preset("male-relaxed", "Stocky man · 172 cm", BodyGender.MALE, 172f, 82f, "East Asian man around 30, with short black hair, thin-framed glasses and an easygoing look"),
     )
 
     /** 按预置创建模特（尺寸由身高体重推算，尚无形象图） */

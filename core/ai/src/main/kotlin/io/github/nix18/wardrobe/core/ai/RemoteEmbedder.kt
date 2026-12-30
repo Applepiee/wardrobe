@@ -31,6 +31,7 @@ class RemoteEmbedder(
     private val sendDimensions: Boolean,
     httpClient: OkHttpClient,
     private val limiter: RequestLimiter = RequestLimiter.Shared,
+    private val usage: UsageSink = UsageSink.NONE,
 ) : DocumentEmbedder {
 
     override val id: String = "remote-${provider.id}-${provider.baseUrl.hashCode()}-$model-$dimension"
@@ -41,11 +42,11 @@ class RemoteEmbedder(
 
     override suspend fun embed(documents: List<TagDocument>): List<FloatArray> {
         if (documents.isEmpty()) return emptyList()
-        val vectors = request(documents.map { it.toPlainText().ifBlank { "（空）" } }, sendDimensions)
+        val vectors = request(documents.map { it.toPlainText().ifBlank { "(empty)" } }, sendDimensions)
         vectors.firstOrNull { it.size != dimension }?.let {
             throw AiException(
                 AiException.Kind.CONFIG,
-                "Embedding 返回 ${it.size} 维，与配置的 $dimension 维不一致，请修改维度或勾选“传递 dimensions 参数”",
+                "The embedding has ${it.size} dimensions but $dimension are set. Change the number or turn on “Send dimensions parameter”",
             )
         }
         return vectors
@@ -83,17 +84,19 @@ class RemoteEmbedder(
 
         val text = http.fetchText(builder.build())
         val root = runCatching { LenientJson.parseToJsonElement(text).jsonObject }.getOrNull()
-            ?: throw AiException(AiException.Kind.PARSE, "Embedding 响应不是 JSON", responseBody = text.take(1000))
+            ?: throw AiException(AiException.Kind.PARSE, "The embedding reply is not JSON", responseBody = text.take(1000))
         val data = root["data"].asArrayOrNull()
             ?: throw AiException(AiException.Kind.PARSE, ErrorMessages.extract(text), responseBody = text.take(1000))
+        val tokens = root["usage"].asObjectOrNull()?.let { TokenUsage(it["prompt_tokens"].asIntOrNull(), 0) }
+        usage.record(ApiUsage(AiFeature.EMBEDDING, provider.name, provider.baseUrl, model, tokens))
         val sorted = data.mapNotNull { it.asObjectOrNull() }
             .sortedBy { it["index"].asIntOrNull() ?: 0 }
         if (sorted.size != texts.size) {
-            throw AiException(AiException.Kind.PARSE, "Embedding 数量 ${sorted.size} 与输入 ${texts.size} 不一致")
+            throw AiException(AiException.Kind.PARSE, "Got ${sorted.size} embeddings for ${texts.size} inputs")
         }
         return sorted.map { item ->
             val arr = item["embedding"].asArrayOrNull()
-                ?: throw AiException(AiException.Kind.PARSE, "Embedding 不是浮点数组（请确认 encoding_format=float）")
+                ?: throw AiException(AiException.Kind.PARSE, "The embedding is not a list of numbers (check encoding_format=float)")
             FloatArray(arr.size) { i -> arr[i].asDoubleOrNull()?.toFloat() ?: 0f }
         }
     }

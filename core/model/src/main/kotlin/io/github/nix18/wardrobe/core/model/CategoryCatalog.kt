@@ -17,7 +17,7 @@ class CategoryCatalog(items: List<TaxonomyItem>) {
         return result
     }
     fun type(id: String?): GarmentType = lineage(id).firstOrNull { it.garmentType != GarmentType.NONE }?.garmentType ?: GarmentType.NONE
-    fun name(id: String?) = get(id)?.name ?: "未分类"
+    fun name(id: String?) = get(id)?.name ?: "Uncategorized"
     fun names(id: String?) = lineage(id).map { it.name }
     fun aliases(id: String?) = aliases[id].orEmpty()
     fun matches(id: String?, selected: Set<String>) = selected.isEmpty() || lineage(id).any { it.id in selected }
@@ -25,8 +25,7 @@ class CategoryCatalog(items: List<TaxonomyItem>) {
     fun classify(part: TryOnPart, preferred: List<String> = emptyList()): TryOnPart {
         val text = (part.name + " " + part.tags[TagDimension.CATEGORY].joinToString(" ")).lowercase()
         fun bestTextMatch(pool: List<TaxonomyItem>): TaxonomyItem? =
-            pool.filter { item -> listOf(item.name.lowercase()).plus(aliases(item.id)).any { it.isNotBlank() && text.contains(it) } }
-                .maxByOrNull { item -> listOf(item.name.lowercase()).plus(aliases(item.id)).filter { text.contains(it) }.maxOf { it.length } }
+            pool.mapNotNull { item -> longestMatch(text, listOf(item.name.lowercase()) + aliases(item.id))?.let { item to it } }.maxByOrNull { it.second }?.first
         val hasConcreteType = part.type != GarmentType.AUTO && part.type != GarmentType.NONE
         val typedPool = if (hasConcreteType) categories.filter { type(it.id) == part.type } else categories
         val category = get(part.categoryId)
@@ -56,20 +55,36 @@ class CategoryCatalog(items: List<TaxonomyItem>) {
             GarmentType.SHOES -> "cat-shoes"; GarmentType.HAT -> "cat-hat"
             GarmentType.ACCESSORY -> "cat-accessory"; else -> "cat-unclassified"
         }
+        /** Length of the longest name found in [text]; Latin names must start a word, so "shirt" is not found in "sweatshirt" */
+        private fun longestMatch(text: String, names: List<String>): Int? = names.filter { name ->
+            name.isNotBlank() && generateSequence(text.indexOf(name)) { text.indexOf(name, it + 1) }.takeWhile { it >= 0 }
+                .any { it == 0 || name[0] !in 'a'..'z' || text[it - 1] !in 'a'..'z' }
+        }.maxOfOrNull { it.length }
+
+        /** Other names for the built-in categories; the Chinese ones only serve older data and Chinese queries */
         val aliases: Map<String, List<String>> = mapOf(
             "cat-headband" to listOf("发箍", "头箍", "headband", "hairband"),
-            "cat-hairclip" to listOf("发夹", "发卡", "hairclip", "barrette"),
-            "cat-hairtie" to listOf("发圈", "头绳", "发绳", "scrunchie"),
-            "cat-hair" to listOf("发饰", "头饰"),
+            "cat-hairclip" to listOf("发夹", "发卡", "hairclip", "hair clip", "barrette"),
+            "cat-hairtie" to listOf("发圈", "头绳", "发绳", "hair tie", "scrunchie"),
+            "cat-hair" to listOf("发饰", "头饰", "hair accessory"),
             "cat-socks" to listOf("袜", "sock", "stocking"),
             "cat-legwarmers" to listOf("腿套", "leg warmer"),
             "cat-necklace" to listOf("项链", "颈链", "necklace", "choker"),
             "cat-earrings" to listOf("耳环", "耳钉", "earring"),
-            "cat-bracelet" to listOf("手链", "手镯", "戒指", "bracelet"),
+            "cat-bracelet" to listOf("手链", "手镯", "戒指", "bracelet", "bangle", "wristwatch"),
             "cat-belt" to listOf("腰带", "belt"), "cat-scarf" to listOf("围巾", "scarf"),
-            "cat-bag" to listOf("手袋", "手提包", "背包", "挎包", "bag"),
-            "cat-knit" to listOf("针织", "毛衣", "开衫", "cardigan"),
-            "cat-shoes" to listOf("靴", "鞋", "boot", "shoe"),
-        )
+            "cat-bag" to listOf("手袋", "手提包", "背包", "挎包", "handbag", "backpack", "tote", "bag"),
+            "cat-knit" to listOf("针织", "毛衣", "开衫", "cardigan", "sweater", "knitwear", "pullover"),
+            "cat-top" to listOf("t-shirt", "tee", "tank top", "camisole", "polo", "t恤", "背心"),
+            "cat-shirt" to listOf("shirt", "blouse", "衬衣"),
+            "cat-hoodie" to listOf("hoodie", "sweatshirt"),
+            "cat-outer" to listOf("jacket", "coat", "blazer", "parka", "vest", "夹克", "大衣", "风衣"),
+            "cat-pants" to listOf("trousers", "pants", "jeans", "leggings"),
+            "cat-shorts" to listOf("shorts"),
+            "cat-skirt" to listOf("skirt"),
+            "cat-dress" to listOf("dress", "jumpsuit"),
+            "cat-hat" to listOf("hat", "cap", "beanie", "beret"),
+            "cat-shoes" to listOf("靴", "鞋", "boot", "shoe", "sneaker", "sandal", "loafer"),
+        ).let { named -> (named.keys + LegacyChinese.categoryIds).associateWith { id -> (named[id].orEmpty() + listOfNotNull(LegacyChinese.originalName(id))).distinct() } }
     }
 }

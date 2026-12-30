@@ -85,6 +85,28 @@ fun GarmentSummary.toFallbackDeckPieces(taxonomy: TaxonomySnapshot): List<Stylis
     }
 }
 
+/** Every wearable piece in the compact form the AI stylists read; ids are [WornGarment.key] */
+fun List<Garment>.toStylistItems(taxonomy: TaxonomySnapshot): List<ClosetStylistItem> = flatMap { g ->
+    TryOnResolver.resolveParts(g.tryOn, taxonomy.garmentTypesOf(g.categoryIds), g.tags).mapNotNull { part ->
+        if (g.imageFor(part) == null) return@mapNotNull null
+        val slot = part.type.slot.takeIf { it != TryOnSlot.NONE } ?: return@mapNotNull null
+        fun mergedTag(dim: TagDimension): List<String> = (part.tags[dim] + g.tags[dim]).distinct()
+        ClosetStylistItem(
+            id = WornGarment(g.id, part.type, part.id).key,
+            name = part.name.ifBlank { g.displayName },
+            slot = slot.name,
+            categories = taxonomy.names(listOfNotNull(part.categoryId).ifEmpty { g.categoryIds }),
+            colors = mergedTag(TagDimension.COLOR),
+            seasons = mergedTag(TagDimension.SEASON),
+            styles = (taxonomy.names(g.styleIds) + mergedTag(TagDimension.STYLE)).distinct(),
+            materials = mergedTag(TagDimension.MATERIAL),
+            occasions = mergedTag(TagDimension.OCCASION),
+            description = part.description.ifBlank { g.tags.description.ifBlank { g.notes } },
+            favorite = g.favorite,
+        )
+    }
+}
+
 data class AiStylistUiState(
     val wish: String = "",
     val generating: Boolean = false,
@@ -183,44 +205,14 @@ class OutfitStylistCoordinator @Inject constructor(
 
     suspend fun generate(
         wishOverride: String? = null,
-        languageTag: String = "zh-CN",
+        languageTag: String = "en",
     ) {
         if (_state.value.generating) return
         val effectiveWish = (wishOverride ?: _state.value.wish).trim()
         _state.update { it.copy(wish = effectiveWish, generating = true, error = null) }
 
         try {
-            val snap = taxonomy.current()
-            val allGarments = garments.getAll()
-            val stylistItems = allGarments.flatMap { g ->
-                val resolvedParts = TryOnResolver.resolveParts(
-                    spec = g.tryOn,
-                    categoryTypes = snap.garmentTypesOf(g.categoryIds),
-                    tags = g.tags,
-                )
-                resolvedParts.mapNotNull { part ->
-                    if (g.imageFor(part) == null) return@mapNotNull null
-                    val slot = part.type.slot.takeIf { it != TryOnSlot.NONE } ?: return@mapNotNull null
-                    val worn = WornGarment(g.id, part.type, part.id)
-                    val catIds = listOfNotNull(part.categoryId).ifEmpty { g.categoryIds }
-                    fun mergedTag(dim: TagDimension): List<String> =
-                        (part.tags[dim] + g.tags[dim]).distinct()
-
-                    ClosetStylistItem(
-                        id = worn.key,
-                        name = part.name.ifBlank { g.displayName },
-                        slot = slot.name,
-                        categories = snap.names(catIds),
-                        colors = mergedTag(TagDimension.COLOR),
-                        seasons = mergedTag(TagDimension.SEASON),
-                        styles = (snap.names(g.styleIds) + mergedTag(TagDimension.STYLE)).distinct(),
-                        materials = mergedTag(TagDimension.MATERIAL),
-                        occasions = mergedTag(TagDimension.OCCASION),
-                        description = part.description.ifBlank { g.tags.description.ifBlank { g.notes } },
-                        favorite = g.favorite,
-                    )
-                }
-            }
+            val stylistItems = garments.getAll().toStylistItems(taxonomy.current())
 
             if (stylistItems.size < 2) {
                 _state.update {
@@ -266,7 +258,7 @@ class OutfitStylistCoordinator @Inject constructor(
             _state.update { it.copy(generating = false) }
             throw ce
         } catch (ae: AiException) {
-            _state.update { it.copy(generating = false, error = ae.message ?: "AI 灵感生成失败") }
+            _state.update { it.copy(generating = false, error = ae.message ?: "Couldn't create outfit ideas") }
         } catch (e: Exception) {
             _state.update { it.copy(generating = false, error = e.message ?: e.javaClass.simpleName) }
         }

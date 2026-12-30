@@ -16,7 +16,7 @@ import javax.inject.Inject
 import javax.inject.Singleton
 
 /** 照片中没有检测到完整的人体 */
-class PoseNotFoundException : Exception("照片中没有识别到清晰的人物动作，请换一张能看到上半身和髋部的照片")
+class PoseNotFoundException : Exception("No clear pose found in the photo. Use one that shows the upper body and hips")
 
 /**
  * 从照片识别人体动作：ML Kit 姿态检测（精确模式，模型随应用打包，完全在本机离线运行，不需要 Google Play 服务），

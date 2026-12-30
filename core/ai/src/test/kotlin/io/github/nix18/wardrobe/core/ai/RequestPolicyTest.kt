@@ -115,8 +115,8 @@ class RequestPolicyTest {
         server.enqueue(MockResponse.Builder().code(200).body("""{"data":[{"b64_json":"$png"}]}""").build())
         val lines = mutableListOf<String>()
         ImageGenClient(config("log", retries = 1), http, AiLogger { lines += it }).generate(ImageGenRequest("p"))
-        val retry = lines.single { it.startsWith("第 1/1 次重试") }
-        assertTrue("（HTTP 500）：busy" in retry, retry)
+        val retry = lines.single { it.startsWith("Retry 1/1") }
+        assertTrue("HTTP 500" in retry && "busy" in retry, retry)
     }
 
     @Test
@@ -142,7 +142,7 @@ class RequestPolicyTest {
         server.enqueue(MockResponse.Builder().code(200).body("""{"data":[{"b64_json":"$png"}]}""").build())
         val e = assertFailsWith<AiException> { ImageGenClient(config("gw", retries = 2), http).generate(ImageGenRequest("p")) }
         assertEquals(AiException.Kind.SERVER_TIMEOUT, e.kind)
-        assertTrue("秒时服务端返回超时" in e.message.orEmpty(), e.message)
+        assertTrue("the server reported a timeout" in e.message.orEmpty(), e.message)
         assertEquals(1, server.requestCount)
     }
 
@@ -163,7 +163,7 @@ class RequestPolicyTest {
         server.enqueue(MockResponse.Builder().code(200).body("""{"data":[{"b64_json":"$png"}]}""").build())
         val e = assertFailsWith<AiException> { ImageGenClient(config("drop", retries = 0), http).generate(ImageGenRequest("p")) }
         assertEquals(AiException.Kind.NETWORK, e.kind)
-        assertTrue("秒时连接中断" in e.message.orEmpty(), e.message)
+        assertTrue("connection lost after" in e.message.orEmpty(), e.message)
         assertEquals(1, server.requestCount)
     }
 
@@ -174,7 +174,7 @@ class RequestPolicyTest {
         val unreachable = config("closed", retries = 0).copy(baseUrl = "http://127.0.0.1:$port/v1")
         val e = assertFailsWith<AiException> { ImageGenClient(unreachable, http).generate(ImageGenRequest("p")) }
         assertEquals(AiException.Kind.NETWORK, e.kind)
-        assertTrue("没有连上服务器" in e.message.orEmpty(), e.message)
+        assertTrue("couldn't reach the server" in e.message.orEmpty(), e.message)
     }
 
     @Test
@@ -184,9 +184,9 @@ class RequestPolicyTest {
             "failed to connect to /140.238.4.176 (port 8898) from /192.168.101.183 (port 49120) after 20000ms",
         ).toAiException(elapsedSeconds = 20, timeoutSeconds = 360)
         assertEquals(AiException.Kind.NETWORK, android.kind)
-        assertTrue(android.message.orEmpty().startsWith("20 秒内没有连上服务器"), android.message)
-        assertFalse("本机超时设置" in android.message.orEmpty())
-        assertTrue("与超时设置无关" in android.userMessage, android.userMessage)
+        assertTrue(android.message.orEmpty().startsWith("within 20s couldn't reach the server"), android.message)
+        assertFalse("limit on this device" in android.message.orEmpty())
+        assertTrue("not a timeout setting" in android.userMessage, android.userMessage)
 
         listOf(
             SocketTimeoutException("Connect timed out"),
@@ -198,7 +198,17 @@ class RequestPolicyTest {
         // 连上之后等响应超时才是本机超时
         val read = SocketTimeoutException("timeout").toAiException(elapsedSeconds = 360, timeoutSeconds = 360)
         assertEquals(AiException.Kind.TIMEOUT, read.kind)
-        assertTrue("已等待 360 秒（本机超时设置 360 秒）" in read.message.orEmpty(), read.message)
+        assertTrue("waited 360s (limit on this device 360s)" in read.message.orEmpty(), read.message)
+    }
+
+    @Test
+    fun anEmptyBalanceIsNotRetriedLikeARateLimit() {
+        val busy = AiException.fromHttp(429, """{"error":{"message":"Rate limit reached","code":"rate_limit_exceeded"}}""", "3")
+        val empty = AiException.fromHttp(429, """{"error":{"message":"You exceeded your current quota","code":"insufficient_quota"}}""", null)
+        val limit = AiException.fromHttp(400, """{"error":{"message":"Billing hard limit has been reached","code":"billing_hard_limit_reached"}}""", null)
+        val config = config("p")
+        assertEquals(listOf(false, true, true), listOf(busy, empty, limit).map { it.outOfCredit })
+        assertEquals(listOf(true, false, false), listOf(busy, empty, limit).map { RetryPolicy.shouldRetry(it, config) })
     }
 
     @Test
@@ -206,7 +216,7 @@ class RequestPolicyTest {
         // 499：中转（nginx、CLIProxyAPI 等）表示请求在出结果前被取消，与 504 一样调大本机超时无效
         val canceled = AiException.fromHttp(499, """{"error":{"message":"context canceled"}}""", null, elapsedSeconds = 35)
         assertEquals(AiException.Kind.SERVER_TIMEOUT, canceled.kind)
-        assertEquals("第 35 秒时服务端中断了请求：context canceled", canceled.message)
+        assertEquals("After 35 s, the server ended the request: context canceled", canceled.message)
         assertEquals(AiException.Kind.SERVER_TIMEOUT, AiException.fromHttp(408, "", null).kind)
         assertEquals(AiException.Kind.SERVER_TIMEOUT, AiException.fromHttp(524, "A timeout occurred", null).kind)
         assertEquals(AiException.Kind.SERVER_TIMEOUT, AiException.fromHttp(502, """{"error":{"message":"DEADLINE_EXCEEDED"}}""", null).kind)
@@ -214,7 +224,7 @@ class RequestPolicyTest {
         assertEquals(AiException.Kind.SERVER, AiException.fromHttp(500, "internal error", null).kind)
         assertEquals(AiException.Kind.SERVER, AiException.fromHttp(503, "overloaded", null).kind)
         val e = AiException.fromHttp(504, "Gateway Time-out", null, elapsedSeconds = 201)
-        assertEquals("第 201 秒时服务端返回超时：Gateway Time-out", e.message)
+        assertEquals("After 201 s, the server reported a timeout: Gateway Time-out", e.message)
     }
 
     @Test
