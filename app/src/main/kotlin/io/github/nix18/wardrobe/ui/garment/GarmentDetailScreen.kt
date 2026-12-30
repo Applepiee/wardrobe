@@ -20,6 +20,8 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
@@ -48,6 +50,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -65,7 +68,9 @@ import io.github.nix18.wardrobe.core.model.AnalysisStatus
 import io.github.nix18.wardrobe.core.model.ColorAdjust
 import io.github.nix18.wardrobe.core.model.Garment
 import io.github.nix18.wardrobe.core.model.GarmentImage
+import io.github.nix18.wardrobe.core.model.Outfit
 import io.github.nix18.wardrobe.core.model.TagDimension
+import io.github.nix18.wardrobe.data.ai.StylistDeckPiece
 import io.github.nix18.wardrobe.data.db.aspectOf
 import io.github.nix18.wardrobe.data.repo.TaxonomySnapshot
 import io.github.nix18.wardrobe.ui.components.ActionSheet
@@ -81,6 +86,7 @@ import io.github.nix18.wardrobe.ui.components.NoticeCard
 import io.github.nix18.wardrobe.ui.components.SheetAction
 import io.github.nix18.wardrobe.ui.components.SubPageTopBar
 import io.github.nix18.wardrobe.ui.components.TagPill
+import io.github.nix18.wardrobe.ui.components.atelier.OutfitDeckSheet
 import io.github.nix18.wardrobe.ui.components.atelier.atelierFrame
 import io.github.nix18.wardrobe.ui.components.feedAspectRatio
 import io.github.nix18.wardrobe.ui.components.formatDate
@@ -88,6 +94,7 @@ import io.github.nix18.wardrobe.ui.components.formatPrice
 import io.github.nix18.wardrobe.ui.components.localizedName
 import io.github.nix18.wardrobe.ui.components.localizedNames
 import io.github.nix18.wardrobe.ui.theme.extraColors
+import io.github.nix18.wardrobe.ui.tryon.HistoryTile
 
 /**
  * 衣物详情：顶部图片轮播，下方名称、描述与标签，再往下是品牌、尺码等信息；
@@ -99,6 +106,11 @@ fun GarmentDetailScreen(
     onEdit: (String) -> Unit,
     onTryOn: (String) -> Unit,
     onOpenBackup: () -> Unit = {},
+    onOpenOutfit: (String) -> Unit = {},
+    onOpenPiece: (garmentId: String, partId: String?) -> Unit = { _, _ -> },
+    onOpenAiSettings: () -> Unit = {},
+    /** The try-on with the pieces chosen in Style Me */
+    onOpenPreparedTryOn: () -> Unit = {},
     viewModel: GarmentDetailViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -122,6 +134,14 @@ fun GarmentDetailScreen(
     var confirmDelete by remember { mutableStateOf(false) }
     var menu by remember { mutableStateOf(false) }
     var coloring by rememberSaveable { mutableStateOf<String?>(null) }
+    val styling by viewModel.styling.collectAsStateWithLifecycle()
+    var choosePiece by remember { mutableStateOf(false) }
+    var showLooks by rememberSaveable { mutableStateOf(false) }
+    val languageTag = LocalConfiguration.current.locales[0]?.toLanguageTag().orEmpty().ifBlank { "en" }
+    val style = { piece: StylistDeckPiece ->
+        viewModel.style(piece, languageTag)
+        showLooks = true
+    }
     val context = LocalContext.current
     val garment = state.garment
 
@@ -158,6 +178,9 @@ fun GarmentDetailScreen(
                     onEdit = { onEdit(garment.id) },
                     onToggleFavorite = viewModel::toggleFavorite,
                     onTryOn = { onTryOn(garment.id) },
+                    onStyle = if (styling.pieces.isEmpty()) null else {
+                        { styling.pieces.singleOrNull()?.let(style) ?: run { choosePiece = true } }
+                    },
                 )
             }
         },
@@ -183,6 +206,8 @@ fun GarmentDetailScreen(
                 onRemoveThumbnail = viewModel::removeThumbnail,
                 onFixColors = { coloring = it.id },
                 onFit = viewModel::setFit,
+                outfits = styling.outfits,
+                onOpenOutfit = onOpenOutfit,
                 modifier = Modifier.padding(padding),
             )
         }
@@ -193,6 +218,40 @@ fun GarmentDetailScreen(
             photo = PhotoToColor(image.id, image.originalFile ?: image.fileName, image.adjust ?: ColorAdjust(), others = garment.images.size - 1),
             onApply = { adjust, others -> viewModel.recolor(image.id, adjust, others); coloring = null },
             onDismiss = { coloring = null },
+        )
+    }
+    if (choosePiece) {
+        ActionSheet(
+            onDismissRequest = { choosePiece = false },
+            title = stringResource(R.string.detail_style_which),
+            actions = styling.pieces.map { SheetAction(it.name, { style(it) }) },
+        )
+    }
+    if (showLooks) {
+        val pieces by viewModel.deckPieces.collectAsStateWithLifecycle(emptyList())
+        val stylistState by viewModel.stylistState.collectAsStateWithLifecycle()
+        OutfitDeckSheet(
+            pieces = pieces,
+            taxonomy = state.taxonomy,
+            aiConfigured = styling.aiConfigured,
+            stylistState = stylistState,
+            onStylistWishChange = viewModel::setStylistWish,
+            onGenerateAiOutfits = { viewModel.generateLooks(it, languageTag) },
+            onSelectProposal = viewModel::selectLook,
+            onToggleStylistGarment = viewModel::toggleLookPiece,
+            onSelectAllStylistGarments = viewModel::selectWholeLook,
+            onTogglePinGarment = viewModel::togglePinned,
+            onOpenAiSettings = { showLooks = false; onOpenAiSettings() },
+            onDismiss = { showLooks = false },
+            onOpenPiece = { id, partId ->
+                showLooks = false
+                if (id != garment?.id) onOpenPiece(id, partId)
+            },
+            onSendToTryOn = { items ->
+                showLooks = false
+                viewModel.prefillTryOn(items)
+                onOpenPreparedTryOn()
+            },
         )
     }
     val photoError by viewModel.photoError.collectAsStateWithLifecycle()
@@ -231,6 +290,8 @@ internal fun GarmentDetailContent(
     onRemoveThumbnail: () -> Unit = {},
     onFixColors: ((GarmentImage) -> Unit)? = null,
     onFit: ((String?) -> Unit)? = null,
+    outfits: List<Outfit> = emptyList(),
+    onOpenOutfit: (String) -> Unit = {},
 ) {
     Column(modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
         val focus = garment.tryOn.identifiedParts.firstOrNull { it.id == focusedPartId }
@@ -315,6 +376,17 @@ internal fun GarmentDetailContent(
                 Spacer(Modifier.height(8.dp))
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     FitPills(garment.tags[TagDimension.FIT].firstOrNull(), onFit)
+                }
+            }
+
+            if (outfits.isNotEmpty()) {
+                Spacer(Modifier.height(16.dp))
+                Text(stringResource(R.string.detail_outfits), style = MaterialTheme.typography.titleSmall)
+                Spacer(Modifier.height(4.dp))
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp), contentPadding = PaddingValues(bottom = 4.dp)) {
+                    itemsIndexed(outfits, key = { _, outfit -> outfit.id }) { index, outfit ->
+                        HistoryTile(outfit, onClick = { onOpenOutfit(outfit.id) }, modifier = Modifier.width(140.dp), colIdx = index % 2)
+                    }
                 }
             }
 
@@ -497,7 +569,7 @@ private fun MissingOriginalImageBanner(
     }
 }
 
-/** 底部操作栏：收藏（图标开关）、编辑（描边按钮）与“试穿这件”（主按钮） */
+/** 底部操作栏：收藏与编辑（图标）、“搭配这件”（描边按钮，不可穿戴的衣物没有）与“试穿这件”（主按钮） */
 @Composable
 internal fun DetailBottomBar(
     favorite: Boolean,
@@ -505,6 +577,7 @@ internal fun DetailBottomBar(
     onToggleFavorite: () -> Unit,
     onTryOn: () -> Unit,
     tryOnLabel: String? = null,
+    onStyle: (() -> Unit)? = null,
 ) {
     val extra = MaterialTheme.extraColors
     Surface(color = MaterialTheme.colorScheme.surface) {
@@ -533,27 +606,41 @@ internal fun DetailBottomBar(
                         )
                     }
                 }
-                Spacer(Modifier.width(6.dp))
-                OutlinedButton(
-                    onClick = onEdit,
-                    shape = CircleShape,
-                    border = BorderStroke(0.95.dp, extra.brand.copy(alpha = 0.42f)),
-                    modifier = Modifier.weight(1f).heightIn(min = 44.dp),
-                ) {
-                    AppIcon(R.drawable.ic_edit, null, size = 17.dp, tint = extra.brand)
-                    Spacer(Modifier.width(6.dp))
-                    Text(stringResource(R.string.detail_edit_info), color = extra.brand, maxLines = 1)
+                IconButton(onClick = onEdit) {
+                    Box(
+                        Modifier.size(38.dp).clip(CircleShape).background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f)),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        AppIcon(R.drawable.ic_edit, stringResource(R.string.detail_edit_info), tint = MaterialTheme.colorScheme.onSurfaceVariant, size = 18.dp)
+                    }
                 }
-                Spacer(Modifier.width(10.dp))
+                Spacer(Modifier.width(4.dp))
+                // Three actions and the heart have to fit on a narrow phone
+                val padding = PaddingValues(horizontal = 9.dp, vertical = 8.dp)
+                if (onStyle != null) {
+                    OutlinedButton(
+                        onClick = onStyle,
+                        shape = CircleShape,
+                        border = BorderStroke(0.95.dp, extra.brand.copy(alpha = 0.42f)),
+                        contentPadding = padding,
+                        modifier = Modifier.weight(1f).heightIn(min = 44.dp),
+                    ) {
+                        AppIcon(R.drawable.ic_sparkle, null, size = 17.dp, tint = extra.brand)
+                        Spacer(Modifier.width(6.dp))
+                        Text(stringResource(R.string.detail_style_this), color = extra.brand, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                    Spacer(Modifier.width(8.dp))
+                }
                 Button(
                     onClick = onTryOn,
                     shape = CircleShape,
                     colors = ButtonDefaults.buttonColors(containerColor = extra.brand),
+                    contentPadding = padding,
                     modifier = Modifier.weight(1f).heightIn(min = 44.dp),
                 ) {
                     AppIcon(R.drawable.ic_camellia_blossom, null, size = 17.dp)
                     Spacer(Modifier.width(6.dp))
-                    Text(tryOnLabel ?: stringResource(R.string.detail_try_on_this), fontWeight = FontWeight.SemiBold, maxLines = 1)
+                    Text(tryOnLabel ?: stringResource(R.string.detail_try_on_this), fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
         }

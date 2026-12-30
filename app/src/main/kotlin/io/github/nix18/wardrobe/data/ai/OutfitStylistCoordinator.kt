@@ -226,19 +226,42 @@ class OutfitStylistCoordinator @Inject constructor(
         _state.update { it.copy(error = null) }
     }
 
+    /** The round that may still change the state */
+    @Volatile private var round: Any? = null
+
+    /**
+     * Looks around one piece, in a new list and without the last wish. When the open looks were already made around it
+     * they simply stay: asking again would only cost money.
+     */
+    suspend fun styleAround(pieceKey: String, languageTag: String = "en") {
+        val now = _state.value
+        val madeForIt = now.generating || now.proposals.isNotEmpty() && now.proposals.all { pieceKey in it.garmentIds }
+        if (now.pinnedIds == setOf(pieceKey) && madeForIt) return
+        _state.value = AiStylistUiState(pinnedIds = setOf(pieceKey))
+        // Looks from before are better than none for a piece that was just chosen
+        generate(languageTag = languageTag, repeatsAllowed = true)
+    }
+
     suspend fun generate(
         wishOverride: String? = null,
         languageTag: String = "en",
+        repeatsAllowed: Boolean = false,
     ) {
         if (_state.value.generating) return
+        val mine = Any()
+        round = mine
+        // What an abandoned round finds is of no use anymore
+        fun update(change: (AiStylistUiState) -> AiStylistUiState) {
+            if (round === mine) _state.update(change)
+        }
         val effectiveWish = (wishOverride ?: _state.value.wish).trim()
-        _state.update { it.copy(wish = effectiveWish, generating = true, error = null) }
+        update { it.copy(wish = effectiveWish, generating = true, error = null) }
 
         try {
             val stylistItems = garments.getAll().toStylistItems(taxonomy.current())
 
             if (stylistItems.size < 2) {
-                _state.update {
+                update {
                     it.copy(
                         generating = false,
                         error = "EMPTY_WEARABLE",
@@ -256,13 +279,15 @@ class OutfitStylistCoordinator @Inject constructor(
                     pinnedIds = validPinIds,
                     languageTag = languageTag,
                     seen = seen,
+                    repeatsAllowed = repeatsAllowed,
                 )
             }
+            if (round !== mine) return
 
             if (proposals.isEmpty()) {
                 // Nothing new is left: say so, and let the next try start over
                 if (seen.isNotEmpty()) settings.saveSeenLooks(emptyList())
-                _state.update {
+                update {
                     it.copy(
                         generating = false,
                         error = if (seen.isEmpty()) "NO_PROPOSALS" else "ALL_SEEN",
@@ -272,14 +297,14 @@ class OutfitStylistCoordinator @Inject constructor(
             }
 
             settings.saveSeenLooks((seen + proposals.map { it.garmentIds }).takeLast(OutfitInspirationStylist.MAX_SEEN))
-            _state.update { it.withNewLooks(proposals, effectiveWish) }
+            update { it.withNewLooks(proposals, effectiveWish) }
         } catch (ce: CancellationException) {
-            _state.update { it.copy(generating = false) }
+            update { it.copy(generating = false) }
             throw ce
         } catch (ae: AiException) {
-            _state.update { it.copy(generating = false, error = ae.message ?: "Couldn't create outfit ideas") }
+            update { it.copy(generating = false, error = ae.message ?: "Couldn't create outfit ideas") }
         } catch (e: Exception) {
-            _state.update { it.copy(generating = false, error = e.message ?: e.javaClass.simpleName) }
+            update { it.copy(generating = false, error = e.message ?: e.javaClass.simpleName) }
         }
     }
 }

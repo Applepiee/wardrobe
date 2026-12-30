@@ -181,6 +181,13 @@ Return JSON with $LOOKS_PER_ROUND outfit proposals now.
         return fresh + proposals.filter { it !in fresh && it.garmentIds.toSet() !in seenLooks }
     }
 
+    /** Models sometimes forget a pinned piece. Keeps the looks with the most of them, and none without any. */
+    fun withPinned(proposals: List<AiOutfitProposal>, pinnedIds: Collection<String>): List<AiOutfitProposal> {
+        if (pinnedIds.isEmpty()) return proposals
+        val most = proposals.maxOfOrNull { look -> pinnedIds.count { it in look.garmentIds } } ?: 0
+        return if (most == 0) emptyList() else proposals.filter { look -> pinnedIds.count { it in look.garmentIds } == most }
+    }
+
     private val BASE_SLOTS = setOf("TOP", "BOTTOM", "DRESS")
 
     fun parseProposals(root: JsonObject, validIds: Set<String>): List<AiOutfitProposal> {

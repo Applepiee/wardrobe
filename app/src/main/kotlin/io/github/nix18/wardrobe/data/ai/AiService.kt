@@ -161,6 +161,7 @@ class AiService @Inject constructor(
         pinnedIds: List<String> = emptyList(),
         languageTag: String = "en",
         seen: List<List<String>> = emptyList(),
+        repeatsAllowed: Boolean = false,
     ): List<AiOutfitProposal> {
         val provider = providerFor(AiTask.PARSE_QUERY)
         log.log("Outfit ideas → ${provider.name} / ${provider.model}")
@@ -171,6 +172,7 @@ class AiService @Inject constructor(
             pinnedIds = pinnedIds,
             languageTag = languageTag,
             seen = seen,
+            repeatsAllowed = repeatsAllowed,
         )
     }
 

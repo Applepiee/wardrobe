@@ -15,7 +15,7 @@
     <string name="detail_analyzed_by">Recognition model</string>
     <string name="detail_more">More</string>
     <string name="detail_edit_info">Edit details</string>
-    <string name="detail_try_on_this">Try on this garment</string>
+    <string name="detail_try_on_this">Try on this</string>
     <string name="detail_added">Added %1$s</string>
     <string name="detail_ai_tagged">AI recognition</string>
     <string name="detail_category">Categories</string>

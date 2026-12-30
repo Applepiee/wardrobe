@@ -357,9 +357,21 @@ class ScreenshotTest {
         Scaffold(
             containerColor = MaterialTheme.colorScheme.surface,
             topBar = { SubPageTopBar("", onBack = {}) },
-            bottomBar = { DetailBottomBar(favorite = true, onEdit = {}, onToggleFavorite = {}, onTryOn = {}) },
+            bottomBar = { DetailBottomBar(favorite = true, onEdit = {}, onToggleFavorite = {}, onTryOn = {}, onStyle = {}) },
         ) { padding ->
             GarmentDetailContent(garment = sampleGarment(), taxonomy = taxonomy, modifier = Modifier.padding(padding))
+        }
+    }
+
+    @Test
+    @Config(qualifiers = "w360dp-h1300dp")
+    fun garmentOutfits() = shoot("garment-outfits", ThemeMode.DARK) {
+        Scaffold(
+            containerColor = MaterialTheme.colorScheme.surface,
+            topBar = { SubPageTopBar("", onBack = {}) },
+            bottomBar = { DetailBottomBar(favorite = false, onEdit = {}, onToggleFavorite = {}, onTryOn = {}, onStyle = {}) },
+        ) { padding ->
+            GarmentDetailContent(garment = sampleGarment(), taxonomy = taxonomy, modifier = Modifier.padding(padding), outfits = describedOutfits, onFit = {})
         }
     }
 

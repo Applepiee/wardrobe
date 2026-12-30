@@ -217,6 +217,13 @@ fun AppNavHost(
                     onEdit = { id -> navController.navigate(GarmentEditRoute(id = id)) },
                     onTryOn = { id -> openTryOn(TryOnRoute(garmentId = id, partId = partId)) },
                     onOpenBackup = { navController.navigate(SyncSettingsRoute) },
+                    onOpenOutfit = { id -> navController.navigate(OutfitDetailRoute(id)) },
+                    onOpenPiece = { id, part -> navController.navigate(GarmentDetailRoute(id, part)) },
+                    onOpenAiSettings = openAiSettings,
+                    // Opening the tab would bring this page back when it was opened from the try-on, so go back there instead
+                    onOpenPreparedTryOn = {
+                        if (!navController.popBackStack<TryOnRoute>(inclusive = false)) onNavigateTopLevel(TopLevelDestination.TRY_ON)
+                    },
                 )
             }
         }

@@ -7,6 +7,20 @@ import kotlin.test.assertTrue
 class ModelTest {
 
     @Test
+    fun anOutfitKnowsWhichPiecesAreInIt() {
+        fun worn(vararg items: WornGarment) = Outfit("o", "Look", garmentSelection = items.toList(), createdAt = 0, updatedAt = 0)
+        val shirtOfPhoto = worn(WornGarment("photo", GarmentType.TOP, "shirt"))
+        assertTrue(shirtOfPhoto.wears("photo"))
+        assertTrue(shirtOfPhoto.wears("photo", "shirt", GarmentType.TOP))
+        assertTrue(!shirtOfPhoto.wears("photo", "jeans", GarmentType.PANTS))
+        assertTrue(!shirtOfPhoto.wears("other"))
+        // Old outfits only know the kind of piece, or nothing but the item
+        assertTrue(worn(WornGarment("photo", GarmentType.TOP)).wears("photo", "shirt", GarmentType.TOP))
+        assertTrue(!worn(WornGarment("photo", GarmentType.TOP)).wears("photo", "jeans", GarmentType.PANTS))
+        assertTrue(worn(WornGarment("photo")).wears("photo", "jeans", GarmentType.PANTS))
+    }
+
+    @Test
     fun detectFamilyByModelName() {
         assertEquals(ModelFamily.GPT, ModelFamily.detect("gpt-5.4-mini"))
         assertEquals(ModelFamily.GPT, ModelFamily.detect("o4-mini"))

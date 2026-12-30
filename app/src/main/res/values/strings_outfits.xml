@@ -30,4 +30,8 @@
         <item quantity="one">1 outfit</item>
         <item quantity="other">%1$d outfits</item>
     </plurals>
+    <!-- On the page of an item -->
+    <string name="detail_style_this">Style this</string>
+    <string name="detail_style_which">Which piece should the looks be built around?</string>
+    <string name="detail_outfits">Outfits with this piece</string>
 </resources>

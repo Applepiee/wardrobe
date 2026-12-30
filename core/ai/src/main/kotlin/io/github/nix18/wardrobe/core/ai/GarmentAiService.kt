@@ -182,7 +182,7 @@ class GarmentAiService(
     /**
      * AI 穿搭灵感推荐：根据用户当前衣橱单品、场合/天气心愿以及必穿固定单品，推荐可直接勾选去 AI 试穿的搭配方案。
      * [seen] holds the looks of earlier rounds, the oldest first; they don't come back.
-     * Empty when the model only came up with looks the user already knows.
+     * Empty when the model only came up with looks the user already knows, unless [repeatsAllowed].
      */
     suspend fun recommendOutfits(
         config: AiProviderConfig,
@@ -191,6 +191,7 @@ class GarmentAiService(
         pinnedIds: List<String> = emptyList(),
         languageTag: String = "en",
         seen: List<List<String>> = emptyList(),
+        repeatsAllowed: Boolean = false,
     ): List<AiOutfitProposal> {
         if (items.isEmpty()) return emptyList()
         // In a new order each time: models favor what comes first
@@ -201,6 +202,7 @@ class GarmentAiService(
         val catalog = chosen.map { it.copy(id = alias.getValue(it.id)) }
         // A look with something that is gone or not in this list can't come back anyway
         val known = seen.takeLast(OutfitInspirationStylist.MAX_SEEN).mapNotNull { look -> look.mapNotNull(alias::get).takeIf { it.isNotEmpty() && it.size == look.size } }
+        val pinned = pinnedIds.mapNotNull(alias::get)
         val request = ChatRequest(
             system = OutfitInspirationStylist.buildSystemPrompt(languageTag),
             messages = listOf(
@@ -208,7 +210,7 @@ class GarmentAiService(
                     OutfitInspirationStylist.buildUserPrompt(
                         catalog = catalog,
                         wish = wish,
-                        pinnedIds = pinnedIds.mapNotNull(alias::get),
+                        pinnedIds = pinned,
                         seen = known,
                     ),
                 ),
@@ -217,7 +219,9 @@ class GarmentAiService(
         )
         val json = completeJson(config, request, AiFeature.OUTFIT_IDEAS)
         val slots = catalog.associate { it.id to it.slot }
-        return OutfitInspirationStylist.newLooks(OutfitInspirationStylist.parseProposals(json, realId.keys), known, slots::get)
+        val looks = OutfitInspirationStylist.withPinned(OutfitInspirationStylist.parseProposals(json, realId.keys), pinned)
+        return OutfitInspirationStylist.newLooks(looks, known, slots::get)
+            .ifEmpty { if (repeatsAllowed) looks else emptyList() }
             .map { look -> look.copy(garmentIds = look.garmentIds.map(realId::getValue)) }
     }
 

@@ -171,6 +171,11 @@ data class Outfit(
             garmentIds.flatMap { id -> garmentParts[id]?.map { WornGarment(id, it) } ?: listOf(WornGarment(id)) }
         }
 
+    /** Whether an item is in this outfit; for one piece of a photo with several, [partId] and its [type], which is all that old outfits know */
+    fun wears(garmentId: String, partId: String? = null, type: GarmentType? = null): Boolean = worn.any {
+        it.garmentId == garmentId && (partId == null || if (it.partId != null) it.partId == partId else it.type == null || it.type == type)
+    }
+
     fun image(view: TryOnView): String? = when (view) {
         TryOnView.FRONT -> frontImage
         TryOnView.SIDE -> sideImage

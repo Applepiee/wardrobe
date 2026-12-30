@@ -31,7 +31,7 @@
     <string name="background_retry_extract">Retry extraction</string>
     <string name="edit_outfit">Edit outfit</string>
     <string name="source_photo_number">Photo %1$d</string>
-    <string name="detail_try_on_outfit">Try on the whole outfit</string>
+    <string name="detail_try_on_outfit">Try on all</string>
     <string name="detail_outfit_summary">Outfit recognition summary</string>
     <string name="detail_garment_description">Garment description</string>
     <string name="part_source_photo">Garment source photo</string>

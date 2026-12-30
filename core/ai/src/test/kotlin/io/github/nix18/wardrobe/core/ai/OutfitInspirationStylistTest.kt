@@ -90,6 +90,16 @@ class OutfitInspirationStylistTest {
     }
 
     @Test
+    fun `looks without the pinned piece are left out`() {
+        fun look(vararg ids: String) = AiOutfitProposal("", "", "", ids.toList())
+        val looks = listOf(look("tee", "jeans"), look("shirt", "jeans", "boots"), look("shirt", "skirt"))
+        assertEquals(looks, OutfitInspirationStylist.withPinned(looks, emptyList()))
+        assertEquals(looks.drop(1), OutfitInspirationStylist.withPinned(looks, listOf("shirt")))
+        assertEquals(looks.subList(1, 2), OutfitInspirationStylist.withPinned(looks, listOf("shirt", "boots")))
+        assertEquals(emptyList(), OutfitInspirationStylist.withPinned(looks, listOf("hat")))
+    }
+
+    @Test
     fun `another top or bottom makes a look new and other shoes do not`() {
         fun look(vararg ids: String) = AiOutfitProposal("", "", "", ids.toList())
         val slots = mapOf("tee" to "TOP", "shirt" to "TOP", "jeans" to "BOTTOM", "skirt" to "BOTTOM", "dress" to "DRESS", "boots" to "SHOES", "coat" to "OUTER")
