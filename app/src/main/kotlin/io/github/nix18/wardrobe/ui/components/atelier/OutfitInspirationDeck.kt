@@ -24,6 +24,8 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -313,7 +315,7 @@ private fun DeckModeTabs(
 }
 
 @Composable
-private fun AiStylistDeckBody(
+internal fun AiStylistDeckBody(
     aiConfigured: Boolean,
     stylistState: AiStylistUiState,
     pieceByKey: Map<String, StylistDeckPiece>,
@@ -504,6 +506,7 @@ private fun AiStylistDeckBody(
             val errMsg = when (stylistState.error) {
                 "EMPTY_WEARABLE" -> stringResource(R.string.v2_stylist_err_few_items)
                 "NO_PROPOSALS" -> stringResource(R.string.v2_stylist_err_empty_result)
+                "ALL_SEEN" -> stringResource(R.string.stylist_all_seen)
                 else -> stylistState.error
             }
             Surface(
@@ -564,17 +567,13 @@ private fun AiStylistDeckBody(
             Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Row(
-                Modifier
-                    .weight(1f)
-                    .horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                stylistState.proposals.forEachIndexed { idx, p ->
-                    val tabTitle = stringResource(R.string.v2_stylist_look_tab, idx + 1) +
-                        if (p.title.isNotBlank()) " · ${p.title.take(8)}" else ""
+            // Opens at the first of the new looks
+            val tabs = rememberLazyListState(stylistState.activeIndex)
+            LaunchedEffect(stylistState.proposals) { tabs.animateScrollToItem(stylistState.activeIndex) }
+            LazyRow(state = tabs, horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.weight(1f)) {
+                items(stylistState.proposals.size) { idx ->
                     TagPill(
-                        text = tabTitle,
+                        text = stringResource(R.string.v2_stylist_look_tab, idx + 1),
                         selected = idx == stylistState.activeIndex,
                         onClick = { onSelectProposal(idx) },
                     )
@@ -582,7 +581,7 @@ private fun AiStylistDeckBody(
             }
             Spacer(Modifier.width(6.dp))
             TextButton(onClick = { onGenerate(null) }) {
-                AppIcon(R.drawable.ic_refresh, null, size = 15.dp)
+                AppIcon(R.drawable.ic_sparkle, null, size = 15.dp)
                 Spacer(Modifier.width(4.dp))
                 Text(stringResource(R.string.v2_stylist_regenerate_cta), fontSize = 12.sp)
             }
@@ -916,7 +915,7 @@ private fun CardFlipDeckBody(
                 tapeTop = false,
                 tapeBottom = false,
                 tapeExtra = false,
-                seed = 7,
+                seed = Random.nextInt(),
             ),
         )
     }

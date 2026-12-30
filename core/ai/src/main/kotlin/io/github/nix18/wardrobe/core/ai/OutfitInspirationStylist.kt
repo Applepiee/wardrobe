@@ -36,8 +36,13 @@ data class AiOutfitProposal(
 
 object OutfitInspirationStylist {
 
-    private const val MAX_CATALOG_ITEMS = 60
-    private const val MAX_OUTFITS = 3
+    /** Every item is one short line, so a whole wardrobe fits */
+    private const val MAX_CATALOG_ITEMS = 150
+    const val LOOKS_PER_ROUND = 6
+
+    /** Looks that are remembered so that they don't come back */
+    const val MAX_SEEN = 40
+    private const val ENOUGH_NEW_LOOKS = 3
     private const val MAX_ITEMS_PER_OUTFIT = 6
     private val CJK_RUN_REGEX = Regex("[\\p{IsHan}\\p{IsHiragana}\\p{IsKatakana}]{2,}")
 
@@ -55,6 +60,7 @@ object OutfitInspirationStylist {
         wish: String,
         pinnedIds: Set<String> = emptySet(),
         limit: Int = MAX_CATALOG_ITEMS,
+        seenCounts: Map<String, Int> = emptyMap(),
     ): List<ClosetStylistItem> {
         if (allItems.size <= limit) return allItems
         val wishTokens = extractWishTokens(wish)
@@ -75,6 +81,8 @@ object OutfitInspirationStylist {
                             wishTokens.count { hay.contains(it) }
                         }
                     }
+                    // The rest takes turns
+                    .thenBy { seenCounts[it.id] ?: 0 }
                     .thenByDescending { it.favorite },
             )
             .take(limit)
@@ -90,7 +98,7 @@ object OutfitInspirationStylist {
 
     fun buildSystemPrompt(languageTag: String): String = """
 You are a warm, tasteful personal wardrobe stylist.
-Your job is to curate 2 to 3 wearable, flattering outfit combinations strictly from the user's actual closet catalog.
+Your job is to curate $LOOKS_PER_ROUND wearable, flattering outfit combinations strictly from the user's actual closet catalog.
 
 Rules:
 1. ONLY use exact garment `id` values provided in the closet catalog. Never invent IDs or outside clothes.
@@ -99,9 +107,11 @@ Rules:
    - Order `garment_ids` from inner layer to outer layer (e.g. inner top -> shirt/cardigan -> coat, followed by bottoms, shoes, accessories) so virtual AI try-on layers them naturally.
    - Avoid putting two incompatible one-piece dresses in the same outfit.
 3. If `pinned_ids` are provided, EVERY proposed outfit should include those pinned pieces as the centerpiece and style harmoniously around them.
-4. Make the 2-3 outfits genuinely distinct in silhouette, color mood, or layering idea.
-5. Write `title`, `vibe`, and `reason` in ${languageOf(languageTag)}, with warm, encouraging fashion-journal phrasing.
-6. Output ONLY a valid JSON object matching this exact schema:
+4. Give $LOOKS_PER_ROUND genuinely different outfits: vary silhouette, color mood, formality and layering. Never use the same TOP + BOTTOM pair or the same DRESS twice, and use a piece that isn't pinned in at most 2 outfits. Only when the closet is too small for that, give fewer.
+5. Use the whole closet, not just the safest pieces. `seen=N` tells how often the user was already shown a piece: build most outfits around pieces without it.
+6. Never repeat an outfit from the "Already shown" list, and don't just swap its shoes, bag or accessories: at least the TOP, the BOTTOM or the DRESS must be different.
+7. Write `title`, `vibe`, and `reason` in ${languageOf(languageTag)}, with warm, encouraging fashion-journal phrasing.
+8. Output ONLY a valid JSON object matching this exact schema:
 {
   "outfits": [
     {
@@ -115,7 +125,7 @@ Rules:
 """.trimIndent()
 
     /** The closet as one compact line per item */
-    fun catalogLines(catalog: List<ClosetStylistItem>): String = catalog.joinToString("\n") { item ->
+    fun catalogLines(catalog: List<ClosetStylistItem>, seenCounts: Map<String, Int> = emptyMap()): String = catalog.joinToString("\n") { item ->
         val attrs = buildList {
             add("slot=${item.slot}")
             if (item.categories.isNotEmpty()) add("cat=${item.categories.joinToString("/")}")
@@ -125,6 +135,7 @@ Rules:
             if (item.materials.isNotEmpty()) add("mat=${item.materials.joinToString("/")}")
             if (item.occasions.isNotEmpty()) add("occ=${item.occasions.joinToString("/")}")
             if (item.favorite) add("fav=yes")
+            seenCounts[item.id]?.let { add("seen=$it") }
             if (item.description.isNotBlank()) add("desc=${item.description.take(48)}")
         }.joinToString(", ")
         "- id=\"${item.id}\" | name=\"${item.name.ifBlank { "Unnamed item" }}\" | $attrs"
@@ -134,23 +145,43 @@ Rules:
         catalog: List<ClosetStylistItem>,
         wish: String,
         pinnedIds: List<String>,
+        seen: List<List<String>> = emptyList(),
     ): String {
         val cleanWish = wish.trim().ifEmpty { "Everyday outfits that look good, with colors that work well together" }
-        val lines = catalogLines(catalog)
+        val lines = catalogLines(catalog, countOf(seen))
         val pinBlock = if (pinnedIds.isNotEmpty()) {
             "\nMust-include pinned garment IDs (pinned_ids): ${pinnedIds.joinToString(", ")}"
         } else {
             ""
         }
+        val seenBlock = if (seen.isEmpty()) "" else seen.joinToString("\n", prefix = "\n\nAlready shown:\n") { "- " + it.joinToString(" + ") }
         return """
 Styling wish / occasion: $cleanWish$pinBlock
 
 Closet catalog (${catalog.size} items):
-$lines
+$lines$seenBlock
 
-Return JSON with 2 to 3 outfit proposals now.
+Return JSON with $LOOKS_PER_ROUND outfit proposals now.
 """.trimIndent()
     }
+
+    /** How many of these looks each piece is in */
+    fun countOf(looks: List<List<String>>): Map<String, Int> = looks.flatMap { it.distinct() }.groupingBy { it }.eachCount()
+
+    /**
+     * Leaves out what the user has seen before. Another top, bottom or dress makes a look new. When a small closet
+     * doesn't have enough of those left, the same clothes with another coat, shoes or accessories count as well.
+     */
+    fun newLooks(proposals: List<AiOutfitProposal>, seen: List<List<String>>, slotOf: (String) -> String?): List<AiOutfitProposal> {
+        fun base(ids: List<String>): Set<String> = ids.filterTo(HashSet()) { slotOf(it) in BASE_SLOTS }.ifEmpty { ids.toSet() }
+        val seenBases = seen.mapTo(HashSet(), ::base)
+        val fresh = proposals.filter { base(it.garmentIds) !in seenBases }.distinctBy { base(it.garmentIds) }
+        if (fresh.size >= ENOUGH_NEW_LOOKS) return fresh
+        val seenLooks = seen.mapTo(HashSet()) { it.toSet() }
+        return fresh + proposals.filter { it !in fresh && it.garmentIds.toSet() !in seenLooks }
+    }
+
+    private val BASE_SLOTS = setOf("TOP", "BOTTOM", "DRESS")
 
     fun parseProposals(root: JsonObject, validIds: Set<String>): List<AiOutfitProposal> {
         val arr = (root["outfits"] ?: root["proposals"] ?: root["recommendations"] ?: root["looks"]) as? JsonArray
@@ -190,7 +221,7 @@ Return JSON with 2 to 3 outfit proposals now.
                 reason = reason.trim(),
                 garmentIds = filteredIds,
             )
-            if (proposals.size >= MAX_OUTFITS) break
+            if (proposals.size >= LOOKS_PER_ROUND) break
         }
         return proposals
     }

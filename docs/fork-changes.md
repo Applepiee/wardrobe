@@ -40,6 +40,10 @@ The animated cat companion and its speech bubbles are gone.
 
 After a try-on the text model gets a small version of the picture and the names, fabric, thickness, sleeve length and season of the pieces, and writes a title, a description, the occasions and the weather (`OutfitTagger`). This follows the setting for automatic recognition. Older outfits are described with one tap on **Describe**. On an outfit's page every occasion and weather is a button, so a wrong tag is one tap away from being right; a new description is only made on request.
 
+## Style Me
+
+Style Me gives up to 6 looks at a time instead of 3, and **More looks** adds others behind them. The app remembers the last 40 looks, also after a restart, tells the AI not to repeat them and which pieces were shown often, and filters out repeats itself: a look counts as new with another top, bottom or dress, or in a small closet with at least one other piece. The AI sees up to 150 items instead of 60, in a new order each time, under short ids that keep the request small.
+
 ## Suggest tab
 
 The AI reads the list of what you own (texts, no photos) and suggests 4 to 6 types of clothing to buy, each with the pieces it goes with. "Search shops" opens a Google Shopping search.

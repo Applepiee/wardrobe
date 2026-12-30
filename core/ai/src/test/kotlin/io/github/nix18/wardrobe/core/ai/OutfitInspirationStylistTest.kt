@@ -68,7 +68,7 @@ class OutfitInspirationStylistTest {
 
     @Test
     fun `prioritizes pinned and wish-matching garments when closet exceeds prompt limit`() {
-        val items = (1..75).map { idx ->
+        val items = (1..175).map { idx ->
             ClosetStylistItem(
                 id = "g$idx",
                 name = if (idx == 72) "温柔羊毛大衣" else "普通单品 $idx",
@@ -79,10 +79,27 @@ class OutfitInspirationStylistTest {
         val selected = OutfitInspirationStylist.selectCatalogForPrompt(
             allItems = items,
             wish = "看展穿的羊毛大衣",
-            pinnedIds = setOf("g75"),
+            pinnedIds = setOf("g175"),
+            // The first hundred were shown before, so the others get their turn
+            seenCounts = (1..100).associate { "g$it" to 1 },
         )
-        assertEquals(60, selected.size)
-        assertTrue(selected.any { it.id == "g75" })
+        assertEquals(150, selected.size)
+        assertTrue(selected.any { it.id == "g175" })
         assertTrue(selected.any { it.id == "g72" })
+        assertTrue((101..175).all { idx -> selected.any { it.id == "g$idx" } })
+    }
+
+    @Test
+    fun `another top or bottom makes a look new and other shoes do not`() {
+        fun look(vararg ids: String) = AiOutfitProposal("", "", "", ids.toList())
+        val slots = mapOf("tee" to "TOP", "shirt" to "TOP", "jeans" to "BOTTOM", "skirt" to "BOTTOM", "dress" to "DRESS", "boots" to "SHOES", "coat" to "OUTER")
+        val seen = listOf(listOf("tee", "jeans", "boots"))
+        val same = look("tee", "jeans", "coat")
+        val new = listOf(look("shirt", "jeans", "boots"), look("tee", "skirt"), look("dress", "boots"))
+        assertEquals(new, OutfitInspirationStylist.newLooks(listOf(same) + new + look("dress", "coat"), seen, slots::get))
+
+        // A small closet: another coat has to do, but never exactly the same look
+        assertEquals(listOf(new[0], same), OutfitInspirationStylist.newLooks(listOf(same, look("boots", "jeans", "tee"), new[0]), seen, slots::get))
+        assertEquals(emptyList(), OutfitInspirationStylist.newLooks(listOf(look("tee", "jeans", "boots")), seen, slots::get))
     }
 }

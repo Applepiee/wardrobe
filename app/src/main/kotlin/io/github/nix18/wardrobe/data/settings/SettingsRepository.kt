@@ -25,6 +25,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.builtins.MapSerializer
 import kotlinx.serialization.builtins.serializer
 import kotlinx.serialization.json.JsonElement
@@ -156,6 +157,7 @@ class SettingsRepository @Inject constructor(
 
         /** The last shopping suggestions, so they are still there after a restart */
         val SHOPPING = stringPreferencesKey("shopping_suggestions")
+        val SEEN_LOOKS = stringPreferencesKey("stylist_seen_looks")
         val UPDATE_CHECK_INTERVAL = stringPreferencesKey("update_check_interval")
         val LAST_UPDATE_CHECK_AT = longPreferencesKey("last_update_check_at")
         val SKIPPED_UPDATE_VERSION = stringPreferencesKey("skipped_update_version")
@@ -172,6 +174,8 @@ class SettingsRepository @Inject constructor(
     private val syncedBooleanKeys = listOf(Keys.DYNAMIC_COLOR, Keys.AUTO_ANALYZE, Keys.CHECK_DUP_ON_ADD, Keys.AUTO_CATALOG)
 
     private val stampsSerializer = MapSerializer(String.serializer(), Long.serializer())
+
+    private val looksSerializer = ListSerializer(ListSerializer(String.serializer()))
 
     private val taskMapSerializer = MapSerializer(String.serializer(), String.serializer())
 
@@ -298,6 +302,12 @@ class SettingsRepository @Inject constructor(
         store.data.first()[Keys.SHOPPING]?.let { raw -> runCatching { AppJson.decodeFromString(SavedShopping.serializer(), raw) }.getOrNull() }
 
     suspend fun saveShoppingResult(result: SavedShopping) = store.edit { it[Keys.SHOPPING] = AppJson.encodeToString(SavedShopping.serializer(), result) }
+
+    /** The looks Style Me showed lately, each as the keys of its pieces, the oldest first */
+    suspend fun seenLooks(): List<List<String>> =
+        store.data.first()[Keys.SEEN_LOOKS]?.let { raw -> runCatching { AppJson.decodeFromString(looksSerializer, raw) }.getOrNull() }.orEmpty()
+
+    suspend fun saveSeenLooks(looks: List<List<String>>) = store.edit { it[Keys.SEEN_LOOKS] = AppJson.encodeToString(looksSerializer, looks) }
 
     suspend fun setDedupe(settings: DedupeSettings) =
         editSynced { it[Keys.DEDUPE] = AppJson.encodeToString(DedupeSettings.serializer(), settings) }

@@ -20,7 +20,7 @@
     <string name="v2_stylist_wish_placeholder">e.g. 20°C afternoon tea, chic work…</string>
     <string name="v2_stylist_pinned_prefix">Centerpiece:</string>
     <string name="v2_stylist_generate_cta">Curate AI Outfits</string>
-    <string name="v2_stylist_regenerate_cta">Refresh</string>
+    <string name="v2_stylist_regenerate_cta">More looks</string>
     <string name="v2_stylist_loading">Matching colors &amp; textures from your closet…</string>
     <string name="v2_stylist_look_tab">Look %1$d</string>
     <string name="v2_stylist_pick_hint">Tap to toggle (%1$d/%2$d selected)</string>

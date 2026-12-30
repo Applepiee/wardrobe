@@ -49,6 +49,7 @@ import coil3.imageDecoderEnabled
 import coil3.request.allowHardware
 import io.github.nix18.wardrobe.R
 import io.github.nix18.wardrobe.core.ai.AiFeature
+import io.github.nix18.wardrobe.core.ai.AiOutfitProposal
 import io.github.nix18.wardrobe.core.ai.ShoppingSuggestion
 import io.github.nix18.wardrobe.core.domain.PhotoColors
 import io.github.nix18.wardrobe.core.model.AiProviderConfig
@@ -58,6 +59,7 @@ import io.github.nix18.wardrobe.core.model.Occasion
 import io.github.nix18.wardrobe.core.model.OutfitTags
 import io.github.nix18.wardrobe.core.model.Weather
 import io.github.nix18.wardrobe.core.model.WornGarment
+import io.github.nix18.wardrobe.data.ai.AiStylistUiState
 import io.github.nix18.wardrobe.data.ai.OutfitTaggerState
 import io.github.nix18.wardrobe.data.ai.ShoppingState
 import io.github.nix18.wardrobe.data.ai.StylistDeckPiece
@@ -67,6 +69,7 @@ import io.github.nix18.wardrobe.data.db.AiUsageTotal
 import io.github.nix18.wardrobe.data.repo.DraftImage
 import io.github.nix18.wardrobe.data.settings.AppSettings
 import io.github.nix18.wardrobe.data.tryon.StepState
+import io.github.nix18.wardrobe.ui.components.atelier.AiStylistDeckBody
 import io.github.nix18.wardrobe.ui.garment.CatalogThumbnail
 import io.github.nix18.wardrobe.ui.garment.CatalogThumbnailCard
 import io.github.nix18.wardrobe.ui.garment.PhotoColorPage
@@ -798,6 +801,26 @@ class ScreenshotTest {
 
     @Test
     fun shoppingEmpty() = shoot("shopping-empty", ThemeMode.LIGHT) { ShoppingPage(filled = false) }
+
+    @Test
+    fun styleMe() = shoot("style-me", ThemeMode.LIGHT) { StyleMe() }
+
+    @Test
+    fun styleMeAllSeen() = shoot("style-me-all-seen", ThemeMode.DARK) { StyleMe("ALL_SEEN") }
+
+    @Composable
+    private fun StyleMe(error: String? = null) {
+        val pieces = listOf("jeans" to TryOnSlot.BOTTOM, "shirt" to TryOnSlot.TOP, "sneaker" to TryOnSlot.SHOES)
+            .associate { (key, slot) -> key to StylistDeckPiece(key, WornGarment(key), key, null, example(key), "thumbs/$key.jpg", null, slot, emptyList()) }
+        val looks = List(12) { AiOutfitProposal("Easy city blues", "Fresh and calm", "The pale shirt lifts the dark denim, and the canvas shoes keep it relaxed.", listOf("shirt", "jeans", "sneaker")) }
+        Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).verticalScroll(rememberScrollState()).padding(16.dp)) {
+            AiStylistDeckBody(
+                aiConfigured = true, stylistState = AiStylistUiState(proposals = looks, activeIndex = 6, error = error), pieceByKey = pieces, taxonomy = taxonomy,
+                onWishChange = {}, onGenerate = {}, onSelectProposal = {}, onToggleGarment = {}, onSelectAllGarments = {}, onTogglePin = {},
+                onOpenAiSettings = {}, onSwitchToFlip = {}, onOpenPiece = { _, _ -> }, onSendToTryOn = {},
+            )
+        }
+    }
 
     @Composable
     private fun ShoppingPage(filled: Boolean) {

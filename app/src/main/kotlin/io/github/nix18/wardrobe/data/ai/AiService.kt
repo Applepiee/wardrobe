@@ -160,6 +160,7 @@ class AiService @Inject constructor(
         wish: String,
         pinnedIds: List<String> = emptyList(),
         languageTag: String = "en",
+        seen: List<List<String>> = emptyList(),
     ): List<AiOutfitProposal> {
         val provider = providerFor(AiTask.PARSE_QUERY)
         log.log("Outfit ideas → ${provider.name} / ${provider.model}")
@@ -169,6 +170,7 @@ class AiService @Inject constructor(
             wish = wish,
             pinnedIds = pinnedIds,
             languageTag = languageTag,
+            seen = seen,
         )
     }
 

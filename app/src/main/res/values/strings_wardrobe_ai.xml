@@ -76,4 +76,5 @@
     <string name="usage_feature_embedding">Search index</string>
     <string name="usage_feature_test">Connection test</string>
     <string name="usage_feature_other">Other</string>
+    <string name="stylist_all_seen">AI found no new looks for this. Try another occasion or unpin the centerpiece. Retry starts over with looks you’ve seen.</string>
 </resources>

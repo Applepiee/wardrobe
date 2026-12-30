@@ -4,6 +4,7 @@ import dagger.Lazy
 import io.github.nix18.wardrobe.core.ai.AiException
 import io.github.nix18.wardrobe.core.ai.AiOutfitProposal
 import io.github.nix18.wardrobe.core.ai.ClosetStylistItem
+import io.github.nix18.wardrobe.core.ai.OutfitInspirationStylist
 import io.github.nix18.wardrobe.core.domain.TryOnResolver
 import io.github.nix18.wardrobe.core.model.Garment
 import io.github.nix18.wardrobe.core.model.GarmentSummary
@@ -16,6 +17,7 @@ import io.github.nix18.wardrobe.core.model.WornGarment
 import io.github.nix18.wardrobe.data.repo.GarmentRepository
 import io.github.nix18.wardrobe.data.repo.TaxonomyRepository
 import io.github.nix18.wardrobe.data.repo.TaxonomySnapshot
+import io.github.nix18.wardrobe.data.settings.SettingsRepository
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
@@ -111,6 +113,8 @@ data class AiStylistUiState(
     val wish: String = "",
     val generating: Boolean = false,
     val proposals: List<AiOutfitProposal> = emptyList(),
+    /** The wish [proposals] were made for */
+    val proposalsWish: String = "",
     val activeIndex: Int = 0,
     /** 每套推荐方案中当前被用户勾选准备带去 AI 试穿的单品 key（[WornGarment.key]） */
     val checkedIdsByProposal: Map<Int, Set<String>> = emptyMap(),
@@ -118,6 +122,20 @@ data class AiStylistUiState(
     val pinnedIds: Set<String> = emptySet(),
     val error: String? = null,
 ) {
+    /** More looks for the same wish go behind the ones that are there, so none is lost; another wish starts a new list */
+    fun withNewLooks(looks: List<AiOutfitProposal>, wish: String): AiStylistUiState {
+        val before = if (wish == proposalsWish && proposals.size + looks.size <= MAX_LOOKS) proposals else emptyList()
+        return copy(
+            generating = false,
+            proposals = before + looks,
+            proposalsWish = wish,
+            activeIndex = before.size,
+            checkedIdsByProposal = checkedIdsByProposal.filterKeys { it < before.size } +
+                looks.mapIndexed { i, look -> before.size + i to look.garmentIds.toSet() },
+            error = null,
+        )
+    }
+
     val activeProposal: AiOutfitProposal?
         get() = proposals.getOrNull(activeIndex)
 
@@ -128,12 +146,16 @@ data class AiStylistUiState(
             val checked = checkedIdsByProposal[activeIndex] ?: proposal.garmentIds.toSet()
             return proposal.garmentIds.filter { it in checked }
         }
+
+    private companion object {
+        const val MAX_LOOKS = 30
+    }
 }
 
 /**
  * 跨「衣柜首页」与「AI 试穿页」共享的 AI 穿搭灵感师状态协调器：
  * 1. 按 [TryOnResolver.resolveParts] 逐件读取用户真实衣橱中的启用可试穿单品（保留多件照片中各单品的独立 [WornGarment.key]）；
- * 2. 调用用户配置的对话模型生成 2～3 套有穿搭理由的完整方案；
+ * 2. 调用用户配置的对话模型生成有穿搭理由的完整方案，并记住已经展示过的搭配，不再重复；
  * 3. 支持用户在任意方案内自由勾选/取消单件衣服，再按精确的 [WornGarment] 预填到 AI 试穿模特身上。
  */
 @Singleton
@@ -141,6 +163,7 @@ class OutfitStylistCoordinator @Inject constructor(
     private val aiService: Lazy<AiService>,
     private val garments: GarmentRepository,
     private val taxonomy: TaxonomyRepository,
+    private val settings: SettingsRepository,
 ) {
     private val _state = MutableStateFlow(AiStylistUiState())
     val state: StateFlow<AiStylistUiState> = _state.asStateFlow()
@@ -225,35 +248,31 @@ class OutfitStylistCoordinator @Inject constructor(
             }
 
             val validPinIds = _state.value.pinnedIds.filter { id -> stylistItems.any { it.id == id } }
+            val seen = settings.seenLooks()
             val proposals = withContext(Dispatchers.IO) {
                 aiService.get().recommendOutfits(
                     items = stylistItems,
                     wish = effectiveWish,
                     pinnedIds = validPinIds,
                     languageTag = languageTag,
+                    seen = seen,
                 )
             }
 
             if (proposals.isEmpty()) {
+                // Nothing new is left: say so, and let the next try start over
+                if (seen.isNotEmpty()) settings.saveSeenLooks(emptyList())
                 _state.update {
                     it.copy(
                         generating = false,
-                        error = "NO_PROPOSALS",
+                        error = if (seen.isEmpty()) "NO_PROPOSALS" else "ALL_SEEN",
                     )
                 }
                 return
             }
 
-            val initialChecked = proposals.mapIndexed { idx, p -> idx to p.garmentIds.toSet() }.toMap()
-            _state.update {
-                it.copy(
-                    generating = false,
-                    proposals = proposals,
-                    activeIndex = 0,
-                    checkedIdsByProposal = initialChecked,
-                    error = null,
-                )
-            }
+            settings.saveSeenLooks((seen + proposals.map { it.garmentIds }).takeLast(OutfitInspirationStylist.MAX_SEEN))
+            _state.update { it.withNewLooks(proposals, effectiveWish) }
         } catch (ce: CancellationException) {
             _state.update { it.copy(generating = false) }
             throw ce

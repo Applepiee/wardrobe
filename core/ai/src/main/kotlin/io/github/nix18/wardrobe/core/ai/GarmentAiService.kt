@@ -180,7 +180,9 @@ class GarmentAiService(
     }
 
     /**
-     * AI 穿搭灵感推荐：根据用户当前衣橱单品、场合/天气心愿以及必穿固定单品，推荐 2～3 套可直接勾选去 AI 试穿的搭配方案。
+     * AI 穿搭灵感推荐：根据用户当前衣橱单品、场合/天气心愿以及必穿固定单品，推荐可直接勾选去 AI 试穿的搭配方案。
+     * [seen] holds the looks of earlier rounds, the oldest first; they don't come back.
+     * Empty when the model only came up with looks the user already knows.
      */
     suspend fun recommendOutfits(
         config: AiProviderConfig,
@@ -188,11 +190,17 @@ class GarmentAiService(
         wish: String,
         pinnedIds: List<String> = emptyList(),
         languageTag: String = "en",
+        seen: List<List<String>> = emptyList(),
     ): List<AiOutfitProposal> {
         if (items.isEmpty()) return emptyList()
-        val pinnedSet = pinnedIds.toSet()
-        val catalog = OutfitInspirationStylist.selectCatalogForPrompt(items, wish, pinnedSet)
-        val validIds = catalog.map { it.id }.toSet()
+        // In a new order each time: models favor what comes first
+        val chosen = OutfitInspirationStylist.selectCatalogForPrompt(items, wish, pinnedIds.toSet(), seenCounts = OutfitInspirationStylist.countOf(seen)).shuffled()
+        // Real ids are up to 80 characters long. Short ones save most of the tokens, and the model can't mistype them.
+        val alias = chosen.withIndex().associate { (i, item) -> item.id to "g${i + 1}" }
+        val realId = alias.entries.associate { (id, short) -> short to id }
+        val catalog = chosen.map { it.copy(id = alias.getValue(it.id)) }
+        // A look with something that is gone or not in this list can't come back anyway
+        val known = seen.takeLast(OutfitInspirationStylist.MAX_SEEN).mapNotNull { look -> look.mapNotNull(alias::get).takeIf { it.isNotEmpty() && it.size == look.size } }
         val request = ChatRequest(
             system = OutfitInspirationStylist.buildSystemPrompt(languageTag),
             messages = listOf(
@@ -200,14 +208,17 @@ class GarmentAiService(
                     OutfitInspirationStylist.buildUserPrompt(
                         catalog = catalog,
                         wish = wish,
-                        pinnedIds = pinnedIds.filter { it in validIds },
+                        pinnedIds = pinnedIds.mapNotNull(alias::get),
+                        seen = known,
                     ),
                 ),
             ),
             jsonMode = true,
         )
         val json = completeJson(config, request, AiFeature.OUTFIT_IDEAS)
-        return OutfitInspirationStylist.parseProposals(json, validIds)
+        val slots = catalog.associate { it.id to it.slot }
+        return OutfitInspirationStylist.newLooks(OutfitInspirationStylist.parseProposals(json, realId.keys), known, slots::get)
+            .map { look -> look.copy(garmentIds = look.garmentIds.map(realId::getValue)) }
     }
 
     /** Types of clothing worth buying that go with what is in the closet; [avoid] lists earlier suggestions */
