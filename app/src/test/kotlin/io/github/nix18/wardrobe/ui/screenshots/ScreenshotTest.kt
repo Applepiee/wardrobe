@@ -83,6 +83,7 @@ import io.github.nix18.wardrobe.data.db.OutfitUpgrade
 import io.github.nix18.wardrobe.data.db.StoreItem
 import io.github.nix18.wardrobe.data.repo.DraftImage
 import io.github.nix18.wardrobe.data.settings.AppSettings
+import io.github.nix18.wardrobe.data.settings.OutfitSort
 import io.github.nix18.wardrobe.data.store.StoreStep
 import io.github.nix18.wardrobe.data.store.StoreWork
 import io.github.nix18.wardrobe.data.tryon.StepState
@@ -102,7 +103,11 @@ import io.github.nix18.wardrobe.ui.looks.EarlierLooks
 import io.github.nix18.wardrobe.ui.looks.LocalLookTools
 import io.github.nix18.wardrobe.ui.looks.LookTools
 import io.github.nix18.wardrobe.ui.outfits.CityPicker
+import io.github.nix18.wardrobe.ui.outfits.FilterOptions
+import io.github.nix18.wardrobe.ui.outfits.ForOccasion
+import io.github.nix18.wardrobe.ui.outfits.ForWeather
 import io.github.nix18.wardrobe.ui.outfits.OutfitFilter
+import io.github.nix18.wardrobe.ui.outfits.OutfitMark
 import io.github.nix18.wardrobe.ui.outfits.OutfitScoreCard
 import io.github.nix18.wardrobe.ui.outfits.OutfitsActions
 import io.github.nix18.wardrobe.ui.outfits.OutfitsContent
@@ -690,7 +695,7 @@ class ScreenshotTest {
     private val recolored = OutfitChanges(listOf(ChangedPiece("shirt", "shirt", "Light blue shirt", setOf(PieceChange.COLORS, PieceChange.FIT)), ChangedPiece("jeans", "jeans", "Dark jeans", setOf(PieceChange.PHOTO))))
 
     private fun yearRoundState(filter: OutfitFilter = OutfitFilter(), today: Today = winterDay) = OutfitsUiState(
-        false, yearRound, filter, hasChatProvider = true, ratings = mapOf(OutfitRating.idOf(listOf("y4")) to false).takeIf { filter.disliked }.orEmpty(), today = today,
+        false, yearRound, filter, hasChatProvider = true, ratings = mapOf(OutfitRating.idOf(listOf("y4")) to false).takeIf { OutfitMark.DISLIKED in filter.options }.orEmpty(), today = today,
         seasons = yearRoundSeasons, changes = mapOf("y1" to recolored), pictureCost = 0.062,
     )
 
@@ -701,7 +706,7 @@ class ScreenshotTest {
 
     @Test
     @Config(qualifiers = "+w360dp-h1200dp")
-    fun outfitsForToday() = shoot("outfits-for-today", ThemeMode.DARK) { OutfitsPage(yearRoundState(OutfitFilter(worn = WhenWorn.TODAY))) }
+    fun outfitsForToday() = shoot("outfits-for-today", ThemeMode.DARK) { OutfitsPage(yearRoundState(OutfitFilter(today = true))) }
 
     @Test
     fun outfitsRemakeFailed() = shoot("outfits-remake-failed", ThemeMode.LIGHT) {
@@ -709,10 +714,30 @@ class ScreenshotTest {
     }
 
     @Test
-    fun outfitsDisliked() = shoot("outfits-disliked", ThemeMode.LIGHT) { OutfitsPage(yearRoundState(OutfitFilter(disliked = true), Today(Season.WINTER))) }
+    fun outfitsDisliked() = shoot("outfits-disliked", ThemeMode.LIGHT) { OutfitsPage(yearRoundState(OutfitFilter(options = setOf(OutfitMark.DISLIKED)), Today(Season.WINTER))) }
 
     @Test
-    fun outfitsNoWeather() = shoot("outfits-no-weather", ThemeMode.LIGHT) { OutfitsPage(yearRoundState(OutfitFilter(worn = WhenWorn.MIXED), Today(Season.WINTER, winterDay.place, failed = true))) }
+    fun outfitsNoWeather() = shoot("outfits-no-weather", ThemeMode.LIGHT) { OutfitsPage(yearRoundState(today = Today(Season.WINTER, winterDay.place, failed = true))) }
+
+    /** Several filters, sorted by score, with the search open */
+    @Test
+    fun outfitsSorted() = shoot("outfits-sorted", ThemeMode.LIGHT) {
+        OutfitsPage(yearRoundState(OutfitFilter("w", options = setOf(WhenWorn.WINTER, WhenWorn.SUMMER, ForOccasion(Occasion.EVERYDAY), ForOccasion(Occasion.FORMAL), OutfitMark.GOOD))).copy(sort = OutfitSort.SCORE))
+    }
+
+    @Test
+    fun outfitFilters() = shoot("outfit-filters", ThemeMode.LIGHT) { FiltersPage(OutfitFilter(options = setOf(WhenWorn.WINTER, ForOccasion(Occasion.EVERYDAY)))) }
+
+    @Test
+    fun outfitFiltersDark() = shoot("outfit-filters-dark", ThemeMode.DARK) { FiltersPage(OutfitFilter()) }
+
+    @Composable
+    private fun FiltersPage(filter: OutfitFilter) {
+        Surface(color = MaterialTheme.colorScheme.surface) { Column {
+            SheetTitle("Filters") {}
+            FilterOptions(yearRoundState(filter).copy(ratings = mapOf(OutfitRating.idOf(listOf("y0")) to true, OutfitRating.idOf(listOf("y3")) to false)), OutfitsActions()) {}
+        } }
+    }
 
     @Test
     fun outfitChanged() = shoot("outfit-changed", ThemeMode.LIGHT) {
@@ -795,14 +820,14 @@ class ScreenshotTest {
     @Test
     fun outfitsFiltered() = shoot("outfits-filtered", ThemeMode.DARK) {
         OutfitsContent(
-            OutfitsUiState(false, describedOutfits, OutfitFilter(occasion = Occasion.WORK, weather = Weather.COLD), OutfitTaggerState(running = setOf("o3"))),
+            OutfitsUiState(false, describedOutfits, OutfitFilter(options = setOf(ForOccasion(Occasion.WORK), ForWeather(Weather.COLD))), tagger = OutfitTaggerState(running = setOf("o3"))),
             OutfitsActions(),
         )
     }
 
     @Test
     fun outfitsNoMatch() = shoot("outfits-none", ThemeMode.LIGHT) {
-        OutfitsContent(OutfitsUiState(false, describedOutfits, OutfitFilter("raincoat"), OutfitTaggerState(failed = mapOf("o3" to "No connection"))), OutfitsActions())
+        OutfitsContent(OutfitsUiState(false, describedOutfits, OutfitFilter("raincoat"), tagger = OutfitTaggerState(failed = mapOf("o3" to "No connection"))), OutfitsActions())
     }
 
     @Test

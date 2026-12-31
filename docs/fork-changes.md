@@ -36,11 +36,18 @@ The animated cat companion and its speech bubbles are gone.
 
 ## Outfits tab
 
-**Outfits** takes the place of Search in the bottom bar. It lists every outfit made in the try-on, with filters for the time of the year, the occasion (everyday, work, formal, date, party, sport, home, vacation) and the weather (hot, warm, cool, cold, rain) and a search through titles, descriptions, styles and pieces. Search for single items opens with the magnifying glass at the top of the wardrobe page.
+**Outfits** takes the place of Search in the bottom bar. It lists every outfit made in the try-on. One bar stays above the list:
+
+- **Filters** opens a sheet with everything there is to choose: the season, the occasion (everyday, work, formal, date, party, sport, home, vacation), the weather (hot, warm, cool, cold, rain), the rating, and what can be improved. Each option says how many outfits it leaves, and one that would leave none can't be tapped. Several of one kind add up (work or formal), different kinds narrow the list (work and winter). What was chosen is shown above the outfits, where a tap takes it away.
+- The order: this season first, newest, oldest, highest score, liked first or by name. It is remembered. Only "this season first" has titles for the seasons; every other order goes for all outfits at once.
+- **Today** shows what suits the season and the weather. It takes the place of a chosen season or weather.
+
+The magnifying glass at the top searches titles, descriptions, styles and pieces. While something is filtered or searched, the ideas for today and the weather make room for the results.
+Search for single items opens with the magnifying glass at the top of the wardrobe page.
 
 After a try-on the text model gets a small version of the picture and the names, fabric, thickness, sleeve length and season of the pieces, and writes a title, a description, the occasions and the weather (`OutfitTagger`). This follows the setting for automatic recognition. Older outfits are described with one tap on **Describe and rate**. On an outfit's page every occasion and weather is a button, so a wrong tag is one tap away from being right; a new description is only made on request.
 
-The same request rates the outfit from 0 to 100, says why, and names what would improve it. The AI is told what each range means (90 and more is rare, 60 to 74 is fine but plain), because without that nearly everything gets an 85. The person, the background and drawing mistakes don't count. The score is on the picture in every list, and **Score 75+** shows only the good ones, the best first. A service that can't read pictures gives no score. What would improve the outfit comes from your wardrobe first: up to 2 pieces you have, each with a button that makes the try-on image with it, and then up to 3 things to buy. For that the AI gets the name, category, colors and fabric of what you own (at most 250 pieces). It doesn't always look, so the app compares every tip with the wardrobe by kind, color and fabric (`OwnedClothes`), each time the page opens. A tip to buy something you have becomes a tip to wear it, also when you bought it later, and what the outfit already has isn't mentioned. On the Suggest tab, new ideas you own something of are left out, and earlier ones say so.
+The same request rates the outfit from 0 to 100, says why, and names what would improve it. The AI is told what each range means (90 and more is rare, 60 to 74 is fine but plain), because without that nearly everything gets an 85. The person, the background and drawing mistakes don't count. The score is on the picture in every list, and **Score 75+** in the filters shows only the good ones. A service that can't read pictures gives no score. What would improve the outfit comes from your wardrobe first: up to 2 pieces you have, each with a button that makes the try-on image with it, and then up to 3 things to buy. For that the AI gets the name, category, colors and fabric of what you own (at most 250 pieces). It doesn't always look, so the app compares every tip with the wardrobe by kind, color and fabric (`OwnedClothes`), each time the page opens. A tip to buy something you have becomes a tip to wear it, also when you bought it later, and what the outfit already has isn't mentioned. On the Suggest tab, new ideas you own something of are left out, and earlier ones say so.
 
 Outfits that were described before there were scores only get a score; their description and tags stay.
 
@@ -52,7 +59,7 @@ Outfits for the season it is now come first, then those for another time of the 
 
 The forecast comes from [Open-Meteo](https://open-meteo.com/), without an account or key (`WeatherRepository`). You type in a city once; the app doesn't ask for the position of the phone. Open-Meteo gets the name you search for and then the position of the city, rounded to about 10 km. Without a city or a connection the season is used alone. The forecast is asked for at most every 2 hours, when it is needed.
 
-An outfit with a thumbs down disappears from the list right away, with **Undo**, and is only shown with the filter **Disliked**.
+An outfit with a thumbs down disappears from the list right away, with **Undo**, and is only shown with **Disliked** in the filters.
 
 ### When clothes change
 

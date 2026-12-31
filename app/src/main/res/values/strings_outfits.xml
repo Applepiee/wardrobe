@@ -46,4 +46,28 @@
     <string name="score_bad">Doesn’t work</string>
     <string name="outfits_good">Score 75+</string>
     <string name="score_wear">Better with this from your wardrobe</string>
+    <!-- Filters and order -->
+    <string name="outfits_filters">Filters</string>
+    <string name="outfits_clear_filters">Clear all</string>
+    <string name="outfits_remove_filter">Remove filter</string>
+    <string name="outfits_rating">Rating</string>
+    <string name="outfits_state">Can be improved</string>
+    <string name="outfits_search_open">Search outfits</string>
+    <plurals name="outfits_show">
+        <item quantity="one">Show 1 outfit</item>
+        <item quantity="other">Show %1$d outfits</item>
+    </plurals>
+    <string name="outfits_sort">Sort by</string>
+    <string name="sort_season">This season first</string>
+    <string name="sort_season_short">Season</string>
+    <string name="sort_newest">Newest first</string>
+    <string name="sort_newest_short">Newest</string>
+    <string name="sort_oldest">Oldest first</string>
+    <string name="sort_oldest_short">Oldest</string>
+    <string name="sort_score">Highest score first</string>
+    <string name="sort_score_short">Top score</string>
+    <string name="sort_liked">Liked first</string>
+    <string name="sort_liked_short">Liked first</string>
+    <string name="sort_name">Name, A to Z</string>
+    <string name="sort_name_short">Name</string>
 </resources>

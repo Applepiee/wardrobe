@@ -46,6 +46,17 @@ private val Context.settingsStore: DataStore<Preferences> by preferencesDataStor
 enum class ThemeMode(val label: String) { SYSTEM("Follow system"), LIGHT("Light"), DARK("Dark") }
 
 /** 自动检查更新频率（本地设备偏好，不参与云同步） */
+/** The order of the Outfits tab */
+enum class OutfitSort {
+    /** This season first, and the newest first within it */
+    SEASON,
+    NEWEST,
+    OLDEST,
+    SCORE,
+    LIKED,
+    NAME,
+}
+
 enum class UpdateCheckInterval(val intervalMs: Long) {
     OFF(0L),
     HOURS_12(12L * 3_600_000L),
@@ -100,6 +111,8 @@ data class AppSettings(
     val imagePresets: Map<AiTask, ImagePreset> = emptyMap(),
     /** Whose clothes the AI suggests; null until the user says so */
     val clothesFor: BodyGender? = null,
+    /** Of this device, so it isn't synced */
+    val outfitSort: OutfitSort = OutfitSort.SEASON,
     /** 自动检查更新频率（关闭 / 12h / 24h / 3d / 7d）；与设备相关，不同步 */
     val updateCheckInterval: UpdateCheckInterval = UpdateCheckInterval.HOURS_24,
     /** 上次完成更新检查的时间戳（毫秒，0 表示尚未检查）；与设备相关，不同步 */
@@ -173,6 +186,7 @@ class SettingsRepository @Inject constructor(
         val CATALOG_OFFER_CLOSED = booleanPreferencesKey("catalog_offer_closed")
         val IMAGE_PRESETS = stringPreferencesKey("image_presets")
         val CLOTHES_FOR = stringPreferencesKey("clothes_for")
+        val OUTFIT_SORT = stringPreferencesKey("outfit_sort")
 
         /** The last shopping suggestions, so they are still there after a restart */
         val SHOPPING = stringPreferencesKey("shopping_suggestions")
@@ -234,6 +248,7 @@ class SettingsRepository @Inject constructor(
                 decode(taskMapSerializer, raw, emptyMap()).mapNotNull { (k, v) -> runCatching { AiTask.valueOf(k) to ImagePreset.valueOf(v) }.getOrNull() }.toMap()
             }.orEmpty(),
             clothesFor = p[Keys.CLOTHES_FOR]?.let { runCatching { BodyGender.valueOf(it) }.getOrNull() },
+            outfitSort = p[Keys.OUTFIT_SORT]?.let { runCatching { OutfitSort.valueOf(it) }.getOrNull() } ?: OutfitSort.SEASON,
             updateCheckInterval = p[Keys.UPDATE_CHECK_INTERVAL]
                 ?.let { runCatching { UpdateCheckInterval.valueOf(it) }.getOrNull() }
                 ?: UpdateCheckInterval.HOURS_24,
@@ -324,6 +339,10 @@ class SettingsRepository @Inject constructor(
     }
 
     suspend fun setClothesFor(gender: BodyGender) = editSynced { it[Keys.CLOTHES_FOR] = gender.name }
+
+    suspend fun setOutfitSort(sort: OutfitSort) {
+        store.edit { it[Keys.OUTFIT_SORT] = sort.name }
+    }
 
     suspend fun shoppingResult(): SavedShopping? =
         store.data.first()[Keys.SHOPPING]?.let { raw -> runCatching { AppJson.decodeFromString(SavedShopping.serializer(), raw) }.getOrNull() }

@@ -21,15 +21,7 @@ class OutfitFinderTest {
     private val unseen = outfit("unseen", null, "Grey hoodie")
     private val all = listOf(office, beach, unseen)
 
-    private fun ids(query: String = "", occasion: Occasion? = null, weather: Weather? = null) = OutfitFinder.find(all, query, occasion, weather).map { it.id }
-
-    @Test
-    fun occasionAndWeatherNarrowTheListTogether() {
-        assertEquals(listOf("office", "beach", "unseen"), ids())
-        assertEquals(listOf("office"), ids(occasion = Occasion.WORK))
-        assertEquals(listOf("beach"), ids(weather = Weather.HOT))
-        assertEquals(emptyList(), ids(occasion = Occasion.WORK, weather = Weather.HOT))
-    }
+    private fun ids(query: String) = OutfitFinder.find(all, query).map { it.id }
 
     @Test
     fun wordsAreLookedForEverywhere() {
@@ -37,7 +29,7 @@ class OutfitFinderTest {
         assertEquals(listOf("beach"), ids("SHIRT, linen"))
         assertEquals(listOf("office"), ids("minimalist cold"))
         assertEquals(listOf("unseen"), ids("hoodie"), "outfits nobody described yet are found by their pieces")
-        assertEquals(emptyList(), ids("shirt", occasion = Occasion.PARTY))
+        assertEquals(listOf("office", "beach", "unseen"), ids("  "))
     }
 
     @Test

@@ -28,10 +28,8 @@
     </plurals>
 
     <!-- Outfits that get better with something new -->
-    <string name="outfits_only">Show only</string>
     <string name="outfits_liked">Liked</string>
     <string name="outfits_better">Better version</string>
-    <string name="outfits_better_count">Better version (%1$d)</string>
     <string name="upgrade_title">Better with your new %1$s</string>
     <string name="upgrade_title_plain">Better with something new</string>
     <string name="upgrade_make">Make try-on image</string>
