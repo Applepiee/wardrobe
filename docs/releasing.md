@@ -1,5 +1,7 @@
 # 验证与发布
 
+> This guide is about the original app. Releases of this fork are described in the [README](../README.md#releases).
+
 ## 开发验证
 
 需要 JDK 21、Android SDK 37。提交前按影响范围运行测试；界面改动检查截图，生成逻辑改动还需用已配置的真实接口验证。

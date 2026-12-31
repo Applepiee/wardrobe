@@ -111,14 +111,16 @@ The core modules run their tests on the JVM. CI builds Debug and Preview APKs. B
 
 ### Releases
 
-The release application ID is `io.github.nix18.wardrobe`. Release builds use R8 and the release key. APKs include both v1 and v2 signatures for installer compatibility.
+The app looks for updates in the [releases of this fork](https://github.com/Applepiee/wardrobe/releases). A release is the Preview APK of a commit on `main`, with the tag `v0.2.<commit count>`:
 
-1. Set `RELEASE_KEYSTORE_BASE64` and `RELEASE_KEYSTORE_PASSWORD` in repository secrets. The default alias is `wardrobe`; set `RELEASE_KEY_ALIAS` to override it. Keep a separate copy of the signing key to update existing installs.
-2. CI builds, tests, and generates screenshots. To check R8 manually, run CI with `release_check`.
-3. Write `docs/releases/v1.2.3.md` and push the `v1.2.3` tag. The release workflow builds, verifies signatures, runs a smoke test, and attaches the R8 mapping.
-4. Publish the APK through the public [website repository](https://github.com/nix18/wardrobe-website) using its release command with `--source-repo`. See the [release guide in Chinese](docs/releasing.md).
+```sh
+git tag -a v0.2.136 -F notes.md
+git push origin v0.2.136
+```
 
-For a local release build, set `RELEASE_STORE_FILE` and `RELEASE_STORE_PASSWORD`, with optional `RELEASE_KEY_ALIAS` and `RELEASE_KEY_PASSWORD`, then run `./gradlew :app:assembleRelease -PappVersion=1.2.3`. Without release credentials the APK uses the debug key for local testing.
+The release workflow then runs the tests, builds the APK, checks its application ID, version, and signing key, and publishes it with the message of the tag as its notes. It needs no secrets, only Actions turned on in the repository. Started by hand on the Actions page, it does everything except publish.
+
+The original app is released differently, with its own application ID (`io.github.nix18.wardrobe`), R8, and a private key; see its [release guide in Chinese](docs/releasing.md). For a local build like that, set `RELEASE_STORE_FILE` and `RELEASE_STORE_PASSWORD`, with optional `RELEASE_KEY_ALIAS` and `RELEASE_KEY_PASSWORD`, then run `./gradlew :app:assembleRelease -PappVersion=1.2.3`. Without release credentials the APK uses the debug key for local testing.
 
 ### Google Drive
 

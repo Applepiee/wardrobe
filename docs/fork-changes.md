@@ -128,3 +128,5 @@ Prices are from 2026-12-30 (`AiPricing.kt`) and leave out the photos that are se
 The app looks for updates in the releases of this fork, [Applepiee/wardrobe](https://github.com/Applepiee/wardrobe/releases), and nowhere else (`UpdateSource`). Releases of the original app have another application id and are signed with another key, so they can't be installed over this one. It checks once a day; the interval can be changed or turned off under **App updates**, where **Check for updates** looks right away.
 
 A release has the tag `v` + version, such as `v0.2.135`, and the preview APK of that version as its file, with "wardrobe" in the name. Drafts and pre-releases are ignored. Before installing, the app compares the SHA-256 that GitHub reports, the application id and the signing key.
+
+Pushing such a tag is enough: the release workflow (`.github/workflows/release.yml`) builds the APK, tests and checks it, and publishes it with the message of the tag as its notes. It replaces the one of the original app, which needs a private key.
