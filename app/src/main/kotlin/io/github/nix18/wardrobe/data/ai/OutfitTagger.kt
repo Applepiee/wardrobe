@@ -36,6 +36,7 @@ class OutfitTagger @Inject constructor(
     private val garments: GarmentRepository,
     private val taxonomy: TaxonomyRepository,
     private val settings: SettingsRepository,
+    private val history: LookHistory,
 ) {
     private val _state = MutableStateFlow(OutfitTaggerState())
     val state: StateFlow<OutfitTaggerState> = _state.asStateFlow()
@@ -75,7 +76,11 @@ class OutfitTagger @Inject constructor(
         val before = outfits.get(id) ?: return
         val picture = before.frontImage ?: return
         val wardrobe = garments.getAll().toStylistItems(taxonomy.current())
-        val answer = ai.describeOutfit(picture, piecesOf(before, PieceFinder(wardrobe.map { it.id })), before.bodyProfileId, wardrobe)
+        val slots = wardrobe.associate { it.id to it.slot }
+        val (brief, look) = history.briefFor(before, slots::get) ?: (null to null)
+        val answer = ai.describeOutfit(picture, piecesOf(before, PieceFinder(slots.keys.toList())), before.bodyProfileId, wardrobe, brief)
+            // The stylist already said which socks go with this look
+            .let { if (look?.look?.socks.isNullOrBlank()) it else it.copy(socks = look.look.socks) }
         val old = before.tags.takeUnless { again }
         if (old != null && answer.score == null) error("The AI gave no score. Rating an outfit needs an AI service that can read pictures")
         val tags = old?.ratedLike(answer) ?: answer

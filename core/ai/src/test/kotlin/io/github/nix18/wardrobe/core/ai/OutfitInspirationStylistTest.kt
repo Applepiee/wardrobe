@@ -68,7 +68,7 @@ class OutfitInspirationStylistTest {
 
     @Test
     fun `prioritizes pinned and wish-matching garments when closet exceeds prompt limit`() {
-        val items = (1..175).map { idx ->
+        val items = (1..275).map { idx ->
             ClosetStylistItem(
                 id = "g$idx",
                 name = if (idx == 72) "温柔羊毛大衣" else "普通单品 $idx",
@@ -79,14 +79,14 @@ class OutfitInspirationStylistTest {
         val selected = OutfitInspirationStylist.selectCatalogForPrompt(
             allItems = items,
             wish = "看展穿的羊毛大衣",
-            pinnedIds = setOf("g175"),
+            pinnedIds = setOf("g275"),
             // The first hundred were shown before, so the others get their turn
             seenCounts = (1..100).associate { "g$it" to 1 },
         )
-        assertEquals(150, selected.size)
-        assertTrue(selected.any { it.id == "g175" })
+        assertEquals(250, selected.size)
+        assertTrue(selected.any { it.id == "g275" })
         assertTrue(selected.any { it.id == "g72" })
-        assertTrue((101..175).all { idx -> selected.any { it.id == "g$idx" } })
+        assertTrue((101..275).all { idx -> selected.any { it.id == "g$idx" } })
     }
 
     @Test
@@ -102,6 +102,31 @@ class OutfitInspirationStylistTest {
         val line = OutfitInspirationStylist.catalogLines(listOf(ClosetStylistItem("g1", "Shirt", "TOP", cut = listOf("loose", "cropped"))))
         assertTrue("cut=loose/cropped" in line)
         assertTrue("`tuck`" in OutfitInspirationStylist.buildSystemPrompt("en"))
+    }
+
+    @Test
+    fun `each look says which socks go with it`() {
+        fun socks(json: String) = OutfitInspirationStylist.parseProposals(
+            Json.parseToJsonElement("""{"outfits":[{"title":"A","garment_ids":["g1"]$json}]}""").jsonObject, setOf("g1"),
+        ).single().socks
+        assertEquals("dark navy, crew", socks(""","socks":"dark navy, crew""""))
+        assertEquals("Dark navy crew", socks(""","socks":"Dark navy crew socks.""""))
+        assertEquals("White, no-show", socks(""","socks":"White  socks, no-show""""))
+        assertEquals("none", socks(""","socks":"none""""))
+        assertEquals("", socks(""))
+        assertEquals("", socks(""","socks":null"""))
+        assertTrue("`socks`" in OutfitInspirationStylist.buildSystemPrompt("en"))
+    }
+
+    @Test
+    fun `the best belt and shoes may come back in every look`() {
+        val items = listOf(ClosetStylistItem("shirt", "Shirt", "TOP"), ClosetStylistItem("coat", "Coat", "OUTER"), ClosetStylistItem("boots", "Boots", "SHOES"), ClosetStylistItem("belt", "Belt", "ACCESSORY"))
+        val seen = listOf(listOf("shirt", "boots", "belt"), listOf("shirt", "coat", "boots", "belt"))
+        assertEquals(mapOf("shirt" to 2, "coat" to 1), OutfitInspirationStylist.seenCounts(items, seen))
+        val prompt = OutfitInspirationStylist.buildUserPrompt(items, "", emptyList(), seen)
+        assertEquals(2, Regex("seen=").findAll(prompt).count(), prompt)
+        // The one who makes the look and the one who rates it go by the same words
+        assertTrue(OutfitStandard.TEXT in OutfitInspirationStylist.buildSystemPrompt("en"))
     }
 
     @Test

@@ -64,7 +64,7 @@ class TasteTest : WithCloset() {
         var round = 0
         answerWith { closet, _ -> (round++ % 4 + 1).let { t -> (1..3).map { closet.look("Top $t", "Bottom $it") } } }
         var day = LocalDate.of(2026, 12, 30)
-        fun daily() = DailyOutfits(scope, ai, garments, taxonomy, settings, ratings).apply { today = { day } }
+        fun daily() = DailyOutfits(scope, ai, garments, taxonomy, settings, ratings, history).apply { today = { day } }
         val daily = daily()
         daily.open("en")
         val first = daily.state.await { it.looks.size == 3 && !it.generating }
@@ -97,6 +97,13 @@ class TasteTest : WithCloset() {
         day = LocalDate.of(2027, 1, 2)
         restarted.open("en")
         assertEquals(Occasion.EVERYDAY, restarted.state.await { prompts.size == 5 && it.looks.size == 3 && !it.generating }.occasion)
+
+        // The looks of the days before can still be looked up, and don't keep Style Me from suggesting them
+        val here = garments.getAll().map { it.id }.toSet()
+        val kept = history.looks.first().filter { earlier -> earlier.look.garmentIds.all { id -> here.any { id.startsWith(it) } } }
+        assertEquals(12, kept.size)
+        assertTrue(kept.all { it.daily } && kept.map { it.wish }.toSet() == setOf(Occasion.WORK.label, Occasion.EVERYDAY.label))
+        assertTrue(history.seen().none { look -> kept.any { it.look.garmentIds == look } })
 
         restarted.setOff(true, "en")
         restarted.state.await { it.off }

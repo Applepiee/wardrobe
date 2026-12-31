@@ -23,6 +23,7 @@ import io.github.nix18.wardrobe.data.ai.AiLogBuffer
 import io.github.nix18.wardrobe.data.ai.AiService
 import io.github.nix18.wardrobe.data.ai.AiUsageRepository
 import io.github.nix18.wardrobe.data.ai.CloseUpReader
+import io.github.nix18.wardrobe.data.ai.LookHistory
 import io.github.nix18.wardrobe.data.ai.OutfitTagger
 import io.github.nix18.wardrobe.data.ai.Wearer
 import io.github.nix18.wardrobe.data.background.BackgroundRepository
@@ -104,7 +105,7 @@ class ReferencePhotoTest {
     private val runner = ImageTaskRunner()
     private val closeUps = CloseUpReader(ai, garments)
     private val catalog = CatalogGenerator(scope, ai, images, garments, settings, runner, closeUps)
-    private val tagger = OutfitTagger(scope, ai, outfits, garments, taxonomy, settings)
+    private val tagger = OutfitTagger(scope, ai, outfits, garments, taxonomy, settings, LookHistory(settings))
     private val tryOns = TryOnGenerator(
         scope, ai, images, bodies, outfits, garments, StoreRepository(db.storeItemDao(), images), taxonomy,
         PoseRepository(db.poseTemplateDao(), images), BackgroundRepository(db.backgroundDao(), images), runner, closeUps, tagger,

@@ -4,7 +4,6 @@ import dagger.Lazy
 import io.github.nix18.wardrobe.core.ai.AiException
 import io.github.nix18.wardrobe.core.ai.AiOutfitProposal
 import io.github.nix18.wardrobe.core.ai.ClosetStylistItem
-import io.github.nix18.wardrobe.core.ai.OutfitInspirationStylist
 import io.github.nix18.wardrobe.core.domain.TryOnResolver
 import io.github.nix18.wardrobe.core.model.Garment
 import io.github.nix18.wardrobe.core.model.NormalizedRect
@@ -15,7 +14,6 @@ import io.github.nix18.wardrobe.data.repo.GarmentRepository
 import io.github.nix18.wardrobe.data.repo.OutfitRatingRepository
 import io.github.nix18.wardrobe.data.repo.TaxonomyRepository
 import io.github.nix18.wardrobe.data.repo.TaxonomySnapshot
-import io.github.nix18.wardrobe.data.settings.SettingsRepository
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
@@ -93,6 +91,8 @@ data class AiStylistUiState(
     val proposals: List<AiOutfitProposal> = emptyList(),
     /** The wish [proposals] were made for */
     val proposalsWish: String = "",
+    /** When the list of [proposals] was started, which tells it from others, also after a restart */
+    val list: Long = 0,
     val activeIndex: Int = 0,
     /** 每套推荐方案中当前被用户勾选准备带去 AI 试穿的单品 key（[WornGarment.key]） */
     val checkedIdsByProposal: Map<Int, Set<String>> = emptyMap(),
@@ -101,12 +101,13 @@ data class AiStylistUiState(
     val error: String? = null,
 ) {
     /** More looks for the same wish go behind the ones that are there, so none is lost; another wish starts a new list */
-    fun withNewLooks(looks: List<AiOutfitProposal>, wish: String): AiStylistUiState {
+    fun withNewLooks(looks: List<AiOutfitProposal>, wish: String, at: Long = 0): AiStylistUiState {
         val before = if (wish == proposalsWish && proposals.size + looks.size <= MAX_LOOKS) proposals else emptyList()
         return copy(
             generating = false,
             proposals = before + looks,
             proposalsWish = wish,
+            list = if (before.isEmpty()) at else list,
             activeIndex = before.size,
             checkedIdsByProposal = checkedIdsByProposal.filterKeys { it < before.size } +
                 looks.mapIndexed { i, look -> before.size + i to look.garmentIds.toSet() },
@@ -141,7 +142,7 @@ class OutfitStylistCoordinator @Inject constructor(
     private val aiService: Lazy<AiService>,
     private val garments: GarmentRepository,
     private val taxonomy: TaxonomyRepository,
-    private val settings: SettingsRepository,
+    private val history: LookHistory,
     private val ratings: OutfitRatingRepository,
 ) {
     private val _state = MutableStateFlow(AiStylistUiState())
@@ -205,6 +206,25 @@ class OutfitStylistCoordinator @Inject constructor(
         _state.update { it.copy(error = null) }
     }
 
+    /** Shows the looks that were open when the app was closed, unless something else was started already */
+    suspend fun restore() {
+        fun AiStylistUiState.untouched() = proposals.isEmpty() && !generating && wish.isBlank() && pinnedIds.isEmpty()
+        if (!_state.value.untouched()) return
+        val here = garments.getAll().toStylistItems(taxonomy.current()).mapTo(HashSet()) { it.id }
+        val last = history.lastList().filter { here.containsAll(it.pieces) }.ifEmpty { return }
+        val newest = last.maxOf { it.at }
+        _state.update { now ->
+            if (!now.untouched()) now else now.copy(
+                wish = last.last().wish,
+                proposals = last.map { it.look },
+                proposalsWish = last.last().wish,
+                list = last.last().list,
+                activeIndex = last.indexOfFirst { it.at == newest },
+                pinnedIds = last.last().pinned.filterTo(HashSet()) { it in here },
+            )
+        }
+    }
+
     /** The round that may still change the state */
     @Volatile private var round: Any? = null
 
@@ -213,6 +233,7 @@ class OutfitStylistCoordinator @Inject constructor(
      * they simply stay: asking again would only cost money.
      */
     suspend fun styleAround(pieceKey: String, languageTag: String = "en") {
+        restore()
         val now = _state.value
         val madeForIt = now.generating || now.proposals.isNotEmpty() && now.proposals.all { pieceKey in it.garmentIds }
         if (now.pinnedIds == setOf(pieceKey) && madeForIt) return
@@ -250,7 +271,7 @@ class OutfitStylistCoordinator @Inject constructor(
             }
 
             val validPinIds = _state.value.pinnedIds.filter { id -> stylistItems.any { it.id == id } }
-            val seen = settings.seenLooks()
+            val seen = history.seen()
             val proposals = withContext(Dispatchers.IO) {
                 aiService.get().recommendOutfits(
                     items = stylistItems,
@@ -266,7 +287,7 @@ class OutfitStylistCoordinator @Inject constructor(
 
             if (proposals.isEmpty()) {
                 // Nothing new is left: say so, and let the next try start over
-                if (seen.isNotEmpty()) settings.saveSeenLooks(emptyList())
+                if (seen.isNotEmpty()) history.allowAgain()
                 update {
                     it.copy(
                         generating = false,
@@ -276,8 +297,10 @@ class OutfitStylistCoordinator @Inject constructor(
                 return
             }
 
-            settings.saveSeenLooks((seen + proposals.map { it.garmentIds }).takeLast(OutfitInspirationStylist.MAX_SEEN))
-            update { it.withNewLooks(proposals, effectiveWish) }
+            val at = System.currentTimeMillis()
+            update { it.withNewLooks(proposals, effectiveWish, at) }
+            val list = _state.value.list
+            history.add(proposals.map { EarlierLook(it, effectiveWish, at, list, validPinIds) })
         } catch (ce: CancellationException) {
             update { it.copy(generating = false) }
             throw ce

@@ -12,6 +12,8 @@ data class OutfitTags(
     /** Keys of [Weather] */
     val weather: List<String> = emptyList(),
     val styles: List<String> = emptyList(),
+    /** Color and length of the socks to wear with it, without the word socks */
+    val socks: String = "",
     /** How good the outfit looks, from 0 to 100; null when nobody who can see pictures judged it */
     val score: Int? = null,
     /** Why it got that score */
@@ -34,8 +36,9 @@ data class OutfitTags(
     fun toggle(weather: Weather): OutfitTags =
         copy(weather = Weather.entries.filter { (it == weather) != fits(it) }.map { it.key })
 
-    /** The same description with the judgement of [other] */
-    fun ratedLike(other: OutfitTags): OutfitTags = copy(score = other.score, verdict = other.verdict, buys = other.buys)
+    /** The same description with the judgement of [other], and its socks when none were named yet */
+    fun ratedLike(other: OutfitTags): OutfitTags =
+        copy(score = other.score, verdict = other.verdict, buys = other.buys, socks = socks.ifBlank { other.socks })
 }
 
 /** Something that would improve one outfit: a piece the user has, or something to buy */

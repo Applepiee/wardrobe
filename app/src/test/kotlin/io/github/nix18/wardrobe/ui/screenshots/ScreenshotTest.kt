@@ -67,6 +67,7 @@ import io.github.nix18.wardrobe.core.model.Weather
 import io.github.nix18.wardrobe.core.model.WornGarment
 import io.github.nix18.wardrobe.data.ai.AiStylistUiState
 import io.github.nix18.wardrobe.data.ai.DailyState
+import io.github.nix18.wardrobe.data.ai.EarlierLook
 import io.github.nix18.wardrobe.data.ai.OutfitTaggerState
 import io.github.nix18.wardrobe.data.ai.OutfitTip
 import io.github.nix18.wardrobe.data.ai.ShoppingState
@@ -82,12 +83,15 @@ import io.github.nix18.wardrobe.data.store.StoreStep
 import io.github.nix18.wardrobe.data.store.StoreWork
 import io.github.nix18.wardrobe.data.tryon.StepState
 import io.github.nix18.wardrobe.ui.components.atelier.AiStylistDeckBody
+import io.github.nix18.wardrobe.ui.components.atelier.DeckModeTabs
+import io.github.nix18.wardrobe.ui.components.atelier.OutfitDeckMode
 import io.github.nix18.wardrobe.ui.garment.CatalogThumbnail
 import io.github.nix18.wardrobe.ui.garment.CatalogThumbnailCard
 import io.github.nix18.wardrobe.ui.garment.PhotoColorPage
 import io.github.nix18.wardrobe.ui.garment.PhotoStrip
 import io.github.nix18.wardrobe.ui.garment.Preview
 import io.github.nix18.wardrobe.ui.garment.photoActions
+import io.github.nix18.wardrobe.ui.looks.EarlierLooks
 import io.github.nix18.wardrobe.ui.looks.LocalLookTools
 import io.github.nix18.wardrobe.ui.looks.LookTools
 import io.github.nix18.wardrobe.ui.outfits.OutfitFilter
@@ -619,7 +623,7 @@ class ScreenshotTest {
     private val describedOutfits = listOf(
         outfit("o1", "thumbs/look1.jpg").copy(name = "Shirt + Jeans", tags = OutfitTags("Light blue shirt with dark jeans",
             "A light blue shirt worn open over a white tee with dark straight jeans and canvas shoes. Relaxed and tidy.",
-            listOf("everyday", "date"), listOf("warm", "cool"), listOf("casual", "minimalist"),
+            listOf("everyday", "date"), listOf("warm", "cool"), listOf("casual", "minimalist"), socks = "white, no-show",
             score = 82, verdict = "The blues work well together and the open shirt adds a layer. The worn canvas shoes make it a little less sharp than it could be.",
             buys = listOf(BuyTip("Brown suede belt", "Breaks up the blue and gives the waist a clear line.", "men's brown suede belt"),
                 BuyTip("White leather sneakers", "Cleaner than the canvas pair, so that it also works for dinner.", "men's white leather sneakers")))),
@@ -639,7 +643,7 @@ class ScreenshotTest {
         .associate { (key, slot) -> key to StylistDeckPiece(key, WornGarment(key), key, null, example(key), "thumbs/$key.jpg", null, slot, emptyList()) }
 
     private val todaysLooks = listOf(
-        AiOutfitProposal("Easy city blues", "Fresh and calm", "The pale shirt lifts the dark denim, and the canvas shoes keep it relaxed.", listOf("shirt", "jeans", "sneaker"), mapOf("shirt" to Tuck.HALF)),
+        AiOutfitProposal("Easy city blues", "Fresh and calm", "The pale shirt lifts the dark denim, and the canvas shoes keep it relaxed.", listOf("shirt", "jeans", "sneaker"), mapOf("shirt" to Tuck.HALF), "white, no-show"),
         AiOutfitProposal("Camel over white", "Warm and simple", "The coat adds structure to a plain tee.", listOf("tee", "coat", "jeans", "sneaker")),
     )
 
@@ -955,13 +959,34 @@ class ScreenshotTest {
     fun styleMe() = shoot("style-me", ThemeMode.LIGHT) { StyleMe() }
 
     @Test
+    fun styleMeEarlier() = shoot("style-me-earlier", ThemeMode.LIGHT) { EarlierLooksPage(filled = true) }
+
+    @Test
+    fun styleMeEarlierDark() = shoot("style-me-earlier-dark", ThemeMode.DARK) { EarlierLooksPage(filled = true) }
+
+    @Test
+    fun styleMeEarlierEmpty() = shoot("style-me-earlier-empty", ThemeMode.LIGHT) { EarlierLooksPage(filled = false) }
+
+    @Composable
+    private fun EarlierLooksPage(filled: Boolean) {
+        val looks = todaysLooks.mapIndexed { i, look -> EarlierLook(look, if (i == 0) "Gallery" else "Work", now - i * 86_400_000, daily = i == 1) } +
+            EarlierLook(AiOutfitProposal("", "", "", listOf("tee", "jeans")))
+        Surface(color = MaterialTheme.colorScheme.background) {
+            Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                DeckModeTabs(OutfitDeckMode.EARLIER, onSelect = {})
+                EarlierLooks(if (filled) looks else emptyList(), stylistPieces, onRemove = {})
+            }
+        }
+    }
+
+    @Test
     fun styleMeAllSeen() = shoot("style-me-all-seen", ThemeMode.DARK) { StyleMe("ALL_SEEN") }
 
     @Composable
     private fun StyleMe(error: String? = null) {
         val pieces = listOf("jeans" to TryOnSlot.BOTTOM, "shirt" to TryOnSlot.TOP, "sneaker" to TryOnSlot.SHOES)
             .associate { (key, slot) -> key to StylistDeckPiece(key, WornGarment(key), key, null, example(key), "thumbs/$key.jpg", null, slot, emptyList()) }
-        val looks = List(12) { AiOutfitProposal("Easy city blues", "Fresh and calm", "The pale shirt lifts the dark denim, and the canvas shoes keep it relaxed.", listOf("shirt", "jeans", "sneaker"), mapOf("shirt" to if (error == null) Tuck.IN else Tuck.HALF)) }
+        val looks = List(12) { AiOutfitProposal("Easy city blues", "Fresh and calm", "The pale shirt lifts the dark denim, and the canvas shoes keep it relaxed.", listOf("shirt", "jeans", "sneaker"), mapOf("shirt" to if (error == null) Tuck.IN else Tuck.HALF), "dark navy, crew") }
         Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).verticalScroll(rememberScrollState()).padding(16.dp)) {
             AiStylistDeckBody(
                 aiConfigured = true, stylistState = AiStylistUiState(proposals = looks, activeIndex = 6, error = error), pieceByKey = pieces, taxonomy = taxonomy,

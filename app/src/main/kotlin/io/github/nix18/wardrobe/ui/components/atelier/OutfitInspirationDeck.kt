@@ -71,6 +71,7 @@ import io.github.nix18.wardrobe.core.ai.Tuck
 import io.github.nix18.wardrobe.core.model.TryOnSlot
 import io.github.nix18.wardrobe.core.model.WornGarment
 import io.github.nix18.wardrobe.data.ai.AiStylistUiState
+import io.github.nix18.wardrobe.data.ai.EarlierLook
 import io.github.nix18.wardrobe.data.ai.StylistDeckPiece
 import io.github.nix18.wardrobe.data.repo.TaxonomySnapshot
 import io.github.nix18.wardrobe.ui.components.AppBottomSheet
@@ -79,9 +80,11 @@ import io.github.nix18.wardrobe.ui.components.AppTextField
 import io.github.nix18.wardrobe.ui.components.GarmentPartImage
 import io.github.nix18.wardrobe.ui.components.TagPill
 import io.github.nix18.wardrobe.ui.components.localizedNames
+import io.github.nix18.wardrobe.ui.looks.EarlierLooks
 import io.github.nix18.wardrobe.ui.looks.QueueButton
 import io.github.nix18.wardrobe.ui.looks.QueueRequest
 import io.github.nix18.wardrobe.ui.looks.RateButtons
+import io.github.nix18.wardrobe.ui.looks.SocksLine
 import io.github.nix18.wardrobe.ui.looks.labelRes
 import io.github.nix18.wardrobe.ui.looks.wearNote
 import io.github.nix18.wardrobe.ui.theme.extraColors
@@ -90,6 +93,7 @@ import kotlin.random.Random
 
 enum class OutfitDeckMode {
     AI_STYLIST,
+    EARLIER,
     CARD_FLIP,
 }
 
@@ -128,6 +132,8 @@ fun OutfitDeckSheet(
     onDismiss: () -> Unit,
     onOpenPiece: (garmentId: String, partId: String?) -> Unit,
     onSendToTryOn: (List<WornGarment>, wearNote: String) -> Unit,
+    earlier: List<EarlierLook> = emptyList(),
+    onRemoveEarlier: (EarlierLook) -> Unit = {},
 ) {
     val pieceByKey = remember(pieces) { pieces.associateBy { it.key } }
     var mode by rememberSaveable { mutableStateOf(OutfitDeckMode.AI_STYLIST) }
@@ -173,6 +179,7 @@ fun OutfitDeckSheet(
                         onOpenPiece = onOpenPiece,
                         onSendToTryOn = onSendToTryOn,
                     )
+                    OutfitDeckMode.EARLIER -> EarlierLooks(earlier, pieceByKey, onRemoveEarlier)
                     OutfitDeckMode.CARD_FLIP -> CardFlipDeckBody(
                         pieces = pieces,
                         onOpenPiece = onOpenPiece,
@@ -185,7 +192,7 @@ fun OutfitDeckSheet(
 }
 
 @Composable
-private fun DeckModeTabs(
+internal fun DeckModeTabs(
     mode: OutfitDeckMode,
     onSelect: (OutfitDeckMode) -> Unit,
 ) {
@@ -203,6 +210,7 @@ private fun DeckModeTabs(
         ) {
             val items = listOf(
                 OutfitDeckMode.AI_STYLIST to stringResource(R.string.v2_stylist_tab_ai),
+                OutfitDeckMode.EARLIER to stringResource(R.string.earlier_tab),
                 OutfitDeckMode.CARD_FLIP to stringResource(R.string.v2_stylist_tab_flip),
             )
             items.forEach { (itemMode, label) ->
@@ -623,6 +631,7 @@ internal fun AiStylistDeckBody(
                         )
                     }
                 }
+                SocksLine(activeProposal.socks)
             }
         }
 

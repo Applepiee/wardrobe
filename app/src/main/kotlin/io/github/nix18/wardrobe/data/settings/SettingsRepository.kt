@@ -1,5 +1,6 @@
 package io.github.nix18.wardrobe.data.settings
 
+import io.github.nix18.wardrobe.core.ai.AiOutfitProposal
 import io.github.nix18.wardrobe.core.ai.image.ImagePreset
 import io.github.nix18.wardrobe.core.ai.ShoppingSuggestion
 import android.content.Context
@@ -19,6 +20,8 @@ import io.github.nix18.wardrobe.core.model.BodyGender
 import io.github.nix18.wardrobe.core.model.Ids
 import io.github.nix18.wardrobe.core.model.SyncConfig
 import io.github.nix18.wardrobe.data.AppJson
+import io.github.nix18.wardrobe.data.ai.EarlierLook
+import io.github.nix18.wardrobe.data.ai.LookHistory
 import io.github.nix18.wardrobe.data.ai.SavedDaily
 import io.github.nix18.wardrobe.data.security.SecretCipher
 import kotlinx.coroutines.flow.Flow
@@ -173,6 +176,7 @@ class SettingsRepository @Inject constructor(
         /** The last shopping suggestions, so they are still there after a restart */
         val SHOPPING = stringPreferencesKey("shopping_suggestions")
         val SEEN_LOOKS = stringPreferencesKey("stylist_seen_looks")
+        val EARLIER_LOOKS = stringPreferencesKey("stylist_earlier_looks")
         val DAILY = stringPreferencesKey("daily_outfits")
         val UPGRADE_CHECK = stringPreferencesKey("outfit_upgrade_check")
         val UPDATE_CHECK_INTERVAL = stringPreferencesKey("update_check_interval")
@@ -193,6 +197,7 @@ class SettingsRepository @Inject constructor(
     private val stampsSerializer = MapSerializer(String.serializer(), Long.serializer())
 
     private val looksSerializer = ListSerializer(ListSerializer(String.serializer()))
+    private val earlierSerializer = ListSerializer(EarlierLook.serializer())
 
     private val taskMapSerializer = MapSerializer(String.serializer(), String.serializer())
 
@@ -323,11 +328,27 @@ class SettingsRepository @Inject constructor(
 
     suspend fun saveShoppingResult(result: SavedShopping) = store.edit { it[Keys.SHOPPING] = AppJson.encodeToString(SavedShopping.serializer(), result) }
 
-    /** The looks Style Me showed lately, each as the keys of its pieces, the oldest first */
-    suspend fun seenLooks(): List<List<String>> =
-        store.data.first()[Keys.SEEN_LOOKS]?.let { raw -> runCatching { AppJson.decodeFromString(looksSerializer, raw) }.getOrNull() }.orEmpty()
+    /** The looks the stylist came up with, the oldest first; see [LookHistory] */
+    val earlierLooks: Flow<List<EarlierLook>> = store.data.map { it[Keys.EARLIER_LOOKS] to it[Keys.SEEN_LOOKS] }.distinctUntilChanged()
+        .map { (looks, seen) -> looksIn(looks, seen) }
 
-    suspend fun saveSeenLooks(looks: List<List<String>>) = store.edit { it[Keys.SEEN_LOOKS] = AppJson.encodeToString(looksSerializer, looks) }
+    suspend fun editEarlierLooks(change: (List<EarlierLook>) -> List<EarlierLook>) = store.edit {
+        it[Keys.EARLIER_LOOKS] = AppJson.encodeToString(earlierSerializer, change(looksIn(it[Keys.EARLIER_LOOKS], it[Keys.SEEN_LOOKS])))
+        it.remove(Keys.SEEN_LOOKS)
+    }
+
+    /** For tests: what an older version left behind */
+    internal suspend fun pretendVersion132(looks: List<List<String>>) = store.edit {
+        it.remove(Keys.EARLIER_LOOKS)
+        it[Keys.SEEN_LOOKS] = AppJson.encodeToString(looksSerializer, looks)
+    }
+
+    /** Versions up to 0.2.132 only wrote down which pieces were in a look ([seen]) */
+    private fun looksIn(looks: String?, seen: String?): List<EarlierLook> = when {
+        looks != null -> decode(earlierSerializer, looks, emptyList())
+        seen != null -> decode(looksSerializer, seen, emptyList()).map { EarlierLook(AiOutfitProposal("", "", "", it)) }
+        else -> emptyList()
+    }
 
     suspend fun dailyOutfits(): SavedDaily =
         store.data.first()[Keys.DAILY]?.let { raw -> runCatching { AppJson.decodeFromString(SavedDaily.serializer(), raw) }.getOrNull() } ?: SavedDaily()

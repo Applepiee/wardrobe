@@ -114,6 +114,7 @@ import io.github.nix18.wardrobe.ui.looks.PieceRow
 import io.github.nix18.wardrobe.ui.looks.QueueButton
 import io.github.nix18.wardrobe.ui.looks.QueueRequest
 import io.github.nix18.wardrobe.ui.looks.RateButtons
+import io.github.nix18.wardrobe.ui.looks.SocksLine
 import io.github.nix18.wardrobe.ui.navigation.OutfitDetailRoute
 import io.github.nix18.wardrobe.ui.outfits.OutfitScoreCard
 import io.github.nix18.wardrobe.ui.shopping.shopSearchUrl
@@ -447,6 +448,7 @@ internal fun OutfitTagsCard(state: OutfitDetailUiState, onDescribe: () -> Unit, 
             color = if (tags?.description.isNullOrBlank()) muted else MaterialTheme.colorScheme.onSurface,
         )
         if (!tags?.styles.isNullOrEmpty()) Text(tags.styles.joinToString(" · "), style = MaterialTheme.typography.bodySmall, color = muted)
+        SocksLine(tags?.socks.orEmpty())
         if (outfit.frontImage != null) {
             OutlinedButton(onClick = onDescribe, enabled = !state.describing) {
                 if (state.describing) CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp) else AppIcon(R.drawable.ic_sparkle, null, size = 16.dp)

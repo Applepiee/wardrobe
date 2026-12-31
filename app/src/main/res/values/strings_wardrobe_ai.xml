@@ -76,7 +76,7 @@
     <string name="usage_feature_embedding">Search index</string>
     <string name="usage_feature_test">Connection test</string>
     <string name="usage_feature_other">Other</string>
-    <string name="stylist_all_seen">AI found no new looks for this. Try another occasion or unpin the centerpiece. Retry starts over with looks you’ve seen.</string>
+    <string name="stylist_all_seen">AI found no new looks for this. The ones you’ve seen are under Earlier looks. Try another occasion or unpin the centerpiece. Retry may show some of them again.</string>
     <!-- How a top is worn in a look; the notes go to the try-on, %1$s is the piece -->
     <string name="tuck_in">Tucked in</string>
     <string name="tuck_half">Front tuck</string>
@@ -92,4 +92,12 @@
     <string name="shopping_clear_title">Clear these ideas?</string>
     <string name="shopping_clear_message">They go off the list and won’t be suggested again.</string>
     <string name="shopping_have">You already have this: %1$s</string>
+    <string name="socks_label">Socks:</string>
+    <string name="socks_note">Socks: %1$s.</string>
+    <string name="earlier_tab">Earlier looks</string>
+    <string name="earlier_about">The looks the AI made for you lately. Style Me tries not to repeat these; remove one to let it come back.</string>
+    <string name="earlier_none">The looks that Style Me and For today make are kept here, so you can always find them again.</string>
+    <string name="earlier_undated">From before the last update</string>
+    <string name="earlier_more">Show more (%1$d)</string>
+    <string name="earlier_remove">Remove this look</string>
 </resources>

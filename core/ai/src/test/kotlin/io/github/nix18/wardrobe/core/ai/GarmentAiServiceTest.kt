@@ -139,6 +139,34 @@ class GarmentAiServiceTest {
     }
 
     @Test
+    fun describeOutfit_agreesWithTheStylistWhoMadeIt() = runTest {
+        val wardrobe = listOf(
+            ClosetStylistItem("shirt", "White shirt", "TOP"), ClosetStylistItem("jeans", "Jeans", "BOTTOM"), ClosetStylistItem("sneakers", "Sneakers", "SHOES"),
+            ClosetStylistItem("tee", "Tee", "TOP"), ClosetStylistItem("boots", "Boots", "SHOES"), ClosetStylistItem("watch", "Watch", "ACCESSORY"), ClosetStylistItem("belt", "Tan belt", "ACCESSORY"),
+        )
+        val pieces = listOf(OutfitPiece("White shirt", "shirt"), OutfitPiece("Jeans", "jeans"), OutfitPiece("Sneakers", "sneakers"))
+        // g1 Tee, g2 Boots, g3 Watch, g4 Tan belt; without a brief the belt is there as well
+        val answer = """{"title": "Shirt", "description": "A shirt.", "socks": "white, ankle socks", "score": 80,
+            "wear": [{"id": "g1", "replaces": 1, "score_with": 95}, {"id": "g2", "replaces": 3, "score_with": 84}, {"id": "g3", "replaces": 0, "score_with": 88}, {"id": "g2", "replaces": 3, "score_with": 90}],
+            "buy": [{"title": "Tan belt", "score_with": 90}, {"title": "Grey blazer", "score_with": 82}, {"title": "Leather bag", "score_with": 87}]}"""
+        fun ideas(tags: OutfitTags) = tags.buys.map { it.title }
+
+        // The user made it: another top is a fair tip, but a few points more are a matter of taste
+        server.enqueue(reply(answer))
+        val own = service().describeOutfit(config(), image, pieces, BodyGender.MALE, wardrobe)
+        assertEquals(listOf("Tee", "Watch", "Leather bag"), ideas(own))
+        assertEquals("white, ankle", own.socks)
+        server.takeRequest().body!!.utf8().let { assertTrue("A stylist put this outfit together" !in it && OutfitStandard.TEXT in it, it) }
+
+        // The stylist made it around the sneakers, and the user took the belt out
+        server.enqueue(reply(answer))
+        val brief = StylistBrief("Chic Work", "Crisp and calm.", chosen = setOf("sneakers"), leftOut = setOf("belt"))
+        assertEquals(listOf("Watch", "Leather bag"), ideas(service().describeOutfit(config(), image, pieces, BodyGender.MALE, wardrobe, brief)))
+        val sent = server.takeRequest().body!!.utf8()
+        assertTrue("for: Chic Work. The idea behind it: Crisp and calm." in sent && "around piece 3: never replace that" in sent && "Tan belt" !in sent, sent)
+    }
+
+    @Test
     fun describeOutfit_ratesWhatItSees() = runTest {
         fun answer(rating: String) = reply("""{"title": "Coat", "description": "A coat.", $rating}""")
         server.enqueue(answer(""""score": "82/100", "verdict": "Good\n colors.", "buy": [{"title": "Leather gloves", "search": "women's gloves"}, {"title": "Wool scarf"}, {"title": "Hat"}, {"title": "Boots"}]"""))

@@ -57,18 +57,20 @@ data class AiOutfitProposal(
     val garmentIds: List<String>,
     /** For each top how it is worn */
     val tuck: Map<String, Tuck> = emptyMap(),
+    /** Color and length of the socks to wear with it, without the word socks */
+    val socks: String = "",
 )
 
 object OutfitInspirationStylist {
 
     /** Every item is one short line, so a whole wardrobe fits */
-    private const val MAX_CATALOG_ITEMS = 150
+    internal const val MAX_CATALOG_ITEMS = 250
     const val LOOKS_PER_ROUND = 6
 
     /** Looks that are remembered so that they don't come back */
     const val MAX_SEEN = 40
     private const val ENOUGH_NEW_LOOKS = 3
-    private const val MAX_ITEMS_PER_OUTFIT = 6
+    private const val MAX_ITEMS_PER_OUTFIT = 7
     private val CJK_RUN_REGEX = Regex("[\\p{IsHan}\\p{IsHiragana}\\p{IsKatakana}]{2,}")
 
     internal fun extractWishTokens(wish: String): List<String> {
@@ -127,17 +129,19 @@ Your job is to curate $looks wearable, flattering outfit combinations strictly f
 
 Rules:
 1. ONLY use exact garment `id` values provided in the closet catalog. Never invent IDs or outside clothes.
-2. Each outfit MUST contain 2 to 5 pieces that form a coherent look:
-   - Either (TOP + BOTTOM) or (DRESS), optionally layered with OUTER (cardigan/blazer/coat), SHOES, HAT, or ACCESSORY/bag.
+2. Each outfit MUST contain 2 to 7 pieces that form a coherent, finished look:
+   - Either (TOP + BOTTOM) or (DRESS), layered with OUTER (cardigan/blazer/coat) where it helps, with SHOES whenever the closet has a pair that suits it, and with the HAT or ACCESSORY (belt, bag, scarf...) that finishes it. Leave out what adds nothing.
    - Order `garment_ids` from inner layer to outer layer (e.g. inner top -> shirt/cardigan -> coat, followed by bottoms, shoes, accessories) so virtual AI try-on layers them naturally.
    - Avoid putting two incompatible one-piece dresses in the same outfit.
 3. If `pinned_ids` are provided, EVERY proposed outfit should include those pinned pieces as the centerpiece and style harmoniously around them.
-4. Give $looks genuinely different outfits: vary silhouette, color mood, formality and layering. Never use the same TOP + BOTTOM pair or the same DRESS twice, and use a piece that isn't pinned in at most 2 outfits. Only when the closet is too small for that, give fewer.
-5. Use the whole closet, not just the safest pieces. `seen=N` tells how often the user was already shown a piece: build most outfits around pieces without it.
+4. Give $looks genuinely different outfits: vary silhouette, color mood, formality and layering. Never use the same TOP + BOTTOM pair or the same DRESS twice, and use a TOP, BOTTOM, DRESS or OUTER that isn't pinned in at most 2 outfits. Only when the closet is too small for that, give fewer. This doesn't count for SHOES, HAT and ACCESSORY: they finish a look, so take the best ones for each outfit, however often that is the same pair or belt.
+5. Use the whole closet, not just the safest pieces. `seen=N` tells how often the user was already shown a piece of clothing: build most outfits around pieces without it.
 6. Never repeat an outfit from the "Already shown" list, and don't just swap its shoes, bag or accessories: at least the TOP, the BOTTOM or the DRESS must be different.
 7. Say for EVERY piece with slot=TOP in `tuck` how it is worn at the waist: "in" (tucked in), "half" (only the front tucked in) or "out" (untucked). Decide per outfit from cut, length, fabric, the bottoms and the occasion: fine shirts and slim tops with high-waisted or tailored bottoms usually go in; cropped, boxy or chunky tops, sweatshirts and hoodies usually stay out. Two layered TOPs each get their own. Mention why in a few words in `reason`.
-8. Write `title`, `vibe`, and `reason` in ${languageOf(languageTag)}, with warm, encouraging fashion-journal phrasing.
-9. Output ONLY a valid JSON object matching this exact schema:
+8. Say for EVERY outfit in `socks` which socks to wear: the colour first, then the length (no-show, ankle, crew or knee-high), at most 5 words and without the word socks. Decide per outfit: close to the trousers or the shoes for a calm, longer leg line, or picking up a colour of the top when the look can take an accent; no-show when the ankles should look bare; "none" for open shoes. When the closet has socks that fit, put them in `garment_ids` and describe those.
+9. Check every outfit before you answer, as a critic who will judge a photo of it. A good outfit: ${OutfitStandard.TEXT}. Compare each piece with the others of its slot in the closet, and look for a belt, shoes or a layer that is missing. When something else from the closet makes the outfit clearly better, put it in now: the user has a picture made of your outfit and shouldn't hear afterwards that they already own something that suits it better.
+10. Write `title`, `vibe`, `reason` and `socks` in ${languageOf(languageTag)}, the first three with warm, encouraging fashion-journal phrasing.
+11. Output ONLY a valid JSON object matching this exact schema:
 {
   "outfits": [
     {
@@ -145,7 +149,8 @@ Rules:
       "vibe": "2-4 word color/style mood tag",
       "reason": "1-2 warm sentences explaining color harmony, proportions, and why this suits the occasion",
       "garment_ids": ["id1", "id2", "id3"],
-      "tuck": {"id1": "in"}
+      "tuck": {"id1": "in"},
+      "socks": "colour, length"
     }
   ]
 }
@@ -179,7 +184,7 @@ Rules:
         wearer: BodyGender = BodyGender.NEUTRAL,
     ): String {
         val cleanWish = wish.trim().ifEmpty { "Everyday outfits that look good, with colors that work well together" }
-        val lines = catalogLines(catalog, countOf(seen))
+        val lines = catalogLines(catalog, seenCounts(catalog, seen))
         val pinBlock = if (pinnedIds.isNotEmpty()) {
             "\nMust-include pinned garment IDs (pinned_ids): ${pinnedIds.joinToString(", ")}"
         } else {
@@ -197,15 +202,22 @@ Return JSON with $looks outfit proposals now.
 """.trimIndent()
     }
 
-    /** How many of these looks each piece is in */
-    fun countOf(looks: List<List<String>>): Map<String, Int> = looks.flatMap { it.distinct() }.groupingBy { it }.eachCount()
+    /** How many of the [seen] looks each piece of clothing is in. Shoes and accessories don't count: the stylist would avoid the ones that suit best. */
+    fun seenCounts(items: List<ClosetStylistItem>, seen: List<List<String>>): Map<String, Int> {
+        val clothes = items.filter { it.slot in BASE_SLOTS || it.slot == "OUTER" }.mapTo(HashSet()) { it.id }
+        return seen.flatMap { it.distinct() }.filter { it in clothes }.groupingBy { it }.eachCount()
+    }
+
+    /** The clothes that make a look what it is, without layers, shoes and accessories */
+    fun baseOf(ids: Collection<String>, slotOf: (String) -> String?): Set<String> =
+        ids.filterTo(HashSet()) { slotOf(it) in BASE_SLOTS }.ifEmpty { ids.toSet() }
 
     /**
      * Leaves out what the user has seen before. Another top, bottom or dress makes a look new. When a small closet
      * doesn't have enough of those left, the same clothes with another coat, shoes or accessories count as well.
      */
     fun newLooks(proposals: List<AiOutfitProposal>, seen: List<List<String>>, slotOf: (String) -> String?): List<AiOutfitProposal> {
-        fun base(ids: List<String>): Set<String> = ids.filterTo(HashSet()) { slotOf(it) in BASE_SLOTS }.ifEmpty { ids.toSet() }
+        fun base(ids: List<String>) = baseOf(ids, slotOf)
         val seenBases = seen.mapTo(HashSet(), ::base)
         val fresh = proposals.filter { base(it.garmentIds) !in seenBases }.distinctBy { base(it.garmentIds) }
         if (fresh.size >= ENOUGH_NEW_LOOKS) return fresh
@@ -226,7 +238,7 @@ Return JSON with $looks outfit proposals now.
         return if (most == 0) emptyList() else proposals.filter { look -> pinnedIds.count { it in look.garmentIds } == most }
     }
 
-    private val BASE_SLOTS = setOf("TOP", "BOTTOM", "DRESS")
+    internal val BASE_SLOTS = setOf("TOP", "BOTTOM", "DRESS")
 
     fun parseProposals(root: JsonObject, validIds: Set<String>, looks: Int = LOOKS_PER_ROUND): List<AiOutfitProposal> {
         val arr = (root["outfits"] ?: root["proposals"] ?: root["recommendations"] ?: root["looks"]) as? JsonArray
@@ -266,6 +278,7 @@ Return JSON with $looks outfit proposals now.
                 reason = reason.trim(),
                 garmentIds = filteredIds,
                 tuck = parseTuck(obj["tuck"]).filterKeys { it in idSet },
+                socks = socksIn(obj.str("socks")),
             )
             if (proposals.size >= looks) break
         }

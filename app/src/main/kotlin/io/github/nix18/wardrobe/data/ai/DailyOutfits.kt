@@ -60,6 +60,7 @@ class DailyOutfits @Inject constructor(
     private val taxonomy: TaxonomyRepository,
     private val settings: SettingsRepository,
     private val ratings: OutfitRatingRepository,
+    private val history: LookHistory,
 ) {
     internal var today: () -> LocalDate = LocalDate::now
 
@@ -139,6 +140,8 @@ class DailyOutfits @Inject constructor(
                 count = LOOKS,
             )
             if (looks.isEmpty()) error("The AI found no look for today. Try again")
+            val at = System.currentTimeMillis()
+            history.add(looks.map { EarlierLook(it, occasion.label, at, daily = true) })
             edit {
                 // It turned midnight in the meantime: these are not for today anymore
                 if (it.day != day.toString()) it else it.copy(

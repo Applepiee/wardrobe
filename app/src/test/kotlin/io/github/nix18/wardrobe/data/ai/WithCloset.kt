@@ -87,13 +87,14 @@ abstract class WithCloset {
     protected val runner = ImageTaskRunner()
     protected val closeUps = CloseUpReader(ai, garments)
     protected val catalog = CatalogGenerator(scope, ai, images, garments, settings, runner, closeUps)
-    protected val tagger = OutfitTagger(scope, ai, outfits, garments, taxonomy, settings)
+    protected val history = LookHistory(settings)
+    protected val tagger = OutfitTagger(scope, ai, outfits, garments, taxonomy, settings, history)
     protected val poses = PoseRepository(db.poseTemplateDao(), images)
     protected val backgrounds = BackgroundRepository(db.backgroundDao(), images)
     protected val tryOns = TryOnGenerator(scope, ai, images, bodies, outfits, garments, store, taxonomy, poses, backgrounds, runner, closeUps, tagger)
     protected val starter = TryOnStarter(tryOns, bodies, providers)
 
-    protected fun stylist() = OutfitStylistCoordinator({ ai }, garments, taxonomy, settings, ratings)
+    protected fun stylist() = OutfitStylistCoordinator({ ai }, garments, taxonomy, history, ratings)
 
     /** What the AI was asked, without the requests for a picture */
     protected val prompts = CopyOnWriteArrayList<String>()

@@ -22,6 +22,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconToggleButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -38,13 +39,17 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.nix18.wardrobe.R
 import io.github.nix18.wardrobe.core.ai.AiOutfitProposal
 import io.github.nix18.wardrobe.core.ai.Tuck
+import io.github.nix18.wardrobe.core.model.TryOnSlot
 import io.github.nix18.wardrobe.data.ai.StylistDeckPiece
 import io.github.nix18.wardrobe.data.repo.of
 import io.github.nix18.wardrobe.data.tryon.QueueProblem
@@ -175,8 +180,28 @@ private val Tuck.noteRes: Int
 
 /** How [pieces] of the look are worn, for the note of the try-on */
 @Composable
-internal fun AiOutfitProposal.wearNote(pieces: List<StylistDeckPiece>): String =
-    pieces.mapNotNull { piece -> tuck[piece.key]?.let { stringResource(it.noteRes, piece.name.take(40)) } }.joinToString(" ")
+internal fun AiOutfitProposal.wearNote(pieces: List<StylistDeckPiece>): String {
+    val tucks = pieces.mapNotNull { piece -> tuck[piece.key]?.let { stringResource(it.noteRes, piece.name.take(40)) } }
+    // Without shoes in the look the model keeps their own, with the socks that are in them. Socks from the wardrobe have their own photo.
+    val named = socks.isNotBlank() && pieces.any { it.slot == TryOnSlot.SHOES } && pieces.none { SOCKS.containsMatchIn(it.name) || "cat-socks" in it.categoryIds }
+    return (tucks + listOfNotNull(if (named) stringResource(R.string.socks_note, socks) else null)).joinToString(" ")
+}
+
+private val SOCKS = Regex("\\bsocks?\\b|stocking", RegexOption.IGNORE_CASE)
+
+/** Which socks to wear; nothing when the AI didn't say */
+@Composable
+internal fun SocksLine(socks: String, modifier: Modifier = Modifier) {
+    if (socks.isBlank()) return
+    Text(
+        buildAnnotatedString {
+            withStyle(SpanStyle(fontWeight = FontWeight.SemiBold)) { append(stringResource(R.string.socks_label)) }
+            append(" $socks")
+        },
+        modifier,
+        style = MaterialTheme.typography.bodySmall,
+    )
+}
 
 /** The clothes of a look next to each other; [tag] says something about a piece, such as that it is new */
 @Composable
@@ -227,6 +252,7 @@ internal fun LookCard(
     /** Set for a look with something from a store, which can't be opened in the wardrobe or on the try-on page */
     storeItemId: String? = null,
     onSee: (() -> Unit)? = null,
+    onRemove: (() -> Unit)? = null,
 ) {
     val tools = LocalLookTools.current
     val worn = pieces.map { it.worn }
@@ -248,8 +274,10 @@ internal fun LookCard(
                 }
                 // What the user thinks of clothes they don't own says little about the wardrobe
                 if (storeItemId == null) RateButtons(pieces.map { it.key }, occasion = occasion)
+                if (onRemove != null) IconButton(onRemove, Modifier.size(38.dp)) { AppIcon(R.drawable.ic_close, stringResource(R.string.earlier_remove), size = 16.dp) }
             }
             PieceRow(pieces, tag = { piece -> look.tuck[piece.key]?.let { stringResource(it.labelRes) } }, canOpen = { it.garmentId != storeItemId })
+            SocksLine(look.socks)
             if (look.reason.isNotBlank()) {
                 Text(look.reason, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 5, overflow = TextOverflow.Ellipsis)
             }

@@ -8,12 +8,14 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.lifecycle.SavedStateHandle
+import io.github.nix18.wardrobe.core.ai.AiOutfitProposal
 import io.github.nix18.wardrobe.core.model.Outfit
 import io.github.nix18.wardrobe.data.background.BackgroundGenerator
 import io.github.nix18.wardrobe.data.pose.PoseDetector
 import io.github.nix18.wardrobe.data.tryon.ModelImageGenerator
 import io.github.nix18.wardrobe.ui.looks.LooksHost
 import io.github.nix18.wardrobe.ui.looks.LooksViewModel
+import io.github.nix18.wardrobe.ui.looks.latestFirst
 import io.github.nix18.wardrobe.ui.tryon.TryOnRequests
 import io.github.nix18.wardrobe.ui.garment.GarmentDetailScreen
 import io.github.nix18.wardrobe.ui.garment.GarmentDetailViewModel
@@ -27,6 +29,7 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
@@ -80,6 +83,58 @@ class StyleMeTest : WithCloset() {
         reopened.generate()
         assertNull(reopened.state.value.error)
         assertEquals(10, reopened.state.value.proposals.size)
+    }
+
+    @Test
+    fun theLooksAreStillThereAfterARestart() = runBlocking {
+        fillCloset()
+        var round = 0
+        answerWith { closet, _ -> closet.entries.associate { it.value to it.key }.let { ids -> (round++).let { r -> (1..3).map { listOf(ids.getValue("Top ${r % 4 + 1}"), ids.getValue("Bottom $it")) } } } }
+        val stylist = stylist()
+        stylist.generate(wishOverride = "Chic Work")
+        val work = stylist.state.value.proposals
+        stylist.generate(wishOverride = "Weekend")
+        stylist.generate()
+        val open = stylist.state.value
+        assertEquals(6 to 3, open.proposals.size to open.activeIndex)
+
+        // The last list opens where it was, for free, and the one before it can be looked up
+        val reopened = stylist()
+        reopened.restore()
+        assertEquals(open, reopened.state.value.copy(checkedIdsByProposal = open.checkedIdsByProposal))
+        assertEquals(3, prompts.size)
+        suspend fun remembered() = history.looks.first().map { it.look }.filter { it in work + open.proposals }
+        assertEquals(work + open.proposals, remembered())
+        assertEquals("Chic Work", history.looks.first().first { it.look == work[0] }.wish)
+
+        // More of them go into the same list, and nothing that was started already is replaced
+        reopened.generate()
+        assertEquals(9, reopened.state.value.proposals.size)
+        assertEquals(1, history.lastList().map { it.list }.distinct().size)
+        assertEquals(9, history.lastList().size)
+        reopened.restore()
+        assertEquals(9, reopened.state.value.proposals.size)
+
+        // A look that is removed may come back; the others still don't
+        assertTrue(work[0].garmentIds in history.seen())
+        history.forget(history.looks.first().first { it.look == work[0] })
+        assertTrue(work[0].garmentIds !in history.seen() && work[1].garmentIds in history.seen())
+        // When there is nothing new left, they may all come back, and are still there to look up
+        history.allowAgain()
+        assertEquals(emptyList(), history.seen())
+        assertEquals(work.drop(1) + open.proposals, remembered())
+    }
+
+    @Test
+    fun theLooksOfTheVersionBeforeAreFoundAgain() = runBlocking {
+        fillCloset()
+        val old = listOf(listOf(pieceOf("Top 1"), pieceOf("Bottom 1")), listOf(pieceOf("Top 2"), pieceOf("Bottom 2")))
+        settings.pretendVersion132(old)
+        assertEquals(old, history.seen())
+        assertEquals(old, history.looks.first().map { it.look.garmentIds })
+        history.add(listOf(EarlierLook(AiOutfitProposal("New", "", "", listOf(pieceOf("Top 3"), pieceOf("Bottom 3"))), at = 5)))
+        assertEquals(listOf("New", "", ""), latestFirst(history.looks.first()).map { it.look.title })
+        assertEquals(old.reversed(), latestFirst(history.looks.first()).drop(1).map { it.look.garmentIds })
     }
 
     @Test
@@ -167,7 +222,7 @@ class StyleMeTest : WithCloset() {
         answerWith { closet, _ -> closet.entries.associate { it.value to it.key }.let { ids -> (1..3).map { listOf(ids.getValue("Top 3"), ids.getValue("Bottom $it")) } } }
         val coordinator = stylist()
         val page = GarmentDetailViewModel(SavedStateHandle(mapOf("id" to shirt.id)), garments, images, taxonomy, catalog, providers, outfits)
-        val looks = LooksViewModel(ratings, outfits, tryOns, starter, requests, coordinator, taxonomy, providers)
+        val looks = LooksViewModel(ratings, outfits, tryOns, starter, requests, coordinator, taxonomy, providers, history)
         compose.setContent {
             WardrobeTheme {
                 LooksHost(onOpenTryOn = { prepared = true }, onOpenOutfit = {}, onOpenPiece = { _, _ -> }, onOpenAiSettings = {}, viewModel = looks, withConsent = { it() }) {

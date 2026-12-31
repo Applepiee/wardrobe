@@ -5,6 +5,7 @@ import io.github.nix18.wardrobe.core.ai.OutfitInspirationStylist
 import io.github.nix18.wardrobe.core.ai.OutfitPiece
 import io.github.nix18.wardrobe.core.ai.RatedLook
 import io.github.nix18.wardrobe.core.ai.SavedLook
+import io.github.nix18.wardrobe.core.ai.StylistBrief
 import io.github.nix18.wardrobe.core.model.OutfitTags
 import io.github.nix18.wardrobe.data.settings.SettingsRepository
 import io.github.nix18.wardrobe.core.ai.image.ImageService
@@ -137,11 +138,17 @@ class AiService @Inject constructor(
         return service().lookAtPhoto(provider, whole, photo, name)
     }
 
-    /** [modelId] is who wears it */
-    suspend fun describeOutfit(pictureFile: String, pieces: List<OutfitPiece>, modelId: String?, wardrobe: List<ClosetStylistItem>): OutfitTags {
+    /** [modelId] is who wears it; [brief] is there when the app's own stylist came up with it */
+    suspend fun describeOutfit(
+        pictureFile: String,
+        pieces: List<OutfitPiece>,
+        modelId: String?,
+        wardrobe: List<ClosetStylistItem>,
+        brief: StylistBrief? = null,
+    ): OutfitTags {
         val provider = providerFor(AiTask.ANALYZE)
         log.log("Describing an outfit → ${provider.name} / ${provider.model}")
-        return service().describeOutfit(provider, imageStore.readForAi(pictureFile, OUTFIT_SIDE), pieces, wearer.of(modelId), wardrobe)
+        return service().describeOutfit(provider, imageStore.readForAi(pictureFile, OUTFIT_SIDE), pieces, wearer.of(modelId), wardrobe, brief)
     }
 
     suspend fun compare(a: CompareSubject, b: CompareSubject): ComparisonVerdict {

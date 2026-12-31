@@ -13,6 +13,8 @@ import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import io.github.nix18.wardrobe.core.model.WornGarment
 import io.github.nix18.wardrobe.data.ai.AiStylistUiState
+import io.github.nix18.wardrobe.data.ai.EarlierLook
+import io.github.nix18.wardrobe.data.ai.LookHistory
 import io.github.nix18.wardrobe.data.ai.OutfitStylistCoordinator
 import io.github.nix18.wardrobe.data.ai.StylistDeckPiece
 import io.github.nix18.wardrobe.data.repo.AiProviderRepository
@@ -40,7 +42,7 @@ import javax.inject.Inject
 data class LooksState(val ratings: Ratings = emptyMap(), val jobs: List<TryOnJob> = emptyList(), val made: Map<Set<String>, String> = emptyMap())
 
 /** What the Style Me sheet shows */
-data class StyleMeState(val pieces: List<StylistDeckPiece> = emptyList(), val taxonomy: TaxonomySnapshot = TaxonomySnapshot(emptyList()), val aiConfigured: Boolean = true)
+data class StyleMeState(val pieces: List<StylistDeckPiece> = emptyList(), val taxonomy: TaxonomySnapshot = TaxonomySnapshot(emptyList()), val aiConfigured: Boolean = true, val earlier: List<EarlierLook> = emptyList())
 
 @HiltViewModel
 class LooksViewModel @Inject constructor(
@@ -52,6 +54,7 @@ class LooksViewModel @Inject constructor(
     private val stylist: OutfitStylistCoordinator,
     taxonomy: TaxonomyRepository,
     private val providers: AiProviderRepository,
+    private val history: LookHistory,
 ) : ViewModel() {
     val state: StateFlow<LooksState> = combine(ratings.ratings, generator.jobs, outfits.outfits) { rated, jobs, all ->
         LooksState(rated, jobs, all.sortedBy { it.createdAt }.associate { it.pieceKeys.toSet() to it.id })
@@ -60,8 +63,8 @@ class LooksViewModel @Inject constructor(
     val looks: StateFlow<AiStylistUiState> = stylist.state
 
     /** Only read while the sheet is open */
-    val styleMe: Flow<StyleMeState> = combine(stylist.deckPieces, taxonomy.snapshot, providers.providers) { pieces, snapshot, services ->
-        StyleMeState(pieces, snapshot, services.any { !it.apiFormat.generatesImages })
+    val styleMe: Flow<StyleMeState> = combine(stylist.deckPieces, taxonomy.snapshot, providers.providers, history.looks) { pieces, snapshot, services, earlier ->
+        StyleMeState(pieces, snapshot, services.any { !it.apiFormat.generatesImages }, earlier)
     }
 
     fun rate(pieces: List<String>, liked: Boolean?, occasion: String) {
@@ -75,6 +78,15 @@ class LooksViewModel @Inject constructor(
     }
 
     fun prefillTryOn(items: List<WornGarment>, wearNote: String) = requests.prefillGarments(items, wearNote)
+
+    /** The looks of last time are there again when Style Me opens */
+    fun open() {
+        viewModelScope.launch { stylist.restore() }
+    }
+
+    fun forget(look: EarlierLook) {
+        viewModelScope.launch { history.forget(look) }
+    }
 
     fun styleAround(pieceKey: String, languageTag: String) {
         viewModelScope.launch {
@@ -126,7 +138,7 @@ fun LooksHost(
         onOpenOutfit = { open = false; onOpenOutfit(it) },
         onOpenPiece = { id, partId -> open = false; onOpenPiece(id, partId) },
         onOpenAiSettings = { open = false; onOpenAiSettings() },
-        onStyleMe = { open = true },
+        onStyleMe = { viewModel.open(); open = true },
         onStyleAround = { key -> viewModel.styleAround(key, languageTag); open = true },
     )
     CompositionLocalProvider(LocalLookTools provides tools) {
@@ -149,6 +161,8 @@ fun LooksHost(
                 onDismiss = { open = false },
                 onOpenPiece = tools.onOpenPiece,
                 onSendToTryOn = tools.onTryOn,
+                earlier = sheet.earlier,
+                onRemoveEarlier = viewModel::forget,
             )
         }
     }
