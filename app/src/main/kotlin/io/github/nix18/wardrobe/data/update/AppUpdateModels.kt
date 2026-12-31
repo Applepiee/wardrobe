@@ -79,6 +79,9 @@ data class ReleaseUpdateInfo(
 /** 更新失败类型（在界面层按当前应用语言实时解析文案，兼容 Android 8–12 应用内语言切换）。 */
 enum class UpdateErrorReason {
     NETWORK,
+
+    /** The repository has no release to compare with */
+    NO_RELEASE,
     DOWNLOAD,
     CHECKSUM,
     UNTRUSTED_URL,
@@ -107,6 +110,17 @@ sealed interface UpdateState {
     ) : UpdateState
 }
 
+/**
+ * Where updates come from: the releases of this fork, and nowhere else. Those of the original app are signed with another
+ * key and have another application id, so they can't be installed over this one.
+ */
+object UpdateSource {
+    const val REPOSITORY = "Applepiee/wardrobe"
+    const val LATEST_RELEASE_URL = "https://api.github.com/repos/$REPOSITORY/releases/latest"
+
+    fun releasePage(version: String): String = "https://github.com/$REPOSITORY/releases/tag/v$version"
+}
+
 /** 更新链接与校验和白名单校验，防止跳出受信任的官方发布域名与仓库路径。 */
 object UpdateUrlValidator {
     val ALLOWED_CDN_HOSTS: Set<String> = setOf(
@@ -116,7 +130,6 @@ object UpdateUrlValidator {
     )
 
     val ALLOWED_HOSTS: Set<String> = setOf(
-        "nix18.github.io",
         "github.com",
         "api.github.com",
     ) + ALLOWED_CDN_HOSTS
@@ -130,9 +143,8 @@ object UpdateUrlValidator {
         val host = parsed.host.lowercase(Locale.ROOT)
         val path = parsed.encodedPath
         return when (host) {
-            "nix18.github.io" -> path == "/wardrobe-website" || path.startsWith("/wardrobe-website/")
-            "github.com" -> path.startsWith("/nix18/wardrobe-website/")
-            "api.github.com" -> path.startsWith("/repos/nix18/wardrobe-website/")
+            "github.com" -> path.startsWith("/${UpdateSource.REPOSITORY}/releases/")
+            "api.github.com" -> path.startsWith("/repos/${UpdateSource.REPOSITORY}/releases/")
             in ALLOWED_CDN_HOSTS -> true
             else -> false
         }
@@ -197,7 +209,7 @@ object UpdateManifestParser {
             UpdateUrlValidator.normalizeSha256(payload.sha256) ?: return null
         }
         val releasePage = payload.releaseUrl.takeIf { UpdateUrlValidator.isAllowedUrl(it) }
-            ?: "https://github.com/nix18/wardrobe-website/releases/tag/v$version"
+            ?: UpdateSource.releasePage(version)
         val localizedSummaries = payload.summaries.mapValues { it.value.trim() }.filterValues { it.isNotEmpty() }
         val localizedNotes = payload.notes.mapValues { it.value.trim() }.filterValues { it.isNotEmpty() }
         val summary = pickLocalized(localizedSummaries, languageTag)
@@ -228,7 +240,7 @@ object UpdateManifestParser {
             ?: return null
         if (!UpdateUrlValidator.isAllowedUrl(asset.downloadUrl)) return null
         val releasePage = payload.htmlUrl.takeIf { UpdateUrlValidator.isAllowedUrl(it) }
-            ?: "https://github.com/nix18/wardrobe-website/releases/tag/v$version"
+            ?: UpdateSource.releasePage(version)
         val bodySha = BODY_SHA256_REGEX.find(payload.body)?.groupValues?.getOrNull(1)
         val sha256 = UpdateUrlValidator.normalizeSha256(asset.digest) ?: UpdateUrlValidator.normalizeSha256(bodySha)
         val cleanedBody = payload.body.trim()

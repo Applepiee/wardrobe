@@ -246,7 +246,9 @@ class TryOnGenerator @Inject constructor(
         val worn = job.worn.map {
             val file = currentPhoto(it, records[it.garmentId]) ?: error("The photo of a selected item was removed")
             val chosen = it.copy(sourceFile = file)
-            chosen.copy(state = records[it.garmentId]?.stateOf(chosen)?.copy(photo = file))
+            val state = records[it.garmentId]?.stateOf(chosen)
+            // A new picture on request is up to date by definition: it must never be asked for again before something changes
+            chosen.copy(state = if (job.replaces != null) state else state?.copy(photo = file))
         }
         val items = numberLayers(worn.map { selection ->
             val part = requireNotNull(selection.snapshot)

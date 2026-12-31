@@ -18,7 +18,7 @@ import io.github.nix18.wardrobe.data.AppJson
 
 fun GarmentWithImages.toDomain(): Garment = garment.toDomain(
     images.filter { it.deletedAt == null }.sortedBy { it.sortOrder }.map { it.toDomain() },
-)
+).withPiecesOnPhotos()
 
 /** 全部类别；旧数据只有 categoryId 时以它为准 */
 val GarmentEntity.allCategoryIds: List<String> get() = categoryIds.ifEmpty { listOfNotNull(categoryId) }

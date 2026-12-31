@@ -40,6 +40,18 @@ data class Garment(
         if (part.imageId == null) coverImage else images.firstOrNull { it.id == part.imageId }
 
     /**
+     * A piece stays linked to its photo when that is removed. It is then looked for on the cover photo, and where it was
+     * on the old one says nothing about that. Without this the item couldn't be worn anymore until it was recognized again.
+     */
+    fun withPiecesOnPhotos(): Garment {
+        val cover = coverImage ?: return this
+        val ids = images.mapTo(HashSet()) { it.id }
+        fun lost(part: TryOnPart) = part.imageId != null && part.imageId !in ids
+        if (tryOn.detected.none(::lost)) return this
+        return copy(tryOn = tryOn.copy(detected = tryOn.detected.map { if (lost(it)) it.copy(imageId = cover.id, bbox = null) else it }))
+    }
+
+    /**
      * Photos that show the fabric from close by; they are sent along with the photo of the whole item when AI draws it.
      * A photo nobody has looked at yet ([GarmentImage.closeUp] is null) counts too, unless a piece was recognized in it.
      */

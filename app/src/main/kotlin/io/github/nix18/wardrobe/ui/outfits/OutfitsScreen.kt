@@ -161,6 +161,8 @@ data class OutfitsUiState(
     val changes: Map<String, OutfitChanges> = emptyMap(),
     /** Outfits that are getting a new picture */
     val remaking: Set<String> = emptySet(),
+    /** Why the last attempt at a new picture went wrong, by the id of the outfit */
+    val remakeErrors: Map<String, String> = emptyMap(),
     /** What a new picture costs in dollars */
     val pictureCost: Double? = null,
     /** Outfits whose score may be off, because the tags of their clothes changed */
@@ -249,13 +251,16 @@ class OutfitsViewModel @Inject constructor(
 
     private data class Around(val daily: DailyState, val pieces: Map<String, StylistDeckPiece>, val today: Today)
 
-    private data class Again(val remaking: Set<String>, val cost: Double?, val unsure: Set<String>)
+    private data class Again(val remaking: Set<String>, val errors: Map<String, String>, val cost: Double?, val unsure: Set<String>)
 
     private val saved = combine(outfits.outfits, garments.byId, ratings.ratings, upgrader.upgrades) { list, clothes, rated, upgrades ->
         Saved(list, list.associate { it.id to it.seasons(clothes) }, buildMap { list.forEach { outfit -> outfit.changes(clothes)?.let { put(outfit.id, it) } } }, rated, upgrades)
     }
     private val around = combine(daily.state, stylist.deckPieces, weather.today) { looks, pieces, today -> Around(looks, pieces.associateBy { it.key }, today) }
-    private val again = combine(tryOns.jobs, rechecker.cost, rechecker.left) { jobs, cost, left -> Again(jobs.filter { it.running }.mapNotNullTo(HashSet()) { it.replaces }, cost, left) }
+    private val again = combine(tryOns.jobs, rechecker.cost, rechecker.left) { jobs, cost, left ->
+        val again = jobs.filter { it.replaces != null }
+        Again(again.filter { it.running }.mapTo(HashSet()) { it.replaces!! }, again.mapNotNull { job -> job.error?.let { job.replaces!! to it } }.toMap(), cost, left)
+    }
     private val services = combine(tagger.state, providers.providers) { tagger, services -> tagger to services }
 
     val state: StateFlow<OutfitsUiState> = combine(saved, around, filter, again, services) { saved, around, filter, again, (tagger, services) ->
@@ -274,6 +279,7 @@ class OutfitsViewModel @Inject constructor(
             seasons = saved.seasons,
             changes = saved.changes,
             remaking = again.remaking,
+            remakeErrors = again.errors,
             pictureCost = again.cost,
             unsure = again.unsure - tagger.running,
         )
@@ -674,6 +680,16 @@ private fun ChangedNotice(state: OutfitsUiState) {
         action = { TextButton(onClick = { asking = true }) { Text(stringResource(R.string.changed_make_all)) } },
     )
     problem?.let { QueueProblemText(it) }
+    // Without this a failed picture looks as if nothing happened
+    state.all.firstOrNull { it.id in state.remakeErrors && it.id in state.changed }?.let { outfit ->
+        NoticeCard(
+            text = stringResource(R.string.changed_failed, outfit.displayName, state.remakeErrors.getValue(outfit.id)),
+            isError = true,
+            icon = R.drawable.ic_error,
+            onCanvas = true,
+            action = { TextButton(onClick = { tools.onOpenOutfit(outfit.id) }) { Text(stringResource(R.string.changed_open)) } },
+        )
+    }
     if (asking) {
         ConfirmDialog(
             title = pluralStringResource(R.plurals.changed_confirm_title, count, count),

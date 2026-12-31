@@ -43,6 +43,11 @@ class TryOnStarter @Inject constructor(
         val same = generator.jobs.value.firstOrNull { it.storeItemId == storeItemId && it.replaces == replaces && it.wears(worn.map { w -> w.key }) }
         when {
             same == null -> generator.start(model.id, worn, note, chosen.poseId, title, chosen.look.relativeTo(model.look), chosen.backgroundId, storeItemId, replaces)
+            // The clothes may have changed again since that attempt
+            same.error != null && replaces != null -> {
+                generator.dismiss(same.id)
+                generator.start(model.id, worn, note, chosen.poseId, title, chosen.look.relativeTo(model.look), chosen.backgroundId, storeItemId, replaces)
+            }
             same.error != null -> generator.retry(same.id)
         }
         return null

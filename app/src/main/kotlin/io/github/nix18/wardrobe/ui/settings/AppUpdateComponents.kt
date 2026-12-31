@@ -82,6 +82,7 @@ import kotlinx.coroutines.launch
 @Composable
 fun UpdateErrorReason.localizedMessage(): String = when (this) {
     UpdateErrorReason.NETWORK -> stringResource(R.string.v2_update_error_network)
+    UpdateErrorReason.NO_RELEASE -> stringResource(R.string.v2_update_error_no_release)
     UpdateErrorReason.DOWNLOAD -> stringResource(R.string.v2_update_error_download)
     UpdateErrorReason.CHECKSUM -> stringResource(R.string.v2_update_error_checksum)
     UpdateErrorReason.UNTRUSTED_URL -> stringResource(R.string.v2_update_error_untrusted_url)

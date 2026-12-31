@@ -66,9 +66,9 @@ class AppUpdateManagerTest {
         autoUpdateEnabled: Boolean = true,
         urlValidator: (String) -> Boolean = { it.startsWith(server.url("/").toString()) },
         apkVerifier: (File) -> Boolean = { true },
+        manifestUrl: String? = server.url("/wardrobe-website/latest.json").toString(),
     ): AppUpdateManager {
-        val manifestUrl = server.url("/wardrobe-website/latest.json").toString()
-        val fallbackUrl = server.url("/repos/nix18/wardrobe-website/releases/latest").toString()
+        val fallbackUrl = server.url("/repos/Applepiee/wardrobe/releases/latest").toString()
         return AppUpdateManager(
             cacheRootDir = cacheDir,
             baseHttpClient = OkHttpClient(),
@@ -81,20 +81,20 @@ class AppUpdateManagerTest {
             autoUpdateEnabled = autoUpdateEnabled,
             manifestParser = { raw, lang ->
                 // 测试中 MockWebServer 走 127.0.0.1 HTTP，仅解析结构并由 manager 的 urlValidator 验证路径
-                val replaced = raw.replace(server.url("/").toString(), "https://github.com/nix18/wardrobe-website/")
+                val replaced = raw.replace(server.url("/").toString(), "https://github.com/Applepiee/wardrobe/")
                 UpdateManifestParser.parseStaticManifest(replaced, lang)?.let { parsed ->
                     parsed.copy(
-                        apkUrl = parsed.apkUrl.replace("https://github.com/nix18/wardrobe-website/", server.url("/").toString()),
-                        releasePageUrl = parsed.releasePageUrl.replace("https://github.com/nix18/wardrobe-website/", server.url("/").toString()),
+                        apkUrl = parsed.apkUrl.replace("https://github.com/Applepiee/wardrobe/", server.url("/").toString()),
+                        releasePageUrl = parsed.releasePageUrl.replace("https://github.com/Applepiee/wardrobe/", server.url("/").toString()),
                     )
                 }
             },
             githubParser = { raw, lang ->
-                val replaced = raw.replace(server.url("/").toString(), "https://github.com/nix18/wardrobe-website/")
+                val replaced = raw.replace(server.url("/").toString(), "https://github.com/Applepiee/wardrobe/")
                 UpdateManifestParser.parseGitHubRelease(replaced, lang)?.let { parsed ->
                     parsed.copy(
-                        apkUrl = parsed.apkUrl.replace("https://github.com/nix18/wardrobe-website/", server.url("/").toString()),
-                        releasePageUrl = parsed.releasePageUrl.replace("https://github.com/nix18/wardrobe-website/", server.url("/").toString()),
+                        apkUrl = parsed.apkUrl.replace("https://github.com/Applepiee/wardrobe/", server.url("/").toString()),
+                        releasePageUrl = parsed.releasePageUrl.replace("https://github.com/Applepiee/wardrobe/", server.url("/").toString()),
                     )
                 }
             },
@@ -127,6 +127,28 @@ class AppUpdateManagerTest {
         val devManager = buildManager(currentVersion = "0.2.385-debug", autoUpdateEnabled = false)
         devManager.checkIfDueInternal("zh-CN")
         assertEquals("Non-release builds must not auto-check", 0, server.requestCount)
+    }
+
+    @Test
+    fun `the fork's releases are the only source, and having none is no connection error`() = runBlocking {
+        settings.setPrivacyAccepted(PrivacyPolicy.VERSION)
+        val manager = buildManager(currentVersion = "0.2.134", manifestUrl = null)
+        server.enqueue(MockResponse.Builder().code(404).body("""{"message":"Not Found"}""").build())
+        manager.checkNowInternal("en")
+        assertEquals(UpdateErrorReason.NO_RELEASE, (manager.state.value as UpdateState.Error).reason)
+        assertEquals(1, server.requestCount)
+        assertEquals("/repos/Applepiee/wardrobe/releases/latest", server.takeRequest().url.encodedPath)
+
+        fun release(version: String) = MockResponse.Builder().code(200).body(
+            """{"tag_name":"v$version","published_at":"2026-12-31T12:00:00Z","html_url":"${server.url("/releases/tag/v$version")}","body":"- One new picture is enough",
+            "assets":[{"name":"wardrobe-english-$version.apk","size":1024,"digest":"sha256:${"a".repeat(64)}","browser_download_url":"${server.url("/releases/download/v$version/wardrobe-english-$version.apk")}"}]}""",
+        ).build()
+        server.enqueue(release("0.2.135"))
+        manager.checkNowInternal("en")
+        assertEquals("0.2.135", (manager.state.value as UpdateState.Available).info.version)
+        server.enqueue(release("0.2.134"))
+        manager.checkNowInternal("en")
+        assertTrue("${manager.state.value}", manager.state.value is UpdateState.UpToDate)
     }
 
     @Test

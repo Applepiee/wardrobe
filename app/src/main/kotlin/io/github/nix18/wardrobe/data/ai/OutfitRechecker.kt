@@ -146,12 +146,18 @@ class OutfitRechecker @Inject constructor(
         return null
     }
 
-    /** Name, description and photo of a piece may all have been put right; what is gone stays as it was */
+    /**
+     * Name, description and photo of a piece may all have been put right; only a deleted item stays as it was. An item that
+     * was recognized again can have a piece with another id: then it is the only one there is, and the outfit keeps the id
+     * its rating belongs to. When nobody can say which piece it is now, it is still worn in the photo the item has now.
+     */
     private fun WornGarment.asOfNow(garment: Garment?, taxonomy: TaxonomySnapshot): WornGarment {
         if (garment == null || partId == null) return this
-        val part = TryOnResolver.resolveParts(garment.tryOn, taxonomy.garmentTypesOf(garment.categoryIds), garment.tags).firstOrNull { it.id == partId } ?: return this
-        val photo = garment.imageFor(part) ?: return this
-        return copy(snapshot = part.copy(imageId = photo.id), sourceFile = photo.fileName)
+        val parts = TryOnResolver.resolveParts(garment.tryOn, taxonomy.garmentTypesOf(garment.categoryIds), garment.tags)
+        val part = parts.firstOrNull { it.id == partId } ?: parts.singleOrNull() ?: snapshot ?: return this
+        val photo = garment.images.firstOrNull { it.id == part.imageId } ?: garment.photoOf(this) ?: garment.coverImage ?: return this
+        // Where the piece is on a photo only counts for that photo
+        return copy(snapshot = part.copy(id = partId!!, imageId = photo.id, bbox = part.bbox.takeIf { part.imageId == null || part.imageId == photo.id }), sourceFile = photo.fileName)
     }
 
     /** What one new picture will cost in dollars: like the last ones did, or else the price of the picture alone. Null when nobody knows. */

@@ -106,6 +106,9 @@ abstract class WithCloset {
 
     /** What the weather service says; null is no connection */
     protected var forecast: String? = null
+
+    /** The image service refuses */
+    @Volatile protected var failImages = false
     protected val weatherRequests = CopyOnWriteArrayList<String>()
 
     @Before
@@ -184,6 +187,7 @@ abstract class WithCloset {
                     return forecast?.let { MockResponse.Builder().code(200).body(it).build() } ?: MockResponse.Builder().code(503).build()
                 }
                 if ("/images/" in request.url.encodedPath) {
+                    if (failImages) return MockResponse.Builder().code(400).body("""{"error":{"message":"Your request was rejected by the safety system"}}""").build()
                     return MockResponse.Builder().code(200).body("""{"data":[{"b64_json":"${Base64.getEncoder().encodeToString(photo(Color.BLUE))}"}]}""").build()
                 }
                 val messages = LenientJson.parseToJsonElement(request.body!!.utf8()).jsonObject.getValue("messages").jsonArray

@@ -1,6 +1,7 @@
 package io.github.nix18.wardrobe.data.ai
 
 import android.app.Application
+import android.graphics.Color
 import io.github.nix18.wardrobe.core.model.ColorAdjust
 import io.github.nix18.wardrobe.core.model.GarmentTags
 import io.github.nix18.wardrobe.core.model.GarmentType
@@ -8,7 +9,10 @@ import io.github.nix18.wardrobe.core.model.Outfit
 import io.github.nix18.wardrobe.core.model.PieceChange
 import io.github.nix18.wardrobe.core.model.Season
 import io.github.nix18.wardrobe.core.model.TagDimension
+import io.github.nix18.wardrobe.core.model.TryOnPart
+import io.github.nix18.wardrobe.core.model.TryOnSpec
 import io.github.nix18.wardrobe.core.model.Weather
+import io.github.nix18.wardrobe.data.repo.DraftImage
 import io.github.nix18.wardrobe.data.repo.GarmentDraft
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -126,5 +130,77 @@ class RecheckTest : WithCloset() {
         assertEquals(setOf(PieceChange.COLORS, PieceChange.FIT), changes(old.id)!!.pieces.single().changes)
         addGarment("Hat", GarmentType.HAT, GarmentTags())
         assertEquals(1, rechecker.changes.first().size)
+    }
+
+    /** What the user does in the edit page: another photo in, the old one out */
+    private suspend fun replacePhoto(name: String, change: (GarmentDraft) -> GarmentDraft = { it }) {
+        val new = DraftImage.New(images.importBytes(photo(Color.RED)))
+        edit(name) { change(it.copy(images = listOf(new))) }
+    }
+
+    /** One new picture has to be enough, whatever happened to the piece */
+    private suspend fun oneNewPictureIsEnough(before: Outfit) {
+        assertTrue(assertNotNull(changes(before.id)).drawn)
+        score += 10
+        assertNull(rechecker.makeAgain(listOf(before.id)))
+        val after = outfits.outfits.await { all -> all.singleOrNull()?.tags?.score == score || tryOns.jobs.value.any { it.error != null } }.single()
+        assertEquals(emptyList(), tryOns.jobs.value.mapNotNull { it.error })
+        assertTrue(after.frontImage != before.frontImage)
+        assertNull(changes(before.id), "one new picture is enough")
+        val top = garments.getAll().first { it.name == "Top 1" }
+        assertEquals(top.coverImage!!.fileName, after.worn.first { it.garmentId == top.id }.sourceFile, "made from the photo it has now")
+        assertEquals(before.pieceKeys, after.pieceKeys, "the rating and the filters still know it")
+    }
+
+    @Test
+    fun aReplacedPhotoNeedsOneNewPicture() = runBlocking<Unit> {
+        val before = outfit()
+        replacePhoto("Top 1")
+        oneNewPictureIsEnough(before)
+    }
+
+    @Test
+    fun aReplacedPhotoThatWasRecognizedAgainNeedsOneNewPicture() = runBlocking<Unit> {
+        val before = outfit()
+        // Recognizing gives the piece another id when it gets another name
+        replacePhoto("Top 1") { it.copy(tryOn = TryOnSpec(detected = listOf(TryOnPart(GarmentType.TOP, name = "Red top", id = "new")))) }
+        oneNewPictureIsEnough(before)
+    }
+
+    @Test
+    fun severalChangesAtOnceNeedOneNewPicture() = runBlocking<Unit> {
+        val before = outfit()
+        val top = garments.getAll().first { it.name == "Top 1" }
+        garments.setFit(top.id, "loose")
+        garments.recolor(top.id, mapOf(top.coverImage!!.id to ColorAdjust(hue = 0.5f)))
+        garments.recolor(top.id, mapOf(top.coverImage!!.id to ColorAdjust(hue = 0.2f, warmth = 0.3f)))
+        edit("Top 1") { it.copy(tags = it.tags.with(TagDimension.COLOR, listOf("red"))) }
+        oneNewPictureIsEnough(before)
+    }
+
+    @Test
+    fun aReplacedPhotoDoesntTakeAnItemOutOfTheWardrobe() = runBlocking<Unit> {
+        outfit()
+        replacePhoto("Top 1")
+        val top = garments.getAll().first { it.name == "Top 1" }
+        assertEquals(top.coverImage!!.id, top.tryOn.detected.single().imageId)
+        assertEquals(1, top.toStylistDeckPieces(taxonomy.current()).size)
+        assertNull(starter.queue(wornOf("Top 1", "Bottom 2"), "Another look"))
+        outfits.outfits.await { it.size == 2 }
+    }
+
+    @Test
+    fun aPictureThatFailedIsMadeWithTheClothesAsTheyAreAtTheNextAttempt() = runBlocking<Unit> {
+        val before = outfit()
+        replacePhoto("Top 1")
+        failImages = true
+        assertNull(rechecker.makeAgain(listOf(before.id)))
+        tryOns.jobs.await { jobs -> jobs.singleOrNull()?.error != null }
+        assertEquals(before.id, tryOns.jobs.value.single().replaces)
+        assertEquals(before.frontImage, outfits.get(before.id)!!.frontImage)
+        failImages = false
+        replacePhoto("Top 1")
+        oneNewPictureIsEnough(before)
+        assertEquals(emptyList(), tryOns.jobs.value)
     }
 }

@@ -72,4 +72,6 @@
     <string name="changed_keep">Keep this one</string>
     <string name="changed_make">New picture</string>
     <string name="changed_make_cost">New picture, about %1$s</string>
+    <string name="changed_failed">Couldn’t make the new picture of “%1$s”: %2$s</string>
+    <string name="changed_open">Open</string>
 </resources>

@@ -238,9 +238,10 @@
     <string name="v2_update_sheet_title_ready">Ready to install</string>
     <string name="v2_update_sha256_badge">SHA-256 verified</string>
     <string name="v2_update_install_permission_hint">Allow Wardrobe to install updates in system settings, then return here to finish installing.</string>
-    <string name="v2_update_privacy_footnote">Only public release metadata is fetched from the official site or GitHub Releases. No personal data is sent, and auto-check can be turned off anytime.</string>
+    <string name="v2_update_privacy_footnote">Only public release metadata is fetched from the GitHub releases of Applepiee/wardrobe. No personal data is sent, and auto-check can be turned off anytime.</string>
     <string name="v2_update_error_network">Could not reach the update server. Check your connection or try again later.</string>
-    <string name="v2_update_error_download">Download was interrupted. Retry or open the official download page.</string>
+    <string name="v2_update_error_no_release">No version has been published on GitHub yet.</string>
+    <string name="v2_update_error_download">Download was interrupted. Retry or open the download page.</string>
     <string name="v2_update_error_checksum">Installer checksum mismatch. File was discarded for safety; please retry.</string>
     <string name="v2_update_error_untrusted_url">Blocked an untrusted download link.</string>
     <string name="v2_update_open_browser_failed">Unable to open browser</string>

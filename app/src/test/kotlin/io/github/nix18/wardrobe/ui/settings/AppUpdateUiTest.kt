@@ -45,8 +45,8 @@ class AppUpdateUiTest {
         date = "2026-12-28",
         sizeBytes = 44_564_480L,
         sha256 = "d".repeat(64),
-        apkUrl = "https://github.com/nix18/wardrobe-website/releases/download/v2.1.2/wardrobe-2.1.2.apk",
-        releasePageUrl = "https://github.com/nix18/wardrobe-website/releases/tag/v2.1.2",
+        apkUrl = "https://github.com/Applepiee/wardrobe/releases/download/v2.1.2/wardrobe-2.1.2.apk",
+        releasePageUrl = "https://github.com/Applepiee/wardrobe/releases/tag/v2.1.2",
         summary = "新增自动更新与静止功耗优化",
         notes = "## 更新亮点\n- **应用内自动更新**：支持关闭 / 12h / 24h / 3d / 7d\n- 静止界面 GPU 功耗大幅降低",
     )

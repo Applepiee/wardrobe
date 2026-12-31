@@ -704,6 +704,11 @@ class ScreenshotTest {
     fun outfitsForToday() = shoot("outfits-for-today", ThemeMode.DARK) { OutfitsPage(yearRoundState(OutfitFilter(worn = WhenWorn.TODAY))) }
 
     @Test
+    fun outfitsRemakeFailed() = shoot("outfits-remake-failed", ThemeMode.LIGHT) {
+        OutfitsPage(yearRoundState().copy(remakeErrors = mapOf("y1" to "The image service rejected the request. Try again later.")))
+    }
+
+    @Test
     fun outfitsDisliked() = shoot("outfits-disliked", ThemeMode.LIGHT) { OutfitsPage(yearRoundState(OutfitFilter(disliked = true), Today(Season.WINTER))) }
 
     @Test

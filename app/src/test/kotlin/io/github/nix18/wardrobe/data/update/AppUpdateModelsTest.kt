@@ -54,17 +54,23 @@ class AppUpdateModelsTest {
 
     @Test
     fun `url validator strictly enforces HTTPS, official host allowlist, path prefixes, and rejects userinfo`() {
-        assertTrue(UpdateUrlValidator.isAllowedUrl("https://nix18.github.io/wardrobe-website/latest.json"))
-        assertTrue(UpdateUrlValidator.isAllowedUrl("https://github.com/nix18/wardrobe-website/releases/download/v2.1.2/wardrobe-2.1.2.apk"))
-        assertTrue(UpdateUrlValidator.isAllowedUrl("https://api.github.com/repos/nix18/wardrobe-website/releases/latest"))
+        assertTrue(UpdateUrlValidator.isAllowedUrl(UpdateSource.LATEST_RELEASE_URL))
+        assertTrue(UpdateUrlValidator.isAllowedUrl(UpdateSource.releasePage("0.2.135")))
+        assertTrue(UpdateUrlValidator.isAllowedUrl("https://github.com/Applepiee/wardrobe/releases/download/v2.1.2/wardrobe-2.1.2.apk"))
+        assertTrue(UpdateUrlValidator.isAllowedUrl("https://api.github.com/repos/Applepiee/wardrobe/releases/latest"))
         assertTrue(UpdateUrlValidator.isAllowedUrl("https://objects.githubusercontent.com/github-production-release-asset/foo.apk"))
         assertTrue(UpdateUrlValidator.isAllowedUrl("https://release-assets.githubusercontent.com/foo.apk"))
 
-        assertFalse(UpdateUrlValidator.isAllowedUrl("http://nix18.github.io/wardrobe-website/latest.json"))
-        assertFalse(UpdateUrlValidator.isAllowedUrl("https://nix18.github.io/other-site/latest.json"))
+        assertFalse(UpdateUrlValidator.isAllowedUrl(UpdateSource.LATEST_RELEASE_URL.replace("https:", "http:")))
+        // The original app is signed with another key
+        assertFalse(UpdateUrlValidator.isAllowedUrl("https://nix18.github.io/wardrobe-website/latest.json"))
+        assertFalse(UpdateUrlValidator.isAllowedUrl("https://github.com/nix18/wardrobe-website/releases/download/v2.1.2/wardrobe-2.1.2.apk"))
+        assertFalse(UpdateUrlValidator.isAllowedUrl("https://api.github.com/repos/nix18/wardrobe-website/releases/latest"))
+        // What anyone could put in an issue or a file isn't a release
+        assertFalse(UpdateUrlValidator.isAllowedUrl("https://github.com/Applepiee/wardrobe/files/1/wardrobe.apk"))
         assertFalse(UpdateUrlValidator.isAllowedUrl("https://github.com/other/repo/releases/download/v1/x.apk"))
         assertFalse(UpdateUrlValidator.isAllowedUrl("https://api.github.com/repos/other/repo/releases/latest"))
-        assertFalse(UpdateUrlValidator.isAllowedUrl("https://user:pass@github.com/nix18/wardrobe-website/releases/download/v2.1.2/wardrobe.apk"))
+        assertFalse(UpdateUrlValidator.isAllowedUrl("https://user:pass@github.com/Applepiee/wardrobe/releases/download/v2.1.2/wardrobe.apk"))
         assertFalse(UpdateUrlValidator.isAllowedUrl("https://evil.example.com/wardrobe.apk"))
         assertFalse(UpdateUrlValidator.isAllowedUrl("https://github.com.evil.example/wardrobe.apk"))
         assertFalse(UpdateUrlValidator.isAllowedUrl("javascript:alert(1)"))
@@ -85,8 +91,8 @@ class AppUpdateModelsTest {
               "date": "2026-12-28",
               "size": 44564480,
               "sha256": "$fakeSha",
-              "apkUrl": "https://github.com/nix18/wardrobe-website/releases/download/v2.1.2/wardrobe-2.1.2.apk",
-              "releaseUrl": "https://github.com/nix18/wardrobe-website/releases/tag/v2.1.2",
+              "apkUrl": "https://github.com/Applepiee/wardrobe/releases/download/v2.1.2/wardrobe-2.1.2.apk",
+              "releaseUrl": "https://github.com/Applepiee/wardrobe/releases/tag/v2.1.2",
               "summaries": {
                 "zh": "新增应用内自动更新与静止功耗优化",
                 "zh-hant": "新增應用內自動更新與靜止功耗優化",
@@ -137,19 +143,19 @@ class AppUpdateModelsTest {
               "draft": false,
               "prerelease": false,
               "published_at": "2026-12-28T01:00:00Z",
-              "html_url": "https://github.com/nix18/wardrobe-website/releases/tag/v2.1.2",
+              "html_url": "https://github.com/Applepiee/wardrobe/releases/tag/v2.1.2",
               "body": "# v2.1.2\n- Added auto-update\nSHA-256: $fakeSha",
               "assets": [
                 {
                   "name": "notes.txt",
                   "size": 120,
-                  "browser_download_url": "https://github.com/nix18/wardrobe-website/releases/download/v2.1.2/notes.txt"
+                  "browser_download_url": "https://github.com/Applepiee/wardrobe/releases/download/v2.1.2/notes.txt"
                 },
                 {
                   "name": "wardrobe-2.1.2.apk",
                   "size": 45000000,
                   "digest": "sha256:$fakeSha",
-                  "browser_download_url": "https://github.com/nix18/wardrobe-website/releases/download/v2.1.2/wardrobe-2.1.2.apk"
+                  "browser_download_url": "https://github.com/Applepiee/wardrobe/releases/download/v2.1.2/wardrobe-2.1.2.apk"
                 }
               ]
             }

@@ -46,8 +46,7 @@ import okhttp3.Response
  * 应用内自动更新管理器：
  * - 严格遵守隐私同意前置条件，未同意隐私政策前绝不发任何网络请求；
  * - 仅在正式打标签发布构建（[BuildConfig.AUTO_UPDATE_SUPPORTED]）启用后台静默自动检查，避免开发版与 CI 冒烟测试被弹窗打断；
- * - 优先拉取公开官网静态清单 `latest.json`（无 API 频率限制且带 SHA-256 校验和与多语言更新摘要），
- *   失败时自动降级到公开仓库 `nix18/wardrobe-website` 的 GitHub Releases API；
+ * - 从 [UpdateSource] 的 GitHub Releases API 读取最新版本；若提供了静态清单 `latest.json`（[manifestUrl]），则优先使用它；
  * - 手动校验每一跳 HTTP 重定向（发起连接前先验证域名与路径白名单），流式写入独立代次临时分片文件，
  *   验证字节长度、APK 包名与签名证书一致性、SHA-256 完整性后再原子重命名。
  */
@@ -57,7 +56,7 @@ class AppUpdateManager internal constructor(
     baseHttpClient: OkHttpClient,
     private val settings: SettingsRepository,
     private val scope: CoroutineScope,
-    private val manifestUrl: String,
+    private val manifestUrl: String?,
     private val fallbackReleaseUrl: String,
     private val urlValidator: (String) -> Boolean,
     private val currentVersionProvider: () -> String,
@@ -77,8 +76,8 @@ class AppUpdateManager internal constructor(
         baseHttpClient = baseHttpClient,
         settings = settings,
         scope = scope,
-        manifestUrl = STATIC_MANIFEST_URL,
-        fallbackReleaseUrl = GITHUB_RELEASES_FALLBACK_URL,
+        manifestUrl = null,
+        fallbackReleaseUrl = UpdateSource.LATEST_RELEASE_URL,
         urlValidator = UpdateUrlValidator::isAllowedUrl,
         currentVersionProvider = { BuildConfig.RELEASE_VERSION },
         autoUpdateEnabled = BuildConfig.AUTO_UPDATE_SUPPORTED,
@@ -225,7 +224,7 @@ class AppUpdateManager internal constructor(
                     val manual = initialManual || checkManual
                     if (!isDownloadActive() && downloadGeneration.get() == checkStartGen && manual) {
                         _state.value = UpdateState.Error(
-                            reason = UpdateErrorReason.NETWORK,
+                            reason = if (err is NoReleaseException) UpdateErrorReason.NO_RELEASE else UpdateErrorReason.NETWORK,
                             info = _availableUpdate.value,
                             isDownloadError = false,
                         )
@@ -630,14 +629,17 @@ class AppUpdateManager internal constructor(
     }
 
     private suspend fun fetchLatestRelease(languageTag: String): ReleaseUpdateInfo {
-        val primary = runCatching {
-            val body = httpGetText(manifestUrl)
-            manifestParser(body, languageTag)
-                ?: throw IOException("Malformed latest.json")
+        val manifest = manifestUrl
+        if (manifest != null) {
+            val primary = runCatching {
+                val body = httpGetText(manifest)
+                manifestParser(body, languageTag)
+                    ?: throw IOException("Malformed latest.json")
+            }
+            primary.getOrNull()?.let { return it }
+            if (primary.exceptionOrNull() is CancellationException) throw primary.exceptionOrNull()!!
+            Log.w(TAG, "Primary manifest fetch failed, falling back to GitHub Releases API: ${primary.exceptionOrNull()?.message}")
         }
-        primary.getOrNull()?.let { return it }
-        if (primary.exceptionOrNull() is CancellationException) throw primary.exceptionOrNull()!!
-        Log.w(TAG, "Primary manifest fetch failed, falling back to GitHub Releases API: ${primary.exceptionOrNull()?.message}")
 
         val fallbackBody = httpGetText(fallbackReleaseUrl, accept = "application/vnd.github+json")
         return githubParser(fallbackBody, languageTag)
@@ -651,6 +653,7 @@ class AppUpdateManager internal constructor(
             accept = accept,
             downloadGen = null,
         ) { response ->
+            if (response.code == 404) throw NoReleaseException("Nothing published at $url")
             if (!response.isSuccessful) {
                 throw IOException("HTTP ${response.code} for $url")
             }
@@ -763,6 +766,8 @@ class AppUpdateManager internal constructor(
 
     private fun userAgent(): String = "Wardrobe-Android/${currentVersionProvider()}"
 
+    private class NoReleaseException(message: String) : IOException(message)
+
     private class UntrustedRedirectException(message: String) : IOException(message)
 
     companion object {
@@ -774,9 +779,6 @@ class AppUpdateManager internal constructor(
         private const val MAX_REDIRECTS = 5
         private val REDIRECT_CODES = setOf(301, 302, 303, 307, 308)
         private val APK_FILE_NAME_REGEX = Regex("""^wardrobe-(.+)\.apk$""")
-
-        const val STATIC_MANIFEST_URL = "https://nix18.github.io/wardrobe-website/latest.json"
-        const val GITHUB_RELEASES_FALLBACK_URL = "https://api.github.com/repos/nix18/wardrobe-website/releases/latest"
 
         fun canInstallPackages(context: Context): Boolean =
             Build.VERSION.SDK_INT < Build.VERSION_CODES.O || context.packageManager.canRequestPackageInstalls()

@@ -101,7 +101,7 @@ data class AppSettings(
     /** Whose clothes the AI suggests; null until the user says so */
     val clothesFor: BodyGender? = null,
     /** 自动检查更新频率（关闭 / 12h / 24h / 3d / 7d）；与设备相关，不同步 */
-    val updateCheckInterval: UpdateCheckInterval = UpdateCheckInterval.OFF,
+    val updateCheckInterval: UpdateCheckInterval = UpdateCheckInterval.HOURS_24,
     /** 上次完成更新检查的时间戳（毫秒，0 表示尚未检查）；与设备相关，不同步 */
     val lastUpdateCheckAt: Long = 0L,
     /** 用户选择“忽略此版本”的版本号；与设备相关，不同步 */
@@ -236,7 +236,7 @@ class SettingsRepository @Inject constructor(
             clothesFor = p[Keys.CLOTHES_FOR]?.let { runCatching { BodyGender.valueOf(it) }.getOrNull() },
             updateCheckInterval = p[Keys.UPDATE_CHECK_INTERVAL]
                 ?.let { runCatching { UpdateCheckInterval.valueOf(it) }.getOrNull() }
-                ?: UpdateCheckInterval.OFF,
+                ?: UpdateCheckInterval.HOURS_24,
             lastUpdateCheckAt = p[Keys.LAST_UPDATE_CHECK_AT] ?: 0L,
             skippedUpdateVersion = p[Keys.SKIPPED_UPDATE_VERSION],
         )

@@ -102,7 +102,8 @@ android {
             isMinifyEnabled = false
             isShrinkResources = false
             isDebuggable = false
-            buildConfigField("boolean", "AUTO_UPDATE_SUPPORTED", "false")
+            // This is the build that is published as a release of the fork, so it is also the one that looks for updates
+            buildConfigField("boolean", "AUTO_UPDATE_SUPPORTED", "true")
             applicationIdSuffix = ".debug"
             versionNameSuffix = "-preview"
             signingConfig = signingConfigs.getByName("debug")

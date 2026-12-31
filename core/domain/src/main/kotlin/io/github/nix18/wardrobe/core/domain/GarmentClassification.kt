@@ -4,7 +4,8 @@ import io.github.nix18.wardrobe.core.model.*
 
 /** 新写入、升级、导入共用的分类归一化入口。旧类别只在这里转换。 */
 object GarmentClassification {
-    fun normalize(garment: Garment, catalog: CategoryCatalog): Garment {
+    fun normalize(item: Garment, catalog: CategoryCatalog): Garment {
+        val garment = item.withPiecesOnPhotos()
         val spec = garment.tryOn
         val active = TryOnResolver.resolveParts(spec, garment.categoryIds.map(catalog::type), garment.tags).map { it.id }.toSet()
         val original = spec.identifiedParts.ifEmpty {
