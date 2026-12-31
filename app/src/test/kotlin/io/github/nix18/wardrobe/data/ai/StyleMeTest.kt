@@ -222,7 +222,8 @@ class StyleMeTest : WithCloset() {
         answerWith { closet, _ -> closet.entries.associate { it.value to it.key }.let { ids -> (1..3).map { listOf(ids.getValue("Top 3"), ids.getValue("Bottom $it")) } } }
         val coordinator = stylist()
         val page = GarmentDetailViewModel(SavedStateHandle(mapOf("id" to shirt.id)), garments, images, taxonomy, catalog, providers, outfits)
-        val looks = LooksViewModel(ratings, outfits, tryOns, starter, requests, coordinator, taxonomy, providers, history)
+        val looks = LooksViewModel(ratings, outfits, tryOns, starter, requests, coordinator, taxonomy, providers, history,
+            OutfitRechecker(scope, ai, outfits, garments, taxonomy, settings, ratings, providers, usage, tagger, starter), weather)
         compose.setContent {
             WardrobeTheme {
                 LooksHost(onOpenTryOn = { prepared = true }, onOpenOutfit = {}, onOpenPiece = { _, _ -> }, onOpenAiSettings = {}, viewModel = looks, withConsent = { it() }) {

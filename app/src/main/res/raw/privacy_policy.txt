@@ -1,6 +1,6 @@
 # Wardrobe privacy policy
 
-Last updated November 5, 2026
+Last updated December 31, 2026
 Operator: Yujia Kang (independent developer)
 Contact: kyj20167@gmail.com
 
@@ -20,6 +20,7 @@ The app stores this information on your device. Uninstalling it deletes all loca
 ## 2. When information leaves your device
 
 - AI services: When you tag garments, interpret a query, check duplicates, extract a background, translate items, ask for outfit or shopping suggestions, or generate a catalog thumbnail, model or try-on image, relevant photos, text, and measurements go to the AI provider you configured. Its privacy policy governs processing. The developer cannot access this data. Use photos of yourself or obtain permission from the people shown.
+- Weather: If you set a city, the app asks Open-Meteo (open-meteo.com) for its forecast. Open-Meteo receives the name you search for, and afterwards the position of the city, rounded to about 10 km, together with the internet address of your connection. It receives nothing about you or your clothes. The app never asks for the location of your device. Choose “Don’t use the weather” to stop this.
 - Cloud sync: If you enable it, garment records, models, try-on history, and photos upload to your configured WebDAV or FTP server or to the app-specific folder in your Google Drive.
 
 ## 3. Third-party components
@@ -31,7 +32,7 @@ The app has no advertising, analytics, or push notification components.
 
 ## 4. Permissions
 
-- Network access connects to the AI and sync services you configure.
+- Network access connects to the AI and sync services you configure, and to the weather service if you set a city.
 - The system camera and photo picker handle capturing and selecting photos. The app does not request camera or storage permissions. Saving try-on images uses the system media library without additional permissions.
 
 ## 5. Photos of people and AI-generated content

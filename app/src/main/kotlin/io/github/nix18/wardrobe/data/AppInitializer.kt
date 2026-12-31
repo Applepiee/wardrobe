@@ -1,6 +1,7 @@
 package io.github.nix18.wardrobe.data
 
 import android.util.Log
+import io.github.nix18.wardrobe.data.ai.OutfitRechecker
 import io.github.nix18.wardrobe.data.ai.OutfitUpgrader
 import io.github.nix18.wardrobe.data.repo.BodyProfileRepository
 import io.github.nix18.wardrobe.data.repo.GarmentRepository
@@ -38,6 +39,7 @@ class AppInitializer @Inject constructor(
     private val syncSource: RoomSyncSource,
     private val generation: GenerationKeeper,
     private val upgrader: OutfitUpgrader,
+    private val rechecker: OutfitRechecker,
     private val updateManager: AppUpdateManager,
     @param:ApplicationScope private val scope: CoroutineScope,
 ) {
@@ -47,6 +49,7 @@ class AppInitializer @Inject constructor(
         autoSync.start()
         generation.start()
         upgrader.start()
+        rechecker.start()
         scope.launch {
             runCatching {
                 taxonomy.seedDefaultsIfEmpty()

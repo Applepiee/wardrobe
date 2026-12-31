@@ -72,6 +72,7 @@ import io.github.nix18.wardrobe.core.model.TagDimension
 import io.github.nix18.wardrobe.data.ai.StylistDeckPiece
 import io.github.nix18.wardrobe.data.db.aspectOf
 import io.github.nix18.wardrobe.data.repo.TaxonomySnapshot
+import io.github.nix18.wardrobe.data.repo.of
 import io.github.nix18.wardrobe.ui.components.ActionSheet
 import io.github.nix18.wardrobe.ui.components.AppIcon
 import io.github.nix18.wardrobe.ui.components.ConfirmDialog
@@ -343,12 +344,14 @@ internal fun GarmentDetailContent(
                 }
             }
 
-            if (outfits.isNotEmpty()) {
+            val ratings = LocalLookTools.current.ratings
+            val shown = outfits.filter { ratings.of(it.pieceKeys) != false }
+            if (shown.isNotEmpty()) {
                 Spacer(Modifier.height(16.dp))
                 Text(stringResource(R.string.detail_outfits), style = MaterialTheme.typography.titleSmall)
                 Spacer(Modifier.height(4.dp))
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp), contentPadding = PaddingValues(bottom = 4.dp)) {
-                    itemsIndexed(outfits, key = { _, outfit -> outfit.id }) { index, outfit ->
+                    itemsIndexed(shown, key = { _, outfit -> outfit.id }) { index, outfit ->
                         HistoryTile(outfit, onClick = { onOpenOutfit(outfit.id) }, modifier = Modifier.width(140.dp), colIdx = index % 2)
                     }
                 }

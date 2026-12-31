@@ -6,7 +6,9 @@ import io.github.nix18.wardrobe.core.ai.OutfitPiece
 import io.github.nix18.wardrobe.core.ai.RatedLook
 import io.github.nix18.wardrobe.core.ai.SavedLook
 import io.github.nix18.wardrobe.core.ai.StylistBrief
+import io.github.nix18.wardrobe.core.ai.Time
 import io.github.nix18.wardrobe.core.model.OutfitTags
+import io.github.nix18.wardrobe.core.model.Season
 import io.github.nix18.wardrobe.data.settings.SettingsRepository
 import io.github.nix18.wardrobe.core.ai.image.ImageService
 import io.github.nix18.wardrobe.core.ai.image.ImageQuality
@@ -145,10 +147,11 @@ class AiService @Inject constructor(
         modelId: String?,
         wardrobe: List<ClosetStylistItem>,
         brief: StylistBrief? = null,
+        seasons: Set<Season> = emptySet(),
     ): OutfitTags {
         val provider = providerFor(AiTask.ANALYZE)
         log.log("Describing an outfit → ${provider.name} / ${provider.model}")
-        return service().describeOutfit(provider, imageStore.readForAi(pictureFile, OUTFIT_SIDE), pieces, wearer.of(modelId), wardrobe, brief)
+        return service().describeOutfit(provider, imageStore.readForAi(pictureFile, OUTFIT_SIDE), pieces, wearer.of(modelId), wardrobe, brief, seasons)
     }
 
     suspend fun compare(a: CompareSubject, b: CompareSubject): ComparisonVerdict {
@@ -178,6 +181,7 @@ class AiService @Inject constructor(
         repeatsAllowed: Boolean = false,
         rated: List<RatedLook> = emptyList(),
         count: Int = OutfitInspirationStylist.LOOKS_PER_ROUND,
+        time: Time = Time(),
     ): List<AiOutfitProposal> {
         val provider = providerFor(AiTask.PARSE_QUERY)
         log.log("Outfit ideas → ${provider.name} / ${provider.model}")
@@ -192,6 +196,7 @@ class AiService @Inject constructor(
             rated = rated,
             count = count,
             wearer = wearer.current(),
+            time = time,
         )
     }
 
@@ -201,10 +206,10 @@ class AiService @Inject constructor(
         return service().improveOutfits(provider, items, added, looks, rated)
     }
 
-    suspend fun suggestPurchases(items: List<ClosetStylistItem>, wish: String, avoid: List<String>): List<ShoppingSuggestion> {
+    suspend fun suggestPurchases(items: List<ClosetStylistItem>, wish: String, avoid: List<String>, season: Season? = null): List<ShoppingSuggestion> {
         val provider = providerFor(AiTask.PARSE_QUERY)
         log.log("Shopping suggestions → ${provider.name} / ${provider.model}")
-        return service().suggestPurchases(provider, items, wish, avoid, wearer.current())
+        return service().suggestPurchases(provider, items, wish, avoid, wearer.current(), season)
     }
 
     suspend fun translateToEnglish(texts: List<String>): List<String?> {

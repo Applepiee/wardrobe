@@ -4,9 +4,13 @@ import dagger.Lazy
 import io.github.nix18.wardrobe.core.ai.AiException
 import io.github.nix18.wardrobe.core.ai.AiOutfitProposal
 import io.github.nix18.wardrobe.core.ai.ClosetStylistItem
+import io.github.nix18.wardrobe.core.ai.Time
+import io.github.nix18.wardrobe.core.ai.sharedSeasons
+import io.github.nix18.wardrobe.core.ai.suits
 import io.github.nix18.wardrobe.core.domain.TryOnResolver
 import io.github.nix18.wardrobe.core.model.Garment
 import io.github.nix18.wardrobe.core.model.NormalizedRect
+import io.github.nix18.wardrobe.core.model.Season
 import io.github.nix18.wardrobe.core.model.TagDimension
 import io.github.nix18.wardrobe.core.model.TryOnSlot
 import io.github.nix18.wardrobe.core.model.WornGarment
@@ -14,6 +18,7 @@ import io.github.nix18.wardrobe.data.repo.GarmentRepository
 import io.github.nix18.wardrobe.data.repo.OutfitRatingRepository
 import io.github.nix18.wardrobe.data.repo.TaxonomyRepository
 import io.github.nix18.wardrobe.data.repo.TaxonomySnapshot
+import io.github.nix18.wardrobe.data.weather.WeatherRepository
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
@@ -42,6 +47,8 @@ data class StylistDeckPiece(
     val bbox: NormalizedRect?,
     val slot: TryOnSlot,
     val categoryIds: List<String>,
+    /** Empty when nobody said when it is worn */
+    val seasons: Set<Season> = emptySet(),
 )
 
 fun Garment.toStylistDeckPieces(taxonomy: TaxonomySnapshot): List<StylistDeckPiece> =
@@ -59,6 +66,7 @@ fun Garment.toStylistDeckPieces(taxonomy: TaxonomySnapshot): List<StylistDeckPie
             bbox = part.bbox,
             slot = slot,
             categoryIds = listOfNotNull(part.categoryId).ifEmpty { categoryIds },
+            seasons = Season.of(tagsOf(part, TagDimension.SEASON)),
         )
     }
 
@@ -74,7 +82,7 @@ fun List<Garment>.toStylistItems(taxonomy: TaxonomySnapshot): List<ClosetStylist
             slot = slot.name,
             categories = taxonomy.names(listOfNotNull(part.categoryId).ifEmpty { g.categoryIds }),
             colors = mergedTag(TagDimension.COLOR),
-            seasons = mergedTag(TagDimension.SEASON),
+            seasons = g.tagsOf(part, TagDimension.SEASON),
             styles = (taxonomy.names(g.styleIds) + mergedTag(TagDimension.STYLE)).distinct(),
             materials = mergedTag(TagDimension.MATERIAL),
             occasions = mergedTag(TagDimension.OCCASION),
@@ -85,8 +93,19 @@ fun List<Garment>.toStylistItems(taxonomy: TaxonomySnapshot): List<ClosetStylist
     }
 }
 
+/** The time of the year Style Me makes looks for, when the user chose it */
+enum class SeasonChoice(val season: Season?) {
+    SPRING(Season.SPRING), SUMMER(Season.SUMMER), AUTUMN(Season.AUTUMN), WINTER(Season.WINTER), ANY(null);
+
+    companion object {
+        fun of(season: Season): SeasonChoice = entries.first { it.season == season }
+    }
+}
+
 data class AiStylistUiState(
     val wish: String = "",
+    /** Null follows the wish, and otherwise the calendar */
+    val season: SeasonChoice? = null,
     val generating: Boolean = false,
     val proposals: List<AiOutfitProposal> = emptyList(),
     /** The wish [proposals] were made for */
@@ -114,6 +133,9 @@ data class AiStylistUiState(
             error = null,
         )
     }
+
+    /** What new looks will be for; the wish may name a season, such as "a summer wedding" */
+    fun seasonFor(now: Season): SeasonChoice = season ?: Season.named(wish).singleOrNull()?.let(SeasonChoice::of) ?: SeasonChoice.of(now)
 
     val activeProposal: AiOutfitProposal?
         get() = proposals.getOrNull(activeIndex)
@@ -144,6 +166,7 @@ class OutfitStylistCoordinator @Inject constructor(
     private val taxonomy: TaxonomyRepository,
     private val history: LookHistory,
     private val ratings: OutfitRatingRepository,
+    private val weather: WeatherRepository,
 ) {
     private val _state = MutableStateFlow(AiStylistUiState())
     val state: StateFlow<AiStylistUiState> = _state.asStateFlow()
@@ -168,6 +191,11 @@ class OutfitStylistCoordinator @Inject constructor(
 
     fun setWish(wish: String) {
         _state.update { it.copy(wish = wish.take(120), error = null) }
+    }
+
+    fun setSeason(season: SeasonChoice) {
+        // What it would be anyway isn't a choice: next month it is another season. With a pinned piece it may not be what it would be.
+        _state.update { it.copy(season = season.takeIf { s -> it.pinnedIds.isNotEmpty() || s != it.copy(season = null).seasonFor(weather.today.value.season) }, error = null) }
     }
 
     fun selectProposal(index: Int) {
@@ -208,14 +236,19 @@ class OutfitStylistCoordinator @Inject constructor(
 
     /** Shows the looks that were open when the app was closed, unless something else was started already */
     suspend fun restore() {
-        fun AiStylistUiState.untouched() = proposals.isEmpty() && !generating && wish.isBlank() && pinnedIds.isEmpty()
+        fun AiStylistUiState.untouched() = proposals.isEmpty() && !generating && wish.isBlank() && pinnedIds.isEmpty() && season == null
         if (!_state.value.untouched()) return
-        val here = garments.getAll().toStylistItems(taxonomy.current()).mapTo(HashSet()) { it.id }
-        val last = history.lastList().filter { here.containsAll(it.pieces) }.ifEmpty { return }
+        val items = garments.getAll().toStylistItems(taxonomy.current()).associateBy { it.id }
+        val here = items.keys
+        val now = weather.today.value.seasons
+        val last = history.lastList().filter { here.containsAll(it.pieces) }
+            // Looks from another time of the year are only found under the earlier looks
+            .filter { look -> look.season != null || Season.named(look.wish).isNotEmpty() || look.look.garmentIds.mapNotNull(items::get).sharedSeasons().any { it in now } }.ifEmpty { return }
         val newest = last.maxOf { it.at }
         _state.update { now ->
             if (!now.untouched()) now else now.copy(
                 wish = last.last().wish,
+                season = last.last().season,
                 proposals = last.map { it.look },
                 proposalsWish = last.last().wish,
                 list = last.last().list,
@@ -240,6 +273,21 @@ class OutfitStylistCoordinator @Inject constructor(
         _state.value = AiStylistUiState(pinnedIds = setOf(pieceKey))
         // Looks from before are better than none for a piece that was just chosen
         generate(languageTag = languageTag, repeatsAllowed = true)
+    }
+
+    /**
+     * The season new looks are for. Around a summer blazer looks for the winter make no sense, so then it is the next
+     * season the [pinned] pieces are worn in, which also shows on the page.
+     */
+    private suspend fun timeFor(pinned: List<ClosetStylistItem>): Time {
+        val today = weather.current()
+        val now = _state.value
+        val choice = now.seasonFor(today.season).season
+        val time = if (choice == today.season) today.time else Time(setOfNotNull(choice))
+        if (now.season != null || Season.named(now.wish).isNotEmpty() || pinned.all { it.suits(time.seasons) }) return time
+        val next = today.season.andNext().firstOrNull { s -> pinned.all { it.suits(setOf(s)) } } ?: today.season.andNext().first { s -> pinned.any { !it.suits(time.seasons) && it.suits(setOf(s)) } }
+        _state.update { it.copy(season = SeasonChoice.of(next)) }
+        return Time(setOf(next))
     }
 
     suspend fun generate(
@@ -270,7 +318,9 @@ class OutfitStylistCoordinator @Inject constructor(
                 return
             }
 
-            val validPinIds = _state.value.pinnedIds.filter { id -> stylistItems.any { it.id == id } }
+            val pinned = stylistItems.filter { it.id in _state.value.pinnedIds }
+            val validPinIds = pinned.map { it.id }
+            val time = timeFor(pinned)
             val seen = history.seen()
             val proposals = withContext(Dispatchers.IO) {
                 aiService.get().recommendOutfits(
@@ -281,6 +331,7 @@ class OutfitStylistCoordinator @Inject constructor(
                     seen = seen,
                     repeatsAllowed = repeatsAllowed,
                     rated = ratings.forStylist(stylistItems),
+                    time = time,
                 )
             }
             if (round !== mine) return
@@ -300,7 +351,7 @@ class OutfitStylistCoordinator @Inject constructor(
             val at = System.currentTimeMillis()
             update { it.withNewLooks(proposals, effectiveWish, at) }
             val list = _state.value.list
-            history.add(proposals.map { EarlierLook(it, effectiveWish, at, list, validPinIds) })
+            history.add(proposals.map { EarlierLook(it, effectiveWish, at, list, validPinIds, season = _state.value.season) })
         } catch (ce: CancellationException) {
             update { it.copy(generating = false) }
             throw ce

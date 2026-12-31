@@ -3,6 +3,7 @@ package io.github.nix18.wardrobe.core.ai
 /** What makes an outfit good. The stylist who puts it together and the one who rates the picture get the same words, so that they agree. */
 internal object OutfitStandard {
     const val TEXT = "the colours go together; the fit and the proportions work; the pieces share a style and a level of formality that suit the occasion; " +
+        "fabrics, weights and colours belong to the same season, also for indoors and for formal wear; " +
         "and the look is finished: shoes that belong to it, a belt in the tone of the shoes when the waistband shows, and a layer where it needs one"
 }
 

@@ -36,7 +36,7 @@ The animated cat companion and its speech bubbles are gone.
 
 ## Outfits tab
 
-**Outfits** takes the place of Search in the bottom bar. It lists every outfit made in the try-on, with filters for weather (hot, warm, cool, cold, rain) and occasion (everyday, work, formal, date, party, sport, home, vacation) and a search through titles, descriptions, styles and pieces. Search for single items opens with the magnifying glass at the top of the wardrobe page.
+**Outfits** takes the place of Search in the bottom bar. It lists every outfit made in the try-on, with filters for the time of the year, the occasion (everyday, work, formal, date, party, sport, home, vacation) and the weather (hot, warm, cool, cold, rain) and a search through titles, descriptions, styles and pieces. Search for single items opens with the magnifying glass at the top of the wardrobe page.
 
 After a try-on the text model gets a small version of the picture and the names, fabric, thickness, sleeve length and season of the pieces, and writes a title, a description, the occasions and the weather (`OutfitTagger`). This follows the setting for automatic recognition. Older outfits are described with one tap on **Describe and rate**. On an outfit's page every occasion and weather is a button, so a wrong tag is one tap away from being right; a new description is only made on request.
 
@@ -44,13 +44,32 @@ The same request rates the outfit from 0 to 100, says why, and names what would 
 
 Outfits that were described before there were scores only get a score; their description and tags stay.
 
+### Seasons, today and the weather
+
+Outfits for the season it is now come first, then those for another time of the year, then those whose clothes have no season in common. An outfit is right for the seasons all of its clothes are tagged with (`Season.shared`): with a blazer for spring and summer it isn't a winter outfit, also not indoors. Clothes without a season tag are worn all year, and a T-shirt under a sweater of the season doesn't count. This is read from the tags each time, so correcting the tag of one piece puts every outfit with it in the right place, without AI. On an outfit's page the seasons can be changed for that outfit alone.
+
+**Today** shows what suits the season and the weather, the best first: what fits the temperature, then what you like, then the score. An outfit that is one or two steps too light stays in the list with **Add a layer**. On a rainy day outfits for the rain come first. What a day feels like between 8:00 and 20:00 decides: from 25° is hot, from 18° warm, from 10° cool, and below that cold. A cold day in spring also allows winter clothes, and a cool day in summer those of spring and autumn, but a mild day in winter doesn't bring summer clothes back.
+
+The forecast comes from [Open-Meteo](https://open-meteo.com/), without an account or key (`WeatherRepository`). You type in a city once; the app doesn't ask for the position of the phone. Open-Meteo gets the name you search for and then the position of the city, rounded to about 10 km. Without a city or a connection the season is used alone. The forecast is asked for at most every 2 hours, when it is needed.
+
+An outfit with a thumbs down disappears from the list right away, with **Undo**, and is only shown with the filter **Disliked**.
+
+### When clothes change
+
+Every outfit remembers how its clothes were: the photo, the fit, and the tags that describe the look (`PieceState`). `OutfitRechecker` compares that with the wardrobe:
+
+- With other colors, another photo or another fit the picture is out of date. The outfit gets the mark **Clothes changed**, and its page says what changed. **New picture** makes the try-on again with the same model, pose and background, replaces the old picture and rates the outfit again; **Keep this one** accepts it as it is. A new picture costs as much as a try-on, so none is made without a tap, and the price is shown before.
+- With other tags, such as the fabric, only the description and the score are made again. That is a small text request with a small picture, done by itself for at most 20 outfits each time the app runs; the rest waits for **Rate again**. The occasions, weather and seasons of the outfit stay.
+
+Outfits from before 0.2.134 only knew the photo. Colors that were corrected before are found, but a fit that was changed before isn't.
+
 ## Ratings and looks for today
 
 Every combination of clothes has a thumbs up and a thumbs down: in Style Me, in the outfits list and on an outfit's page. A rating belongs to the pieces and not to one picture, so the same outfit has it everywhere, and a second tap takes it back. Ratings are synced and in backups.
 
 The stylist gets the latest liked and disliked outfits with what they were for, those for the same occasion first, and what clearly comes with one kind of rating over all of them, such as "color navy (6 of 7)" (`OutfitTaste`). A disliked combination is never suggested again, also not with something added to it.
 
-**For today** at the top of the Outfits tab shows 3 looks, made once a day when the tab is opened the first time, for the occasion chosen there. Weekdays and the weekend each remember their own occasion. **More** adds others behind them. The AI is told the season, which follows from the date and the time zone; the app doesn't know the weather. It is one text request per day and occasion, and it can be turned off.
+**For today** at the top of the Outfits tab shows 3 looks, made once a day when the tab is opened the first time, for the occasion chosen there. Weekdays and the weekend each remember their own occasion. **More** adds others behind them. The AI is told the season, which follows from the date and the time zone, and the weather when a city is set. It is one text request per day and occasion, and it can be turned off.
 
 ## Better versions with something new
 
@@ -62,7 +81,7 @@ When something was added to the wardrobe and recognized, the text model compares
 
 Every look has **Add to queue**, which makes the try-on image in the background with the model, pose and background that are chosen on the try-on page, without leaving the look. The button then shows how far it is and opens the finished outfit.
 
-Style Me gives up to 6 looks at a time instead of 3, and **More looks** adds others behind them. It doesn't repeat the last 40 looks: the app tells the AI which they are and which clothes were shown often, and filters out repeats itself: a look counts as new with another top, bottom or dress, or in a small closet with at least one other piece. The AI sees up to 250 items instead of 60, in a new order each time, under short ids that keep the request small.
+Style Me gives up to 6 looks at a time instead of 3, and **More looks** adds others behind them. They are for the season it is now, unless another one or **Any season** is chosen above the looks or the wish names one, such as a summer wedding. The app leaves clothes of other seasons out of what the AI can choose from (`SeasonalCloset`), and the same goes for the looks for today, the tips under a score and better versions. Only when nothing is left to wear as a top, bottom or shoes does it take the season next to it. Around a pinned piece of another season the looks are for the next season it is worn in. It doesn't repeat the last 40 looks: the app tells the AI which they are and which clothes were shown often, and filters out repeats itself: a look counts as new with another top, bottom or dress, or in a small closet with at least one other piece. The AI sees up to 250 items instead of 60, in a new order each time, under short ids that keep the request small.
 
 The last 100 looks of Style Me and **For today** are kept in the app and listed under **Earlier looks**, the latest first, with everything a new look has (`LookHistory`). What Style Me leaves out is always taken from that list, so a look is never both gone and off limits. Removing a look there lets it come back. When the app is opened again, Style Me shows the list that was open last. Looks from before there was a list are in it as well, without their title and explanation.
 

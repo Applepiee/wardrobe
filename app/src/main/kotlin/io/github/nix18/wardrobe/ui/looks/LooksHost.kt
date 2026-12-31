@@ -11,11 +11,14 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
+import io.github.nix18.wardrobe.core.model.Season
 import io.github.nix18.wardrobe.core.model.WornGarment
 import io.github.nix18.wardrobe.data.ai.AiStylistUiState
 import io.github.nix18.wardrobe.data.ai.EarlierLook
 import io.github.nix18.wardrobe.data.ai.LookHistory
+import io.github.nix18.wardrobe.data.ai.OutfitRechecker
 import io.github.nix18.wardrobe.data.ai.OutfitStylistCoordinator
+import io.github.nix18.wardrobe.data.ai.SeasonChoice
 import io.github.nix18.wardrobe.data.ai.StylistDeckPiece
 import io.github.nix18.wardrobe.data.repo.AiProviderRepository
 import io.github.nix18.wardrobe.data.repo.OutfitRatingRepository
@@ -27,6 +30,7 @@ import io.github.nix18.wardrobe.data.tryon.QueueProblem
 import io.github.nix18.wardrobe.data.tryon.TryOnGenerator
 import io.github.nix18.wardrobe.data.tryon.TryOnJob
 import io.github.nix18.wardrobe.data.tryon.TryOnStarter
+import io.github.nix18.wardrobe.data.weather.WeatherRepository
 import io.github.nix18.wardrobe.ui.components.atelier.OutfitDeckSheet
 import io.github.nix18.wardrobe.ui.settings.rememberPortraitConsent
 import io.github.nix18.wardrobe.ui.tryon.TryOnRequests
@@ -42,7 +46,7 @@ import javax.inject.Inject
 data class LooksState(val ratings: Ratings = emptyMap(), val jobs: List<TryOnJob> = emptyList(), val made: Map<Set<String>, String> = emptyMap())
 
 /** What the Style Me sheet shows */
-data class StyleMeState(val pieces: List<StylistDeckPiece> = emptyList(), val taxonomy: TaxonomySnapshot = TaxonomySnapshot(emptyList()), val aiConfigured: Boolean = true, val earlier: List<EarlierLook> = emptyList())
+data class StyleMeState(val pieces: List<StylistDeckPiece> = emptyList(), val taxonomy: TaxonomySnapshot = TaxonomySnapshot(emptyList()), val aiConfigured: Boolean = true, val earlier: List<EarlierLook> = emptyList(), val now: Season? = null)
 
 @HiltViewModel
 class LooksViewModel @Inject constructor(
@@ -55,6 +59,8 @@ class LooksViewModel @Inject constructor(
     taxonomy: TaxonomyRepository,
     private val providers: AiProviderRepository,
     private val history: LookHistory,
+    private val rechecker: OutfitRechecker,
+    weather: WeatherRepository,
 ) : ViewModel() {
     val state: StateFlow<LooksState> = combine(ratings.ratings, generator.jobs, outfits.outfits) { rated, jobs, all ->
         LooksState(rated, jobs, all.sortedBy { it.createdAt }.associate { it.pieceKeys.toSet() to it.id })
@@ -63,8 +69,8 @@ class LooksViewModel @Inject constructor(
     val looks: StateFlow<AiStylistUiState> = stylist.state
 
     /** Only read while the sheet is open */
-    val styleMe: Flow<StyleMeState> = combine(stylist.deckPieces, taxonomy.snapshot, providers.providers, history.looks) { pieces, snapshot, services, earlier ->
-        StyleMeState(pieces, snapshot, services.any { !it.apiFormat.generatesImages }, earlier)
+    val styleMe: Flow<StyleMeState> = combine(stylist.deckPieces, taxonomy.snapshot, providers.providers, history.looks, weather.today) { pieces, snapshot, services, earlier, today ->
+        StyleMeState(pieces, snapshot, services.any { !it.apiFormat.generatesImages }, earlier, today.season)
     }
 
     fun rate(pieces: List<String>, liked: Boolean?, occasion: String) {
@@ -75,6 +81,10 @@ class LooksViewModel @Inject constructor(
         viewModelScope.launch {
             starter.queue(request.worn, request.title, request.note, request.storeItemId, request.setup)?.let(onProblem)
         }
+    }
+
+    fun makeAgain(outfits: List<String>, onProblem: (QueueProblem) -> Unit) {
+        viewModelScope.launch { rechecker.makeAgain(outfits)?.let(onProblem) }
     }
 
     fun prefillTryOn(items: List<WornGarment>, wearNote: String) = requests.prefillGarments(items, wearNote)
@@ -99,6 +109,8 @@ class LooksViewModel @Inject constructor(
     }
 
     fun setWish(wish: String) = stylist.setWish(wish)
+
+    fun setSeason(season: SeasonChoice) = stylist.setSeason(season)
 
     fun select(index: Int) = stylist.selectProposal(index)
 
@@ -135,6 +147,7 @@ fun LooksHost(
             viewModel.prefillTryOn(items, wearNote)
             onOpenTryOn()
         },
+        onMakeAgain = { ids, onProblem -> withConsent { viewModel.makeAgain(ids, onProblem) } },
         onOpenOutfit = { open = false; onOpenOutfit(it) },
         onOpenPiece = { id, partId -> open = false; onOpenPiece(id, partId) },
         onOpenAiSettings = { open = false; onOpenAiSettings() },
@@ -163,6 +176,8 @@ fun LooksHost(
                 onSendToTryOn = tools.onTryOn,
                 earlier = sheet.earlier,
                 onRemoveEarlier = viewModel::forget,
+                now = sheet.now,
+                onSeason = viewModel::setSeason,
             )
         }
     }

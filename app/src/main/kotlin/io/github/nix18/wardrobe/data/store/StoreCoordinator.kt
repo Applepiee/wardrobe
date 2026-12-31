@@ -2,6 +2,8 @@ package io.github.nix18.wardrobe.data.store
 
 import android.net.Uri
 import android.util.Log
+import io.github.nix18.wardrobe.core.ai.Time
+import io.github.nix18.wardrobe.core.ai.suits
 import io.github.nix18.wardrobe.core.domain.GarmentClassification
 import io.github.nix18.wardrobe.core.model.Garment
 import io.github.nix18.wardrobe.core.model.GarmentImage
@@ -21,6 +23,7 @@ import io.github.nix18.wardrobe.data.repo.OutfitRatingRepository
 import io.github.nix18.wardrobe.data.repo.OutfitRepository
 import io.github.nix18.wardrobe.data.repo.TaxonomyRepository
 import io.github.nix18.wardrobe.data.tryon.toUserMessage
+import io.github.nix18.wardrobe.data.weather.WeatherRepository
 import io.github.nix18.wardrobe.di.ApplicationScope
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -53,6 +56,7 @@ class StoreCoordinator @Inject constructor(
     private val outfits: OutfitRepository,
     private val tagger: OutfitTagger,
     private val catalog: CatalogGenerator,
+    private val weather: WeatherRepository,
 ) {
     private val _work = MutableStateFlow(StoreWork())
     val work: StateFlow<StoreWork> = _work.asStateFlow()
@@ -117,6 +121,9 @@ class StoreCoordinator @Inject constructor(
         val piece = listOf(item.garment).toStylistItems(snapshot).filter { it.id == item.piece }
         val owned = garments.getAll().toStylistItems(snapshot)
         if (owned.isEmpty()) error("Your wardrobe is still empty. Add some of your clothes first")
+        // Something for the summer is often bought in winter: then the looks are for the summer too
+        val now = weather.today.value.season
+        val season = now.andNext().firstOrNull { s -> piece.all { it.suits(setOf(s)) } } ?: now
         val looks = ai.recommendOutfits(
             items = piece + owned,
             wish = "Show how the pinned piece, which is still in a store, goes with the clothes the user already has",
@@ -124,6 +131,7 @@ class StoreCoordinator @Inject constructor(
             seen = item.looks.map { it.garmentIds },
             rated = ratings.forStylist(owned),
             count = LOOKS,
+            time = Time(setOf(season)),
         ).filter { it.garmentIds.size > 1 }
         if (looks.isEmpty()) error(if (item.looks.isEmpty()) "The AI found nothing in your wardrobe that goes with this" else "The AI found nothing else that goes with this")
         store.update(item.id) { if (it.piece == item.piece) it.copy(looks = it.looks + looks) else it }

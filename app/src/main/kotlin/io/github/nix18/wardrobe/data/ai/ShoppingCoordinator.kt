@@ -7,6 +7,7 @@ import io.github.nix18.wardrobe.data.repo.TaxonomyRepository
 import io.github.nix18.wardrobe.data.settings.SavedShopping
 import io.github.nix18.wardrobe.data.settings.SettingsRepository
 import io.github.nix18.wardrobe.data.tryon.toUserMessage
+import io.github.nix18.wardrobe.data.weather.WeatherRepository
 import io.github.nix18.wardrobe.di.ApplicationScope
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -46,6 +47,7 @@ class ShoppingCoordinator @Inject constructor(
     private val garments: GarmentRepository,
     private val taxonomy: TaxonomyRepository,
     private val settings: SettingsRepository,
+    private val weather: WeatherRepository,
 ) {
     private val saving = Mutex()
     private val _state = MutableStateFlow(ShoppingState())
@@ -73,7 +75,7 @@ class ShoppingCoordinator @Inject constructor(
                     return@launch
                 }
                 val before = _state.value
-                val result = ai.suggestPurchases(items, before.wish, avoid = before.removed + before.suggestions.map { it.title })
+                val result = ai.suggestPurchases(items, before.wish, avoid = before.removed + before.suggestions.map { it.title }, season = weather.today.value.season)
                 if (result.isEmpty()) error("The AI returned no suggestions. Try again")
                 val now = System.currentTimeMillis()
                 val known = _state.value.run { suggestions.map { it.title } + removed }.mapTo(HashSet()) { it.lowercase() }

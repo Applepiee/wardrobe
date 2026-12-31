@@ -3,8 +3,11 @@ package io.github.nix18.wardrobe.data.ai
 import io.github.nix18.wardrobe.core.ai.ClosetStylistItem
 import io.github.nix18.wardrobe.core.ai.OutfitImprover
 import io.github.nix18.wardrobe.core.ai.OwnedClothes
+import io.github.nix18.wardrobe.core.ai.sharedSeasons
+import io.github.nix18.wardrobe.core.ai.suits
 import io.github.nix18.wardrobe.core.model.BuyTip
 import io.github.nix18.wardrobe.core.model.Outfit
+import io.github.nix18.wardrobe.core.model.Season
 import io.github.nix18.wardrobe.data.repo.PieceFinder
 
 /**
@@ -23,9 +26,13 @@ fun tipsFor(outfit: Outfit, items: List<ClosetStylistItem>, pieces: List<Stylist
     val deck = pieces.associateBy { it.key }
     val worn = outfit.pieceKeys.mapNotNull(finder::find).distinct()
     val whole = finder.findAll(outfit.pieceKeys) != null
-    val (wornItems, spare) = items.partition { it.id in worn }
+    val (wornItems, others) = items.partition { it.id in worn }
+    // A blazer for the summer doesn't help an outfit for the winter
+    val seasons = outfit.tags?.seasons?.let(Season::of) ?: wornItems.sortedBy { worn.indexOf(it.id) }.sharedSeasons()
+    val spare = others.filter { it.suits(seasons) }
+    val offSeason = others.mapTo(HashSet()) { it.id } - spare.mapTo(HashSet()) { it.id }
     return outfit.tags?.buys.orEmpty().mapNotNull { tip ->
-        if (tip.owned in worn || tip.owned == null && OwnedClothes.find(tip.title, wornItems) != null) return@mapNotNull null
+        if (tip.owned in worn || tip.owned in offSeason || tip.owned == null && OwnedClothes.find(tip.title, wornItems) != null) return@mapNotNull null
         val piece = (tip.owned?.let(deck::get) ?: OwnedClothes.find(tip.title, spare)?.let { deck[it.id] }) ?: return@mapNotNull OutfitTip(tip)
         // One belt takes the place of the other, also when the AI didn't say so
         val gone = tip.replaces?.let(finder::find)?.let(::setOf) ?: wornItems.filter { OwnedClothes.sameKind(piece.name, it) }.mapTo(HashSet()) { it.id }

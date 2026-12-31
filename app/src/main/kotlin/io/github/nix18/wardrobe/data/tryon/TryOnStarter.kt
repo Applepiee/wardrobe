@@ -32,17 +32,17 @@ class TryOnStarter @Inject constructor(
 
     /**
      * Null when it is in the queue. A look that is already there isn't added again, and one that failed gets another try.
-     * [like] is used instead of what is chosen on the try-on page.
+     * [like] is used instead of what is chosen on the try-on page; [replaces] is the outfit that gets the picture.
      */
-    suspend fun queue(worn: List<WornGarment>, title: String, note: String = "", storeItemId: String? = null, like: TryOnSetup? = null): QueueProblem? {
+    suspend fun queue(worn: List<WornGarment>, title: String, note: String = "", storeItemId: String? = null, like: TryOnSetup? = null, replaces: String? = null): QueueProblem? {
         if (providers.getAll().none { it.apiFormat.generatesImages }) return QueueProblem.NO_SERVICE
         val chosen = like ?: setup
         val models = bodies.profiles.first()
         val model = models.firstOrNull { it.id == chosen.modelId } ?: models.firstOrNull { it.isDefault } ?: models.firstOrNull()
         if (model?.frontImage == null) return QueueProblem.NO_MODEL
-        val same = generator.jobs.value.firstOrNull { it.storeItemId == storeItemId && it.wears(worn.map { w -> w.key }) }
+        val same = generator.jobs.value.firstOrNull { it.storeItemId == storeItemId && it.replaces == replaces && it.wears(worn.map { w -> w.key }) }
         when {
-            same == null -> generator.start(model.id, worn, note, chosen.poseId, title, chosen.look.relativeTo(model.look), chosen.backgroundId, storeItemId)
+            same == null -> generator.start(model.id, worn, note, chosen.poseId, title, chosen.look.relativeTo(model.look), chosen.backgroundId, storeItemId, replaces)
             same.error != null -> generator.retry(same.id)
         }
         return null

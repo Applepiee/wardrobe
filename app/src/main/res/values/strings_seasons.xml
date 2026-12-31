@@ -1,0 +1,75 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- When to wear it -->
+    <string name="season_title">When</string>
+    <string name="season_label">Season</string>
+    <string name="season_now">%1$s, now</string>
+    <string name="season_any">Any season</string>
+    <string name="season_today">Today</string>
+    <string name="season_mixed">Mixed seasons</string>
+    <string name="season_section_now">For now: %1$s</string>
+    <string name="season_section_other">For another time of the year</string>
+    <string name="season_section_mixed">Clothes of different seasons</string>
+    <string name="season_from_clothes">From the season tags of the clothes. Tap to change it for this outfit.</string>
+    <string name="season_from_clothes_none">No season suits all of its clothes. Tap to choose one yourself.</string>
+    <string name="season_chosen">You chose this.</string>
+    <string name="season_follow_clothes">Follow the clothes</string>
+    <string name="season_add_layer">Add a layer</string>
+    <string name="season_none_today">No outfit for today yet.</string>
+    <string name="season_none_mixed">Every outfit has a season that suits all of its clothes.</string>
+
+    <!-- Weather -->
+    <string name="weather_now">%1$s: %2$d° now, %3$d° to %4$d° today</string>
+    <string name="weather_feels">Feels like %1$d° during the day.</string>
+    <string name="weather_rain">Rain expected.</string>
+    <string name="weather_snow">Snow expected.</string>
+    <string name="weather_source">Weather data by Open-Meteo.com</string>
+    <string name="weather_loading">Getting the weather for %1$s…</string>
+    <string name="weather_failed">Couldn’t get the weather for %1$s, so only the season counts.</string>
+    <string name="weather_no_city">Set your city, and Today also looks at the weather.</string>
+    <string name="weather_set_city">Set city</string>
+    <string name="weather_change">Change</string>
+    <string name="weather_city_title">Your city</string>
+    <string name="weather_city_label">City or town</string>
+    <string name="weather_city_search">Search</string>
+    <string name="weather_city_none">No place with this name. Check the spelling, or try a larger town nearby.</string>
+    <string name="weather_city_failed">Couldn’t search. Check your connection and try again.</string>
+    <string name="weather_city_forget">Don’t use the weather</string>
+    <string name="weather_city_privacy">The forecast comes from Open-Meteo.com. It receives the name you search for, and then the city’s position to about 10 km. The app doesn’t ask where your phone is.</string>
+
+    <!-- Rated down -->
+    <string name="outfits_disliked">Disliked (%1$d)</string>
+    <string name="outfits_hidden">Hidden. It’s still under “Disliked”.</string>
+    <string name="outfits_undo">Undo</string>
+    <string name="outfits_more_filters">Weather</string>
+
+    <!-- Clothes that changed after the outfit was made -->
+    <string name="changed_badge">Clothes changed</string>
+    <string name="changed_on_its_way">New picture coming</string>
+    <string name="changed_filter">Clothes changed (%1$d)</string>
+    <plurals name="changed_notice">
+        <item quantity="one">1 outfit has clothes you changed since its picture was made.</item>
+        <item quantity="other">%1$d outfits have clothes you changed since their pictures were made.</item>
+    </plurals>
+    <string name="changed_make_all">New pictures</string>
+    <plurals name="changed_confirm_title">
+        <item quantity="one">Make 1 new picture?</item>
+        <item quantity="other">Make %1$d new pictures?</item>
+    </plurals>
+    <string name="changed_confirm_cost">This costs about %1$s.</string>
+    <string name="changed_confirm_text">The new pictures replace the old ones, and AI rates the outfits again.</string>
+    <string name="changed_confirm">Make them</string>
+    <plurals name="changed_tags_notice">
+        <item quantity="one">1 outfit has clothes with new tags, so its score may be off.</item>
+        <item quantity="other">%1$d outfits have clothes with new tags, so their scores may be off.</item>
+    </plurals>
+    <string name="changed_rate_again">Rate again</string>
+    <string name="changed_title">Its clothes changed</string>
+    <string name="changed_colors">%1$s: other colors</string>
+    <string name="changed_photo">%1$s: another photo</string>
+    <string name="changed_fit">%1$s: another fit</string>
+    <string name="changed_explain">The picture still shows the outfit as it was. A new one replaces it, and AI then rates the outfit again.</string>
+    <string name="changed_keep">Keep this one</string>
+    <string name="changed_make">New picture</string>
+    <string name="changed_make_cost">New picture, about %1$s</string>
+</resources>

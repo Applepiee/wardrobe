@@ -82,6 +82,7 @@ Assign providers to individual tasks, configure concurrency and retries per prov
 ## Privacy
 
 - Wardrobe has no app backend. Photos go to your configured AI provider only when you use AI features.
+- If you set a city on the Outfits page, the app gets the forecast from [Open-Meteo](https://open-meteo.com/), which receives the name you search for and the position of that city to about 10 km. The app doesn’t ask for the location of your phone.
 - The app asks you to accept the [privacy policy](app/src/main/res/raw/privacy_policy.txt) on first launch and asks separately before sending photos of people for AI processing. You can withdraw consent in About.
 - AI-generated images display a label. Saved or shared images also include a visible label and embedded XMP metadata under GB 45438-2025.
 

@@ -3,6 +3,7 @@ package io.github.nix18.wardrobe.ui.tryon
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.net.Uri
+import androidx.annotation.StringRes
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -77,13 +78,19 @@ import io.github.nix18.wardrobe.core.model.NormalizedRect
 import io.github.nix18.wardrobe.core.model.Occasion
 import io.github.nix18.wardrobe.core.model.Outfit
 import io.github.nix18.wardrobe.core.model.OutfitTags
+import io.github.nix18.wardrobe.core.model.PieceChange
+import io.github.nix18.wardrobe.core.model.Season
 import io.github.nix18.wardrobe.core.model.TryOnView
 import io.github.nix18.wardrobe.core.model.Weather
+import io.github.nix18.wardrobe.data.ai.OutfitChanges
+import io.github.nix18.wardrobe.data.ai.OutfitRechecker
 import io.github.nix18.wardrobe.data.ai.OutfitStylistCoordinator
 import io.github.nix18.wardrobe.data.ai.OutfitTagger
 import io.github.nix18.wardrobe.data.ai.OutfitTip
 import io.github.nix18.wardrobe.data.ai.OutfitUpgrader
 import io.github.nix18.wardrobe.data.ai.StylistDeckPiece
+import io.github.nix18.wardrobe.data.ai.changes
+import io.github.nix18.wardrobe.data.ai.seasons
 import io.github.nix18.wardrobe.data.ai.tipsFor
 import io.github.nix18.wardrobe.data.ai.toStylistItems
 import io.github.nix18.wardrobe.data.background.BackgroundRepository
@@ -94,6 +101,7 @@ import io.github.nix18.wardrobe.data.repo.BodyProfileRepository
 import io.github.nix18.wardrobe.data.repo.GarmentRepository
 import io.github.nix18.wardrobe.data.repo.OutfitRepository
 import io.github.nix18.wardrobe.data.repo.TaxonomyRepository
+import io.github.nix18.wardrobe.data.tryon.QueueProblem
 import io.github.nix18.wardrobe.data.tryon.TryOnSetup
 import io.github.nix18.wardrobe.ui.components.ActionSheet
 import io.github.nix18.wardrobe.ui.components.AiLabelledImage
@@ -110,8 +118,12 @@ import io.github.nix18.wardrobe.ui.components.TagPill
 import io.github.nix18.wardrobe.ui.components.TextTabs
 import io.github.nix18.wardrobe.ui.components.atelier.atelierFrame
 import io.github.nix18.wardrobe.ui.components.formatDateTime
+import io.github.nix18.wardrobe.ui.components.formatUsd
+import io.github.nix18.wardrobe.ui.looks.LocalLookTools
 import io.github.nix18.wardrobe.ui.looks.PieceRow
+import io.github.nix18.wardrobe.ui.looks.ProblemText
 import io.github.nix18.wardrobe.ui.looks.QueueButton
+import io.github.nix18.wardrobe.ui.looks.QueueProblemText
 import io.github.nix18.wardrobe.ui.looks.QueueRequest
 import io.github.nix18.wardrobe.ui.looks.RateButtons
 import io.github.nix18.wardrobe.ui.looks.SocksLine
@@ -147,6 +159,11 @@ data class OutfitDetailUiState(
     val upgradePieces: List<StylistDeckPiece> = emptyList(),
     /** What would improve the outfit, compared with today's wardrobe */
     val tips: List<OutfitTip> = emptyList(),
+    /** When it is worn; null as long as that isn't known, empty when its clothes belong to different seasons */
+    val seasons: Set<Season>? = null,
+    val changes: OutfitChanges? = null,
+    /** What a new picture costs in dollars */
+    val pictureCost: Double? = null,
 )
 
 @HiltViewModel
@@ -161,6 +178,7 @@ class OutfitDetailViewModel @Inject constructor(
     private val taxonomy: TaxonomyRepository,
     private val tagger: OutfitTagger,
     private val upgrader: OutfitUpgrader,
+    private val rechecker: OutfitRechecker,
     stylist: OutfitStylistCoordinator,
 ) : ViewModel() {
     private val id = savedStateHandle.toRoute<OutfitDetailRoute>().id
@@ -215,7 +233,17 @@ class OutfitDetailViewModel @Inject constructor(
         }
     }
 
+    init {
+        viewModelScope.launch {
+            combine(outfits.observe(id), garmentRepository.byId, rechecker.cost) { outfit, clothes, cost -> Triple(outfit?.seasons(clothes), outfit?.changes(clothes), cost) }
+                .collect { (seasons, changes, cost) -> _state.update { it.copy(seasons = seasons, changes = changes, pictureCost = cost) } }
+        }
+    }
+
     fun dismissUpgrade() = upgrader.dismiss(id)
+
+    /** The picture is still right, although clothes in it changed */
+    fun keepPicture() = rechecker.keep(id)
 
     fun describe() = tagger.describe(listOf(id))
 
@@ -337,6 +365,7 @@ fun OutfitDetailScreen(
                 if (outfit.tags != null && outfit.frontImage != null) {
                     OutfitScoreCard(state, onRate = viewModel::rate, onSearchShops = { query -> runCatching { uriHandler.openUri(shopSearchUrl(query)) } })
                 }
+                OutfitChangedCard(state, onKeep = viewModel::keepPicture)
                 OutfitUpgradeCard(state, onDismiss = viewModel::dismissUpgrade)
                 OutfitTagsCard(state, onDescribe = viewModel::describe, onChange = viewModel::changeTags)
                 OutfitInfo(state, onOpenPiece)
@@ -387,6 +416,74 @@ fun OutfitDetailScreen(
     }
     zoomed?.let { file -> ZoomDialog(file, onDismiss = { zoomed = null }) }
 }
+
+/** What is different about the clothes since the picture was made */
+@Composable
+internal fun OutfitChangedCard(state: OutfitDetailUiState, onKeep: () -> Unit) {
+    val outfit = state.outfit ?: return
+    val changes = state.changes?.takeIf { it.drawn } ?: return
+    val tools = LocalLookTools.current
+    val job = tools.jobs.firstOrNull { it.replaces == outfit.id }
+    val busy = job != null && job.error == null
+    var problem by remember { mutableStateOf<QueueProblem?>(null) }
+    Surface(
+        shape = RoundedCornerShape(18.dp),
+        color = MaterialTheme.extraColors.card,
+        border = BorderStroke(1.2.dp, MaterialTheme.extraColors.brand),
+        modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 14.dp),
+    ) {
+        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                AppIcon(R.drawable.ic_refresh, null, tint = MaterialTheme.extraColors.brand, size = 18.dp)
+                Text(stringResource(R.string.changed_title), style = MaterialTheme.typography.titleSmall)
+            }
+            changes.pieces.forEach { piece ->
+                piece.changes.mapNotNull { it.textRes }.forEach { Text(stringResource(it, piece.name), style = MaterialTheme.typography.bodyMedium) }
+            }
+            Text(stringResource(R.string.changed_explain), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                TextButton(onClick = onKeep, enabled = !busy, modifier = Modifier.heightIn(min = 44.dp)) {
+                    Text(stringResource(R.string.changed_keep), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                Button(
+                    onClick = {
+                        problem = null
+                        tools.onMakeAgain(listOf(outfit.id)) { problem = it }
+                    },
+                    enabled = !busy,
+                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.extraColors.brand),
+                    contentPadding = PaddingValues(horizontal = 12.dp),
+                    modifier = Modifier.weight(1f).heightIn(min = 44.dp),
+                ) {
+                    if (busy) {
+                        CircularProgressIndicator(Modifier.size(15.dp), strokeWidth = 2.dp)
+                        Spacer(Modifier.width(6.dp))
+                    }
+                    Text(
+                        when {
+                            busy -> stringResource(R.string.changed_on_its_way)
+                            state.pictureCost != null -> stringResource(R.string.changed_make_cost, formatUsd(state.pictureCost))
+                            else -> stringResource(R.string.changed_make)
+                        },
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+            job?.error?.let { ProblemText(it) }
+            problem?.let { QueueProblemText(it) }
+        }
+    }
+}
+
+@get:StringRes
+private val PieceChange.textRes: Int?
+    get() = when (this) {
+        PieceChange.COLORS -> R.string.changed_colors
+        PieceChange.PHOTO -> R.string.changed_photo
+        PieceChange.FIT -> R.string.changed_fit
+        PieceChange.DETAILS -> null
+    }
 
 /** The outfit with something the user added later, which the AI thinks makes it better */
 @Composable
@@ -458,6 +555,20 @@ internal fun OutfitTagsCard(state: OutfitDetailUiState, onDescribe: () -> Unit, 
         }
         if (!state.describing) state.describeError?.let {
             Text(stringResource(R.string.outfits_describe_failed, it), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+        }
+        state.seasons?.let { seasons ->
+            Text(stringResource(R.string.season_label), style = MaterialTheme.typography.titleSmall)
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Season.entries.forEach { s -> TagPill(s.label, selected = s in seasons, onClick = { onChange { it.toggle(s, seasons) } }) }
+            }
+            if (tags?.seasons == null) {
+                Text(stringResource(if (seasons.isEmpty()) R.string.season_from_clothes_none else R.string.season_from_clothes), style = MaterialTheme.typography.bodySmall, color = muted)
+            } else {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(stringResource(R.string.season_chosen), style = MaterialTheme.typography.bodySmall, color = muted)
+                    TextButton(onClick = { onChange { it.copy(seasons = null) } }) { Text(stringResource(R.string.season_follow_clothes)) }
+                }
+            }
         }
         Text(stringResource(R.string.outfits_occasion), style = MaterialTheme.typography.titleSmall)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {

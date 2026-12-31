@@ -1,6 +1,7 @@
 package io.github.nix18.wardrobe.data.ai
 
 import android.util.Log
+import io.github.nix18.wardrobe.core.ai.AiFeature
 import io.github.nix18.wardrobe.core.ai.AiPricing
 import io.github.nix18.wardrobe.core.ai.ApiUsage
 import io.github.nix18.wardrobe.core.ai.UsageSink
@@ -41,6 +42,9 @@ class AiUsageRepository @Inject constructor(
     fun totals(from: Long): Flow<List<AiUsageTotal>> = dao.observeTotals(from)
 
     fun recent(limit: Int): Flow<List<AiUsageEntity>> = dao.observeRecent(limit)
+
+    /** What a request of this kind cost lately, in dollars */
+    fun recentCost(feature: AiFeature): Flow<Double?> = dao.observeRecentCost(feature.name)
 
     suspend fun clear() = dao.clear()
 }

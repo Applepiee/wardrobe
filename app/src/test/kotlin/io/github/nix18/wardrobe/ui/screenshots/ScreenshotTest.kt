@@ -63,11 +63,15 @@ import io.github.nix18.wardrobe.core.model.LookDetail
 import io.github.nix18.wardrobe.core.model.Occasion
 import io.github.nix18.wardrobe.core.model.OutfitRating
 import io.github.nix18.wardrobe.core.model.OutfitTags
+import io.github.nix18.wardrobe.core.model.PieceChange
+import io.github.nix18.wardrobe.core.model.Season
 import io.github.nix18.wardrobe.core.model.Weather
 import io.github.nix18.wardrobe.core.model.WornGarment
 import io.github.nix18.wardrobe.data.ai.AiStylistUiState
+import io.github.nix18.wardrobe.data.ai.ChangedPiece
 import io.github.nix18.wardrobe.data.ai.DailyState
 import io.github.nix18.wardrobe.data.ai.EarlierLook
+import io.github.nix18.wardrobe.data.ai.OutfitChanges
 import io.github.nix18.wardrobe.data.ai.OutfitTaggerState
 import io.github.nix18.wardrobe.data.ai.OutfitTip
 import io.github.nix18.wardrobe.data.ai.ShoppingState
@@ -82,6 +86,9 @@ import io.github.nix18.wardrobe.data.settings.AppSettings
 import io.github.nix18.wardrobe.data.store.StoreStep
 import io.github.nix18.wardrobe.data.store.StoreWork
 import io.github.nix18.wardrobe.data.tryon.StepState
+import io.github.nix18.wardrobe.data.weather.DayWeather
+import io.github.nix18.wardrobe.data.weather.Today
+import io.github.nix18.wardrobe.data.weather.WeatherPlace
 import io.github.nix18.wardrobe.ui.components.atelier.AiStylistDeckBody
 import io.github.nix18.wardrobe.ui.components.atelier.DeckModeTabs
 import io.github.nix18.wardrobe.ui.components.atelier.OutfitDeckMode
@@ -94,17 +101,20 @@ import io.github.nix18.wardrobe.ui.garment.photoActions
 import io.github.nix18.wardrobe.ui.looks.EarlierLooks
 import io.github.nix18.wardrobe.ui.looks.LocalLookTools
 import io.github.nix18.wardrobe.ui.looks.LookTools
+import io.github.nix18.wardrobe.ui.outfits.CityPicker
 import io.github.nix18.wardrobe.ui.outfits.OutfitFilter
 import io.github.nix18.wardrobe.ui.outfits.OutfitScoreCard
 import io.github.nix18.wardrobe.ui.outfits.OutfitsActions
 import io.github.nix18.wardrobe.ui.outfits.OutfitsContent
 import io.github.nix18.wardrobe.ui.outfits.OutfitsUiState
+import io.github.nix18.wardrobe.ui.outfits.WhenWorn
 import io.github.nix18.wardrobe.ui.shopping.ShoppingContent
 import io.github.nix18.wardrobe.ui.shopping.ShoppingUiState
 import io.github.nix18.wardrobe.ui.store.StoreContent
 import io.github.nix18.wardrobe.ui.store.StoreItemContent
 import io.github.nix18.wardrobe.ui.store.StoreItemUiState
 import io.github.nix18.wardrobe.ui.store.StoreUiState
+import io.github.nix18.wardrobe.ui.tryon.OutfitChangedCard
 import io.github.nix18.wardrobe.ui.tryon.OutfitDetailUiState
 import io.github.nix18.wardrobe.ui.tryon.OutfitTagsCard
 import io.github.nix18.wardrobe.ui.tryon.OutfitUpgradeCard
@@ -669,6 +679,65 @@ class ScreenshotTest {
         OutfitsPage(OutfitsUiState(false, ratedOutfits, ratings = someRatings, upgrades = mapOf("o1" to upgrade), daily = DailyState(false, Occasion.WORK, todaysLooks), pieces = stylistPieces))
     }
 
+    /** Seven outfits for all times of the year, on a cold and rainy winter day */
+    private val yearRound = listOf("Camel coat over knit" to listOf("cold", "rain"), "Navy suit" to listOf("cool", "cold"), "White tee with jeans" to listOf("warm"),
+        "Linen blazer with chinos" to listOf("warm", "hot"), "Grey hoodie with shorts" to listOf("cool")).mapIndexed { i, (name, weather) ->
+        outfit("y$i", "thumbs/look${i % 3 + 1}.jpg").copy(name = name, garmentIds = listOf("y$i"), tags = OutfitTags(name, "Worn together.", listOf(if (i % 2 == 0) "everyday" else "formal"), weather, score = 88 - i * 6))
+    }
+    private val winterDay = Today(Season.WINTER, WeatherPlace("Lyon", "France", 45.7, 4.8), DayWeather("2026-12-31", 0, now = 3, low = -1, high = 4, feels = 1, rain = true))
+    private val yearRoundSeasons = mapOf("y0" to setOf(Season.WINTER), "y1" to setOf(Season.AUTUMN, Season.WINTER), "y2" to Season.entries.toSet(),
+        "y3" to setOf(Season.SPRING, Season.SUMMER), "y4" to emptySet())
+    private val recolored = OutfitChanges(listOf(ChangedPiece("shirt", "shirt", "Light blue shirt", setOf(PieceChange.COLORS, PieceChange.FIT)), ChangedPiece("jeans", "jeans", "Dark jeans", setOf(PieceChange.PHOTO))))
+
+    private fun yearRoundState(filter: OutfitFilter = OutfitFilter(), today: Today = winterDay) = OutfitsUiState(
+        false, yearRound, filter, hasChatProvider = true, ratings = mapOf(OutfitRating.idOf(listOf("y4")) to false).takeIf { filter.disliked }.orEmpty(), today = today,
+        seasons = yearRoundSeasons, changes = mapOf("y1" to recolored), pictureCost = 0.062,
+    )
+
+    /** What fits the season first, and the rest under a title of its own */
+    @Test
+    @Config(qualifiers = "+w360dp-h1900dp")
+    fun outfitsSeasons() = shoot("outfits-seasons", ThemeMode.LIGHT) { OutfitsPage(yearRoundState()) }
+
+    @Test
+    @Config(qualifiers = "+w360dp-h1200dp")
+    fun outfitsForToday() = shoot("outfits-for-today", ThemeMode.DARK) { OutfitsPage(yearRoundState(OutfitFilter(worn = WhenWorn.TODAY))) }
+
+    @Test
+    fun outfitsDisliked() = shoot("outfits-disliked", ThemeMode.LIGHT) { OutfitsPage(yearRoundState(OutfitFilter(disliked = true), Today(Season.WINTER))) }
+
+    @Test
+    fun outfitsNoWeather() = shoot("outfits-no-weather", ThemeMode.LIGHT) { OutfitsPage(yearRoundState(OutfitFilter(worn = WhenWorn.MIXED), Today(Season.WINTER, winterDay.place, failed = true))) }
+
+    @Test
+    fun outfitChanged() = shoot("outfit-changed", ThemeMode.LIGHT) {
+        val state = OutfitDetailUiState(false, ratedOutfits.first(), seasons = setOf(Season.SPRING, Season.SUMMER), changes = recolored, pictureCost = 0.062)
+        Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface)) {
+            OutfitChangedCard(state, onKeep = {})
+            OutfitTagsCard(state, {}, {})
+        }
+    }
+
+    @Test
+    fun outfitChosenSeason() = shoot("outfit-chosen-season", ThemeMode.DARK) {
+        Surface(Modifier.fillMaxSize()) {
+            Column {
+                OutfitTagsCard(OutfitDetailUiState(false, describedOutfits.first().let { it.copy(tags = it.tags!!.copy(seasons = listOf("autumn"))) }, seasons = setOf(Season.AUTUMN)), {}, {})
+                OutfitTagsCard(OutfitDetailUiState(false, describedOutfits.last(), seasons = emptySet()), {}, {})
+            }
+        }
+    }
+
+    @Test
+    fun weatherCity() = shoot("weather-city", ThemeMode.LIGHT) {
+        Surface(Modifier.fillMaxSize()) {
+            Column(Modifier.padding(20.dp)) {
+                CityPicker(winterDay.place, "Lyon", {}, searching = false, failed = false,
+                    found = listOf(WeatherPlace("Lyon", "Auvergne-Rhône-Alpes, France", 45.7, 4.8), WeatherPlace("Lyons", "New York, United States", 43.0, -77.0)), onSearch = {}, onChoose = {})
+            }
+        }
+    }
+
     @Test
     fun outfitsTodayFirst() = shoot("outfits-today-first", ThemeMode.DARK) {
         OutfitsPage(OutfitsUiState(false, pieces = stylistPieces, daily = DailyState(false, error = "No connection")))
@@ -991,7 +1060,7 @@ class ScreenshotTest {
             AiStylistDeckBody(
                 aiConfigured = true, stylistState = AiStylistUiState(proposals = looks, activeIndex = 6, error = error), pieceByKey = pieces, taxonomy = taxonomy,
                 onWishChange = {}, onGenerate = {}, onSelectProposal = {}, onToggleGarment = {}, onSelectAllGarments = {}, onTogglePin = {},
-                onOpenAiSettings = {}, onSwitchToFlip = {}, onOpenPiece = { _, _ -> }, onSendToTryOn = { _, _ -> },
+                onOpenAiSettings = {}, onSwitchToFlip = {}, onOpenPiece = { _, _ -> }, onSendToTryOn = { _, _ -> }, now = Season.WINTER,
             )
         }
     }

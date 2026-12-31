@@ -180,6 +180,9 @@ class GarmentRepository @Inject constructor(
 ) {
     val summaries: Flow<List<GarmentSummary>> = dao.observeSummaries().map { rows -> rows.map { it.toDomain() } }
 
+    /** Every item with everything about it, by id */
+    val byId: Flow<Map<String, Garment>> = dao.observeAllWithImages().map { rows -> rows.associate { it.garment.id to it.toDomain() } }
+
     val count: Flow<Int> = dao.observeCount()
 
     /** 等待/正在进行 AI 识别的数量（批量导入时显示进度） */

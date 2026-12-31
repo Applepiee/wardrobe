@@ -20,6 +20,8 @@ data class OutfitTags(
     val verdict: String = "",
     /** What would make it better, the most useful first */
     val buys: List<BuyTip> = emptyList(),
+    /** Keys of [Season] when the user chose them; null follows the tags of the clothes */
+    val seasons: List<String>? = null,
 ) {
     /** Everything a search looks through */
     val searchText: String get() = (listOf(title, description) + styles + occasions + weather).joinToString(" ")
@@ -35,6 +37,14 @@ data class OutfitTags(
 
     fun toggle(weather: Weather): OutfitTags =
         copy(weather = Weather.entries.filter { (it == weather) != fits(it) }.map { it.key })
+
+    /** [now] is what the outfit counted as until this tap */
+    fun toggle(season: Season, now: Set<Season>): OutfitTags =
+        copy(seasons = Season.entries.filter { (it == season) != (it in now) }.map { it.key })
+
+    /** Looked at again after its clothes changed: when to wear it stays, because the user may have changed that */
+    fun seenAgain(other: OutfitTags): OutfitTags =
+        other.copy(occasions = occasions.ifEmpty { other.occasions }, weather = weather.ifEmpty { other.weather }, socks = other.socks.ifBlank { socks }, seasons = seasons)
 
     /** The same description with the judgement of [other], and its socks when none were named yet */
     fun ratedLike(other: OutfitTags): OutfitTags =
@@ -72,4 +82,17 @@ enum class Weather(val key: String, val label: String, val meaning: String) {
     COOL("cool", "Cool", "10 to 18 °C"),
     COLD("cold", "Cold", "below 10 °C"),
     RAIN("rain", "Rain", "wet weather: only when the outer layer and the shoes can take it"),
+    ;
+
+    companion object {
+        /** From warm to cold */
+        val BANDS = listOf(HOT, WARM, COOL, COLD)
+
+        fun at(celsius: Int): Weather = when {
+            celsius >= 25 -> HOT
+            celsius >= 18 -> WARM
+            celsius >= 10 -> COOL
+            else -> COLD
+        }
+    }
 }

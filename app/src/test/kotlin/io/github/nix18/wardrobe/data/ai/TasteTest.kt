@@ -64,7 +64,7 @@ class TasteTest : WithCloset() {
         var round = 0
         answerWith { closet, _ -> (round++ % 4 + 1).let { t -> (1..3).map { closet.look("Top $t", "Bottom $it") } } }
         var day = LocalDate.of(2026, 12, 30)
-        fun daily() = DailyOutfits(scope, ai, garments, taxonomy, settings, ratings, history).apply { today = { day } }
+        fun daily() = DailyOutfits(scope, ai, garments, taxonomy, settings, ratings, history, weather).apply { today = { day } }
         val daily = daily()
         daily.open("en")
         val first = daily.state.await { it.looks.size == 3 && !it.generating }
@@ -172,7 +172,7 @@ class TasteTest : WithCloset() {
             if (closetIn(prompt).isNotEmpty()) null
             else """{"name": "Red knit", "garment_type": "TOP", "tags": {"color": ["red"], "material": ["wool"]}, "parts": [{"garment_type": "TOP", "name": "Red knit"}]}"""
         }) { closet, _ -> listOf(closet.look("Red knit", "Bottom 1"), closet.look("Red knit", "Bottom 2"), closet.look("Top 1", "Bottom 1")) }
-        val coordinator = StoreCoordinator(scope, ai, store, garments, taxonomy, images, closeUps, ratings, outfits, tagger, catalog)
+        val coordinator = StoreCoordinator(scope, ai, store, garments, taxonomy, images, closeUps, ratings, outfits, tagger, catalog, weather)
         val photo = File(context.cacheDir, "knit.jpg").apply { writeBytes(photo()) }
         val id = coordinator.add(listOf(Uri.fromFile(photo)))
         coordinator.work.await { it.running.isEmpty() }

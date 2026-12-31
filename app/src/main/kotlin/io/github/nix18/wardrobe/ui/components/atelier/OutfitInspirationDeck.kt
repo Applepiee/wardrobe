@@ -68,10 +68,12 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.nix18.wardrobe.R
 import io.github.nix18.wardrobe.core.ai.Tuck
+import io.github.nix18.wardrobe.core.model.Season
 import io.github.nix18.wardrobe.core.model.TryOnSlot
 import io.github.nix18.wardrobe.core.model.WornGarment
 import io.github.nix18.wardrobe.data.ai.AiStylistUiState
 import io.github.nix18.wardrobe.data.ai.EarlierLook
+import io.github.nix18.wardrobe.data.ai.SeasonChoice
 import io.github.nix18.wardrobe.data.ai.StylistDeckPiece
 import io.github.nix18.wardrobe.data.repo.TaxonomySnapshot
 import io.github.nix18.wardrobe.ui.components.AppBottomSheet
@@ -87,6 +89,7 @@ import io.github.nix18.wardrobe.ui.looks.RateButtons
 import io.github.nix18.wardrobe.ui.looks.SocksLine
 import io.github.nix18.wardrobe.ui.looks.labelRes
 import io.github.nix18.wardrobe.ui.looks.wearNote
+import io.github.nix18.wardrobe.ui.outfits.seasonLabel
 import io.github.nix18.wardrobe.ui.theme.extraColors
 import kotlinx.coroutines.launch
 import kotlin.random.Random
@@ -134,6 +137,9 @@ fun OutfitDeckSheet(
     onSendToTryOn: (List<WornGarment>, wearNote: String) -> Unit,
     earlier: List<EarlierLook> = emptyList(),
     onRemoveEarlier: (EarlierLook) -> Unit = {},
+    /** The season it is; null doesn't show seasons */
+    now: Season? = null,
+    onSeason: (SeasonChoice) -> Unit = {},
 ) {
     val pieceByKey = remember(pieces) { pieces.associateBy { it.key } }
     var mode by rememberSaveable { mutableStateOf(OutfitDeckMode.AI_STYLIST) }
@@ -178,6 +184,8 @@ fun OutfitDeckSheet(
                         onSwitchToFlip = { mode = OutfitDeckMode.CARD_FLIP },
                         onOpenPiece = onOpenPiece,
                         onSendToTryOn = onSendToTryOn,
+                        now = now,
+                        onSeason = onSeason,
                     )
                     OutfitDeckMode.EARLIER -> EarlierLooks(earlier, pieceByKey, onRemoveEarlier)
                     OutfitDeckMode.CARD_FLIP -> CardFlipDeckBody(
@@ -259,6 +267,8 @@ internal fun AiStylistDeckBody(
     onSwitchToFlip: () -> Unit,
     onOpenPiece: (garmentId: String, partId: String?) -> Unit,
     onSendToTryOn: (List<WornGarment>, wearNote: String) -> Unit,
+    now: Season? = null,
+    onSeason: (SeasonChoice) -> Unit = {},
 ) {
     val extra = MaterialTheme.extraColors
     val haptic = LocalHapticFeedback.current
@@ -373,6 +383,17 @@ internal fun AiStylistDeckBody(
         singleLine = true,
         modifier = Modifier.fillMaxWidth(),
     )
+
+    if (now != null) {
+        val chosen = stylistState.seasonFor(now)
+        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            now.andNext().forEach { season ->
+                val choice = SeasonChoice.of(season)
+                TagPill(seasonLabel(season, now), selected = chosen == choice, onClick = { onSeason(choice) })
+            }
+            TagPill(stringResource(R.string.season_any), selected = chosen == SeasonChoice.ANY, onClick = { onSeason(SeasonChoice.ANY) })
+        }
+    }
 
     val pinnedPieces = stylistState.pinnedIds.mapNotNull { pieceByKey[it] }
     if (pinnedPieces.isNotEmpty()) {

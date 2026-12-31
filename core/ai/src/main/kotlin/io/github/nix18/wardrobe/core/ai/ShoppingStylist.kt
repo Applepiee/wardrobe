@@ -2,6 +2,7 @@ package io.github.nix18.wardrobe.core.ai
 
 import io.github.nix18.wardrobe.core.ai.prompt.WearerPrompts
 import io.github.nix18.wardrobe.core.model.BodyGender
+import io.github.nix18.wardrobe.core.model.Season
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
@@ -39,7 +40,7 @@ You are a personal shopper with excellent taste. You see everything in the user'
 Rules:
 1. Suggest 4 to 6 TYPES of clothing, shoes or accessories, never brands, shops or prices.
 2. Every suggestion must go well with what is already there: list 2 to 6 closet items it pairs with, using ONLY exact `id` values from the closet catalog.
-3. Look for real gaps: a missing layer, shoes or an accessory that would complete several outfits, a color that ties pieces together, a season or occasion that is not covered. Prefer pieces that create the most new outfits.
+3. Look for real gaps: a missing layer, shoes or an accessory that would complete several outfits, a color that ties pieces together, a season or occasion that is not covered. `season` in the catalog tells when an item is worn: a jacket for the summer leaves the winter without one. When it is said which season it is now, most suggestions should be useful right away. Prefer pieces that create the most new outfits.
 4. Never suggest something the user already owns or a near-duplicate of it.
 5. Follow the colors, styles and fits the user clearly likes; at most one suggestion may be a bolder step.
 6. If the user gives a wish, every suggestion must serve it.
@@ -62,9 +63,10 @@ Rules:
 Put the most useful suggestion first.
 """.trimIndent()
 
-    fun buildUserPrompt(catalog: List<ClosetStylistItem>, wish: String, avoid: List<String> = emptyList(), wearer: BodyGender = BodyGender.NEUTRAL): String = buildString {
+    fun buildUserPrompt(catalog: List<ClosetStylistItem>, wish: String, avoid: List<String> = emptyList(), wearer: BodyGender = BodyGender.NEUTRAL, season: Season? = null): String = buildString {
         append("Who it is for: ").append(WearerPrompts.shopping(wearer)).append('\n')
         append("Wish: ").append(wish.trim().ifEmpty { "whatever adds the most to this closet" }).append('\n')
+        if (season != null) append("Season now: ").append(season.key).append('\n')
         if (avoid.isNotEmpty()) append("Already suggested, so suggest something else: ").append(avoid.joinToString("; ")).append('\n')
         append("\nCloset catalog (").append(catalog.size).append(" items):\n")
         append(OutfitInspirationStylist.catalogLines(catalog))

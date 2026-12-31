@@ -48,18 +48,28 @@ class OutfitTagger @Inject constructor(
     }
 
     /** Describes and rates these outfits; those that already have tags get new ones */
-    fun describe(ids: List<String>) = start(ids, again = true)
+    fun describe(ids: List<String>) = start(ids, Look.NEW)
 
     /** Adds what is missing. A description that is there stays, with the occasions and the weather the user may have changed. */
-    fun complete(ids: List<String>) = start(ids, again = false)
+    fun complete(ids: List<String>) = start(ids, Look.RATING)
 
-    private fun start(ids: List<String>, again: Boolean) {
+    /** For outfits whose clothes changed: a new description and score, while when to wear them stays as it is */
+    fun lookAgain(ids: List<String>) = start(ids, Look.AGAIN)
+
+    /** Called when a new picture took the place of the old one */
+    fun onPictureReplaced(id: String) {
+        scope.launch { if (settings.current().autoAnalyze && ai.isConfigured()) lookAgain(listOf(id)) }
+    }
+
+    private enum class Look { NEW, RATING, AGAIN }
+
+    private fun start(ids: List<String>, look: Look) {
         val open = ids.filter { it !in _state.value.running }
         _state.update { OutfitTaggerState(it.running + open, it.failed - open.toSet()) }
         open.forEach { id ->
             scope.launch {
                 try {
-                    places.withPermit { describe(id, again) }
+                    places.withPermit { describe(id, look) }
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
@@ -72,33 +82,47 @@ class OutfitTagger @Inject constructor(
         }
     }
 
-    private suspend fun describe(id: String, again: Boolean) {
+    private suspend fun describe(id: String, kind: Look) {
         val before = outfits.get(id) ?: return
         val picture = before.frontImage ?: return
         val wardrobe = garments.getAll().toStylistItems(taxonomy.current())
         val slots = wardrobe.associate { it.id to it.slot }
         val (brief, look) = history.briefFor(before, slots::get) ?: (null to null)
-        val answer = ai.describeOutfit(picture, piecesOf(before, PieceFinder(slots.keys.toList())), before.bodyProfileId, wardrobe, brief)
+        val clothes = garments.getMany(before.worn.map { it.garmentId }.distinct()).associateBy { it.id }
+        val answer = ai.describeOutfit(picture, piecesOf(before, clothes, PieceFinder(slots.keys.toList())), before.bodyProfileId, wardrobe, brief, before.seasons(clothes))
             // The stylist already said which socks go with this look
             .let { if (look?.look?.socks.isNullOrBlank()) it else it.copy(socks = look.look.socks) }
-        val old = before.tags.takeUnless { again }
-        if (old != null && answer.score == null) error("The AI gave no score. Rating an outfit needs an AI service that can read pictures")
-        val tags = old?.ratedLike(answer) ?: answer
-        // Tags the user set in the meantime stay, and only get the score
-        outfits.update(id) { it.copy(tags = if (it.tags == before.tags) tags else it.tags?.ratedLike(answer)) }
+        val old = before.tags
+        if (kind == Look.RATING && old != null && answer.score == null) error("The AI gave no score. Rating an outfit needs an AI service that can read pictures")
+        val tags = when {
+            old == null -> answer
+            kind == Look.RATING -> old.ratedLike(answer)
+            kind == Look.AGAIN -> old.seenAgain(answer)
+            else -> answer.copy(seasons = old.seasons)
+        }
+        outfits.update(id) { now ->
+            // Another picture came in the meantime, which is looked at by itself
+            if (now.frontImage != picture) return@update now
+            now.copy(
+                // Tags the user set in the meantime stay, and only get the score
+                tags = if (now.tags == before.tags) tags else now.tags?.ratedLike(answer),
+                garmentSelection = now.garmentSelection.map { piece ->
+                    val state = clothes[piece.garmentId]?.stateOf(piece) ?: return@map piece
+                    piece.copy(state = (piece.state ?: state.copy(photo = piece.sourceFile ?: state.photo)).copy(facts = state.facts))
+                },
+            )
+        }
     }
 
     /** The pieces in words: a picture doesn't show how warm the fabric is */
-    private suspend fun piecesOf(outfit: Outfit, finder: PieceFinder): List<OutfitPiece> {
-        val records = garments.getMany(outfit.worn.map { it.garmentId }.distinct()).associateBy { it.id }
-        return outfit.worn.mapNotNull { worn ->
-            val garment = records[worn.garmentId]
-            val name = worn.snapshot?.name?.ifBlank { null } ?: garment?.displayName ?: return@mapNotNull null
+    private fun piecesOf(outfit: Outfit, clothes: Map<String, Garment>, finder: PieceFinder): List<OutfitPiece> =
+        outfit.worn.mapNotNull { worn ->
+            val garment = clothes[worn.garmentId]
+            val name = garment?.pieceOf(worn)?.name?.ifBlank { null } ?: worn.snapshot?.name?.ifBlank { null } ?: garment?.displayName ?: return@mapNotNull null
             // The tags of an outfit photo are about all of its pieces
             val facts = garment?.takeIf { it.hasOneFit }?.let(::factsOf).orEmpty().ifEmpty { listOfNotNull(worn.snapshot?.description?.ifBlank { null }) }
             OutfitPiece((listOf(name) + facts).joinToString("; "), finder.find(worn.key))
         }
-    }
 
     private fun factsOf(garment: Garment): List<String> =
         listOf(TagDimension.MATERIAL, TagDimension.THICKNESS, TagDimension.SLEEVE, TagDimension.SEASON).mapNotNull { dimension ->

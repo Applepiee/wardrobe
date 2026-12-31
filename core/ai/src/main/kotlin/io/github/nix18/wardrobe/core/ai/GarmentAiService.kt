@@ -15,6 +15,7 @@ import io.github.nix18.wardrobe.core.model.GarmentAnalysis
 import io.github.nix18.wardrobe.core.model.Occasion
 import io.github.nix18.wardrobe.core.model.OutfitTags
 import io.github.nix18.wardrobe.core.model.QueryInterpretation
+import io.github.nix18.wardrobe.core.model.Season
 import io.github.nix18.wardrobe.core.model.TagDimension
 import io.github.nix18.wardrobe.core.model.Weather
 import kotlinx.serialization.json.JsonArray
@@ -113,6 +114,7 @@ class GarmentAiService(
     /**
      * Describes a finished outfit, says when to wear it, rates it and names what would improve it, from the [wardrobe] first.
      * [pieces] adds what the picture doesn't show, such as the fabric; [brief] comes with an outfit of the app's own stylist.
+     * [seasons] is when the outfit is worn, so that nothing is named that belongs to another season.
      * A service that can't see pictures gives no score: the names of the clothes don't tell how they look together.
      */
     suspend fun describeOutfit(
@@ -122,9 +124,12 @@ class GarmentAiService(
         wearer: BodyGender = BodyGender.NEUTRAL,
         wardrobe: List<ClosetStylistItem> = emptyList(),
         brief: StylistBrief? = null,
+        seasons: Set<Season> = emptySet(),
     ): OutfitTags {
         val worn = pieces.mapNotNullTo(HashSet()) { it.key }
-        val spare = wardrobe.filter { it.id !in worn && it.id !in brief?.leftOut.orEmpty() }
+        // A tip for a winter outfit is no use when it is about something for the summer
+        val closet = wardrobe.filter { it.id in worn || it.suits(seasons) }
+        val spare = closet.filter { it.id !in worn && it.id !in brief?.leftOut.orEmpty() }
         val offered = OutfitInspirationStylist.selectCatalogForPrompt(spare, "").withIndex().associate { (i, item) -> "g${i + 1}" to item }
         val request = ChatRequest(
             system = "You are a stylist who sorts the outfits in someone's wardrobe app. Output only one json object.",
@@ -134,7 +139,7 @@ class GarmentAiService(
                     listOfNotNull(
                         ContentPart.Text("One outfit, worn by a model. Its pieces:\n" + pieces.withIndex().joinToString("\n") { (i, piece) -> "${i + 1}. ${piece.text}" }),
                         ContentPart.Image(picture.bytes, picture.mimeType).takeIf { config.supportsVision },
-                        ContentPart.Text(if (config.supportsVision) ratedOutfitRequest(wearer, offered, briefLines(brief, pieces)) else OUTFIT_REQUEST),
+                        ContentPart.Text(if (config.supportsVision) ratedOutfitRequest(wearer, offered, briefLines(brief, pieces) + seasonLine(seasons)) else OUTFIT_REQUEST),
                     ),
                 ),
             ),
@@ -151,7 +156,7 @@ class GarmentAiService(
             weather = Weather.entries.map { it.key }.filter { it in weather },
             styles = json["styles"].asStringList().map { it.trim() }.filter { it.isNotEmpty() }.distinct().take(4),
             socks = socksIn(json["socks"].asStringOrNull()),
-        ).let { if (config.supportsVision) it.ratedLike(ratingIn(json, wearer, pieces, wardrobe, offered, brief)) else it }
+        ).let { if (config.supportsVision) it.ratedLike(ratingIn(json, wearer, pieces, closet, offered, brief)) else it }
         if (tags.description.isEmpty() && tags.occasions.isEmpty() && tags.weather.isEmpty()) {
             throw AiException(AiException.Kind.PARSE, "The model didn't describe the outfit")
         }
@@ -245,6 +250,7 @@ class GarmentAiService(
      * [seen] holds the looks of earlier rounds, the oldest first; they don't come back.
      * Empty when the model only came up with looks the user already knows, unless [repeatsAllowed].
      * [rated] teaches it the user's taste, the latest first; what was disliked never comes back.
+     * Clothes that aren't worn in the season of [time] don't take part, unless they are pinned.
      */
     suspend fun recommendOutfits(
         config: AiProviderConfig,
@@ -257,10 +263,12 @@ class GarmentAiService(
         rated: List<RatedLook> = emptyList(),
         count: Int = OutfitInspirationStylist.LOOKS_PER_ROUND,
         wearer: BodyGender = BodyGender.NEUTRAL,
+        time: Time = Time(),
     ): List<AiOutfitProposal> {
-        if (items.isEmpty()) return emptyList()
+        val inSeason = SeasonalCloset.of(items, time.seasons, pinnedIds)
+        if (inSeason.isEmpty()) return emptyList()
         // In a new order each time: models favor what comes first
-        val chosen = OutfitInspirationStylist.selectCatalogForPrompt(items, wish, pinnedIds.toSet(), seenCounts = OutfitInspirationStylist.seenCounts(items, seen)).shuffled()
+        val chosen = OutfitInspirationStylist.selectCatalogForPrompt(inSeason, wish, pinnedIds.toSet(), seenCounts = OutfitInspirationStylist.seenCounts(inSeason, seen)).shuffled()
         // Real ids are up to 80 characters long. Short ones save most of the tokens, and the model can't mistype them.
         val alias = chosen.withIndex().associate { (i, item) -> item.id to "g${i + 1}" }
         val realId = alias.entries.associate { (id, short) -> short to id }
@@ -281,6 +289,7 @@ class GarmentAiService(
                         rated = taste,
                         looks = count,
                         wearer = wearer,
+                        time = time,
                     ),
                 ),
             ),
@@ -302,7 +311,7 @@ class GarmentAiService(
 
     /**
      * Which of [looks] get clearly better with one of the [added] pieces; both name pieces of [items].
-     * What the user disliked before isn't suggested.
+     * What the user disliked before isn't suggested, and neither is something for another season than the rest.
      */
     suspend fun improveOutfits(
         config: AiProviderConfig,
@@ -330,6 +339,8 @@ class GarmentAiService(
         )
         val answer = OutfitImprover.parse(completeJson(config, request, AiFeature.OUTFIT_IDEAS), asked, short(new).mapTo(HashSet()) { it.id }) { byId[realId[it]]?.slot }
         val disliked = rated.filter { !it.liked }.map { it.garmentIds.toSet() }
+        fun seasonsOf(ids: List<String>) = ids.mapNotNull(byId::get).sharedSeasons()
+        val before = candidates.associate { it.id to seasonsOf(it.garmentIds) }
         return answer.map { found ->
             OutfitImprovement(
                 outfitId = candidates[asked.indexOfFirst { it.id == found.outfitId }].id,
@@ -337,7 +348,7 @@ class GarmentAiService(
                 added = found.added.map(realId::getValue),
                 reason = found.reason,
             )
-        }.filter { it.garmentIds.toSet() !in disliked }
+        }.filter { it.garmentIds.toSet() !in disliked && (before[it.outfitId].isNullOrEmpty() || seasonsOf(it.garmentIds).isNotEmpty()) }
     }
 
     /** Types of clothing worth buying for the [wearer] that go with what is in the closet; [avoid] lists earlier suggestions */
@@ -347,12 +358,13 @@ class GarmentAiService(
         wish: String = "",
         avoid: List<String> = emptyList(),
         wearer: BodyGender = BodyGender.NEUTRAL,
+        season: Season? = null,
     ): List<ShoppingSuggestion> {
         if (items.isEmpty()) return emptyList()
         val catalog = OutfitInspirationStylist.selectCatalogForPrompt(items, wish, limit = ShoppingStylist.MAX_CATALOG_ITEMS)
         val request = ChatRequest(
             system = ShoppingStylist.SYSTEM_PROMPT,
-            messages = listOf(ChatMessage.user(ShoppingStylist.buildUserPrompt(catalog, wish, avoid, wearer))),
+            messages = listOf(ChatMessage.user(ShoppingStylist.buildUserPrompt(catalog, wish, avoid, wearer, season))),
             jsonMode = true,
         )
         return ShoppingStylist.parse(completeJson(config, request, AiFeature.SHOPPING), catalog.mapTo(HashSet()) { it.id }, wearer)
@@ -443,6 +455,9 @@ Return json: {"title": "...", "description": "...", "occasions": ["..."], "weath
                 append("\n")
             }
         }
+
+        private fun seasonLine(seasons: Set<Season>): String =
+            if (seasons.isEmpty() || seasons.size == Season.entries.size) "" else "It is worn in ${seasons.joinToString(" and ") { it.key }}. Everything you name under wear and buy has to suit that too.\n"
 
         /** Without steps to hold on to, models give nearly everything an 85 */
         private fun ratedOutfitRequest(wearer: BodyGender, offered: Map<String, ClosetStylistItem>, brief: String): String = OUTFIT_REQUEST.substringBefore("Return json:") + """

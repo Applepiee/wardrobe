@@ -27,6 +27,7 @@ import io.github.nix18.wardrobe.data.security.SecretCipher
 import io.github.nix18.wardrobe.data.settings.SavedShopping
 import io.github.nix18.wardrobe.data.settings.SettingsRepository
 import io.github.nix18.wardrobe.data.vector.VectorIndexManager
+import io.github.nix18.wardrobe.data.weather.WeatherRepository
 import java.io.ByteArrayOutputStream
 import java.util.concurrent.TimeUnit
 import kotlin.test.assertEquals
@@ -79,7 +80,7 @@ class WhatToBuyTest {
     private val bodies = BodyProfileRepository(db.bodyProfileDao(), images)
     private val wearer = Wearer(settings, outfits, bodies)
     private val ai = AiService(http, providers, PromptRepository(db.promptOverrideDao()), taxonomy, images, AiLogBuffer(), settings, usage, wearer)
-    private fun shop() = ShoppingCoordinator(scope, ai, garments, taxonomy, settings)
+    private fun shop() = ShoppingCoordinator(scope, ai, garments, taxonomy, settings, WeatherRepository(scope, http, settings))
 
     @Before
     fun setUp() = server.start()

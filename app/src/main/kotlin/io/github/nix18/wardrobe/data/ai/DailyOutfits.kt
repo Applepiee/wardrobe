@@ -3,11 +3,13 @@ package io.github.nix18.wardrobe.data.ai
 import android.util.Log
 import io.github.nix18.wardrobe.core.ai.AiOutfitProposal
 import io.github.nix18.wardrobe.core.model.Occasion
+import io.github.nix18.wardrobe.core.model.Season
 import io.github.nix18.wardrobe.data.repo.GarmentRepository
 import io.github.nix18.wardrobe.data.repo.OutfitRatingRepository
 import io.github.nix18.wardrobe.data.repo.TaxonomyRepository
 import io.github.nix18.wardrobe.data.settings.SettingsRepository
 import io.github.nix18.wardrobe.data.tryon.toUserMessage
+import io.github.nix18.wardrobe.data.weather.WeatherRepository
 import io.github.nix18.wardrobe.di.ApplicationScope
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -33,6 +35,8 @@ import javax.inject.Singleton
 @Serializable
 data class SavedDaily(
     val day: String = "",
+    /** Versions up to 0.2.133 made [looks] without minding the season */
+    val seasonal: Boolean = false,
     val looks: Map<String, List<AiOutfitProposal>> = emptyMap(),
     /** What the user dresses for, on weekdays and in the weekend */
     val weekday: String = Occasion.EVERYDAY.key,
@@ -61,6 +65,7 @@ class DailyOutfits @Inject constructor(
     private val settings: SettingsRepository,
     private val ratings: OutfitRatingRepository,
     private val history: LookHistory,
+    private val weather: WeatherRepository,
 ) {
     internal var today: () -> LocalDate = LocalDate::now
 
@@ -88,7 +93,7 @@ class DailyOutfits @Inject constructor(
     private suspend fun edit(change: (SavedDaily) -> SavedDaily = { it }): SavedDaily = mutex.withLock {
         val before = saved.value ?: settings.dailyOutfits()
         val day = today().toString()
-        val next = change(if (before.day == day) before else before.copy(day = day, looks = emptyMap()))
+        val next = change(if (before.day == day && before.seasonal) before else before.copy(day = day, looks = emptyMap(), seasonal = true))
         if (next != before) settings.saveDailyOutfits(next)
         next.also { saved.value = it }
     }
@@ -130,6 +135,7 @@ class DailyOutfits @Inject constructor(
             val day = today()
             val before = edit()
             val shown = before.looks.values.flatten().map { it.garmentIds }
+            val now = weather.current()
             val looks = ai.recommendOutfits(
                 items = items,
                 wish = "${occasion.label} (${occasion.meaning}), to wear today. It is ${timeOfYear(day, ZoneId.systemDefault())}",
@@ -138,6 +144,7 @@ class DailyOutfits @Inject constructor(
                 repeatsAllowed = true,
                 rated = ratings.forStylist(items),
                 count = LOOKS,
+                time = now.time,
             )
             if (looks.isEmpty()) error("The AI found no look for today. Try again")
             val at = System.currentTimeMillis()
@@ -166,21 +173,5 @@ class DailyOutfits @Inject constructor(
     }
 }
 
-private val SOUTH = listOf(
-    "Australia/", "Antarctica/", "America/Argentina", "America/Buenos_Aires", "America/Sao_Paulo", "America/Santiago", "America/Punta_Arenas",
-    "America/Montevideo", "America/Asuncion", "America/Campo_Grande", "America/Cuiaba", "America/La_Paz", "America/Lima", "Africa/Johannesburg",
-    "Africa/Harare", "Africa/Maputo", "Africa/Windhoek", "Africa/Gaborone", "Africa/Maseru", "Africa/Mbabane", "Africa/Lusaka",
-    "Pacific/Auckland", "Pacific/Chatham", "Pacific/Fiji", "Pacific/Noumea", "Indian/Antananarivo", "Indian/Mauritius", "Indian/Reunion", "Atlantic/Stanley",
-)
-
-/** Season and month where the phone is. The time zone tells on which side of the equator that is, so no location is needed. */
-internal fun timeOfYear(date: LocalDate, zone: ZoneId): String {
-    val south = SOUTH.any { zone.id.startsWith(it) }
-    val season = when ((date.monthValue + if (south) 6 else 0) % 12) {
-        0, 1, 2 -> "winter"
-        3, 4, 5 -> "spring"
-        6, 7, 8 -> "summer"
-        else -> "autumn"
-    }
-    return "$season (${date.month.getDisplayName(TextStyle.FULL, Locale.ENGLISH)})"
-}
+/** Season and month where the phone is */
+internal fun timeOfYear(date: LocalDate, zone: ZoneId): String = "${Season.on(date, zone).key} (${date.month.getDisplayName(TextStyle.FULL, Locale.ENGLISH)})"

@@ -152,6 +152,8 @@ data class WornGarment(
     /** 任务提交时的单品信息，重试与历史展示共用。 */
     val snapshot: TryOnPart? = null,
     val sourceFile: String? = null,
+    /** How the piece was when the outfit was made; null for outfits from before 0.2.134 */
+    val state: PieceState? = null,
 ) {
     /** 新记录按件选择；旧的照片/类别选择仍可解码。 */
     val key: String get() = when {
@@ -159,4 +161,22 @@ data class WornGarment(
         type != null -> "$garmentId#${type.name}"
         else -> garmentId
     }
+}
+
+/** What the picture and the rating of an outfit say about a piece. Compared with how the piece is now, it tells whether they are still right. */
+@Serializable
+data class PieceState(
+    /** File name of the photo; a photo with corrected colors is another file */
+    val photo: String = "",
+    val fit: String = "",
+    /** Tags that change how it looks, such as "material: wool" */
+    val facts: List<String> = emptyList(),
+)
+
+/** What is different about a piece since an outfit was made with it; [drawn] when the picture shows it */
+enum class PieceChange(val drawn: Boolean) {
+    COLORS(true),
+    PHOTO(true),
+    FIT(true),
+    DETAILS(false),
 }

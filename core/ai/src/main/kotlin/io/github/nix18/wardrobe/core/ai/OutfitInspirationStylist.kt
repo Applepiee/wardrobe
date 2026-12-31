@@ -140,8 +140,9 @@ Rules:
 7. Say for EVERY piece with slot=TOP in `tuck` how it is worn at the waist: "in" (tucked in), "half" (only the front tucked in) or "out" (untucked). Decide per outfit from cut, length, fabric, the bottoms and the occasion: fine shirts and slim tops with high-waisted or tailored bottoms usually go in; cropped, boxy or chunky tops, sweatshirts and hoodies usually stay out. Two layered TOPs each get their own. Mention why in a few words in `reason`.
 8. Say for EVERY outfit in `socks` which socks to wear: the colour first, then the length (no-show, ankle, crew or knee-high), at most 5 words and without the word socks. Decide per outfit: close to the trousers or the shoes for a calm, longer leg line, or picking up a colour of the top when the look can take an accent; no-show when the ankles should look bare; "none" for open shoes. When the closet has socks that fit, put them in `garment_ids` and describe those.
 9. Check every outfit before you answer, as a critic who will judge a photo of it. A good outfit: ${OutfitStandard.TEXT}. Compare each piece with the others of its slot in the closet, and look for a belt, shoes or a layer that is missing. When something else from the closet makes the outfit clearly better, put it in now: the user has a picture made of your outfit and shouldn't hear afterwards that they already own something that suits it better.
-10. Write `title`, `vibe`, `reason` and `socks` in ${languageOf(languageTag)}, the first three with warm, encouraging fashion-journal phrasing.
-11. Output ONLY a valid JSON object matching this exact schema:
+10. When a season is given, every outfit has to look right in that season, also when it is worn inside or to something formal. Clothes that are tagged for other seasons were already left out; judge the rest by fabric, weight and colour. Weather, when it is given, tells how warm the layers and how sturdy the shoes have to be.
+11. Write `title`, `vibe`, `reason` and `socks` in ${languageOf(languageTag)}, the first three with warm, encouraging fashion-journal phrasing.
+12. Output ONLY a valid JSON object matching this exact schema:
 {
   "outfits": [
     {
@@ -182,6 +183,7 @@ Rules:
         rated: List<RatedLook> = emptyList(),
         looks: Int = LOOKS_PER_ROUND,
         wearer: BodyGender = BodyGender.NEUTRAL,
+        time: Time = Time(),
     ): String {
         val cleanWish = wish.trim().ifEmpty { "Everyday outfits that look good, with colors that work well together" }
         val lines = catalogLines(catalog, seenCounts(catalog, seen))
@@ -193,13 +195,18 @@ Rules:
         val wearerBlock = WearerPrompts.styling(wearer).let { if (it.isEmpty()) "" else "\n$it" }
         val seenBlock = if (seen.isEmpty()) "" else seen.joinToString("\n", prefix = "\n\nAlready shown:\n") { "- " + it.joinToString(" + ") }
         return """
-Styling wish / occasion: $cleanWish$pinBlock$wearerBlock
+Styling wish / occasion: $cleanWish$pinBlock${timeLine(time)}$wearerBlock
 
 Closet catalog (${catalog.size} items):
 $lines$seenBlock${OutfitTaste.promptBlock(rated, catalog, wish)}
 
 Return JSON with $looks outfit proposals now.
 """.trimIndent()
+    }
+
+    private fun timeLine(time: Time): String = buildString {
+        if (time.seasons.isNotEmpty()) append("\nSeason: ").append(time.seasons.joinToString(" or ") { it.key })
+        if (time.weather.isNotBlank()) append("\nWeather: ").append(time.weather.trim())
     }
 
     /** How many of the [seen] looks each piece of clothing is in. Shoes and accessories don't count: the stylist would avoid the ones that suit best. */

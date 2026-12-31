@@ -27,6 +27,8 @@ data class EarlierLook(
     val again: Boolean = false,
     /** One of the looks for today */
     val daily: Boolean = false,
+    /** Set when the user wanted it for this season and not for the day it was made */
+    val season: SeasonChoice? = null,
 ) {
     val pieces: Set<String> get() = look.garmentIds.toSet()
 }

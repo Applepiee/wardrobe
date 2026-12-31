@@ -66,6 +66,8 @@ data class TryOnJob(
     val queued: Boolean = true,
     /** Set when it is worn with something from a store: the picture is kept there and not with the outfits */
     val storeItemId: String? = null,
+    /** Set when the picture takes the place of the one this outfit has */
+    val replaces: String? = null,
     val createdAt: Long = System.currentTimeMillis(),
 ) : ImageProgress {
     val garmentIds: List<String> get() = worn.map { it.garmentId }.distinct()
@@ -121,6 +123,7 @@ class TryOnGenerator @Inject constructor(
         look: LookOverride = LookOverride(),
         backgroundId: String? = null,
         storeItemId: String? = null,
+        replaces: String? = null,
     ): String? {
         if (worn.isEmpty()) return null
         val job = TryOnJob(
@@ -133,6 +136,7 @@ class TryOnGenerator @Inject constructor(
             title = title,
             look = look,
             storeItemId = storeItemId,
+            replaces = replaces,
         )
         _jobs.update { it + job }
         launch(job)
@@ -215,6 +219,16 @@ class TryOnGenerator @Inject constructor(
                 return null
             }
         }
+        if (job.replaces != null) {
+            val updated = outfits.update(job.replaces) {
+                it.copy(
+                    frontImage = outfit.frontImage, sideImage = null, backImage = null, garmentIds = outfit.garmentIds, garmentParts = outfit.garmentParts,
+                    garmentSelection = outfit.garmentSelection, bodyProfileId = outfit.bodyProfileId, generatedBy = outfit.generatedBy,
+                )
+            }
+            if (updated != null) return updated.id.also(tagger::onPictureReplaced)
+            // The outfit was deleted in the meantime, but the picture is paid for: keep it as a new one
+        }
         return outfits.save(outfit).id.also(tagger::onOutfitReady)
     }
 
@@ -229,7 +243,11 @@ class TryOnGenerator @Inject constructor(
         val snapshot = taxonomy.current()
         // From inner to outer; several garments in one place are numbered as layers
         val records = recordsOf(job).map { if (it.id == job.storeItemId) it else closeUps.prepare(it) }.associateBy { it.id }
-        val worn = job.worn.map { it.copy(sourceFile = currentPhoto(it, records[it.garmentId]) ?: error("The photo of a selected item was removed")) }
+        val worn = job.worn.map {
+            val file = currentPhoto(it, records[it.garmentId]) ?: error("The photo of a selected item was removed")
+            val chosen = it.copy(sourceFile = file)
+            chosen.copy(state = records[it.garmentId]?.stateOf(chosen)?.copy(photo = file))
+        }
         val items = numberLayers(worn.map { selection ->
             val part = requireNotNull(selection.snapshot)
             val file = requireNotNull(selection.sourceFile)
@@ -304,7 +322,7 @@ class TryOnGenerator @Inject constructor(
      */
     private fun currentPhoto(selection: WornGarment, garment: Garment?): String? {
         val part = selection.snapshot
-        val current = garment?.images?.firstOrNull { it.id == part?.imageId || selection.sourceFile in it.files }?.fileName
+        val current = garment?.photoOf(selection)?.fileName
         return listOfNotNull(current, selection.sourceFile, part?.let { garment?.imageFor(it) }?.fileName).firstOrNull { imageStore.exists(it) }
     }
 

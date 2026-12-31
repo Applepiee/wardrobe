@@ -45,6 +45,10 @@ interface GarmentDao {
     @Query("SELECT * FROM garments WHERE deletedAt IS NULL")
     suspend fun getAllActive(): List<GarmentWithImages>
 
+    @Transaction
+    @Query("SELECT * FROM garments WHERE deletedAt IS NULL")
+    fun observeAllWithImages(): Flow<List<GarmentWithImages>>
+
     @Query("SELECT * FROM garments WHERE deletedAt IS NULL")
     fun observeAllActive(): Flow<List<GarmentEntity>>
 

@@ -34,6 +34,8 @@ class LookTools(
     val onRate: (pieces: List<String>, liked: Boolean?, occasion: String) -> Unit = { _, _, _ -> },
     val onQueue: (QueueRequest, onProblem: (QueueProblem) -> Unit) -> Unit = { _, _ -> },
     val onTryOn: (List<WornGarment>, wearNote: String) -> Unit = { _, _ -> },
+    /** New pictures for outfits whose clothes changed, by the ids of the outfits */
+    val onMakeAgain: (List<String>, onProblem: (QueueProblem) -> Unit) -> Unit = { _, _ -> },
     val onOpenOutfit: (String) -> Unit = {},
     val onOpenPiece: (garmentId: String, partId: String?) -> Unit = { _, _ -> },
     val onOpenAiSettings: () -> Unit = {},

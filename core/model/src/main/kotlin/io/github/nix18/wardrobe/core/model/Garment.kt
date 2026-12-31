@@ -61,6 +61,42 @@ data class Garment(
         return tags[TagDimension.FIT].firstOrNull()?.takeIf { part.type.slot.hasFit }
     }
 
+    /**
+     * What [part] is tagged with. The tags of the whole item are the ones the user sees and corrects, so they come first
+     * when it is one piece; in a photo of an outfit they are about all pieces together.
+     */
+    fun tagsOf(part: TryOnPart?, dimension: TagDimension): List<String> {
+        val own = part?.tags?.get(dimension).orEmpty()
+        return if (tryOn.identifiedParts.count { it.enabled } <= 1) tags[dimension].ifEmpty { own } else own.ifEmpty { tags[dimension] }
+    }
+
+    /** The piece an outfit wears as it is now, or as it was then when it isn't there anymore */
+    fun pieceOf(worn: WornGarment): TryOnPart? = tryOn.identifiedParts.firstOrNull { it.id == worn.partId } ?: worn.snapshot
+
+    /** The photo an outfit was made with, in the colors it has now; null when that photo was removed */
+    fun photoOf(worn: WornGarment): GarmentImage? = images.firstOrNull { it.id == worn.snapshot?.imageId || worn.sourceFile in it.files }
+
+    fun stateOf(worn: WornGarment): PieceState {
+        val part = pieceOf(worn)
+        return PieceState(
+            photo = (photoOf(worn) ?: part?.let(::imageFor) ?: coverImage)?.fileName.orEmpty(),
+            fit = part?.let(::fitOf).orEmpty(),
+            facts = LOOK_DIMENSIONS.mapNotNull { d -> tagsOf(part, d).takeIf { it.isNotEmpty() }?.let { "${d.key}: ${it.map(String::lowercase).sorted().joinToString(", ")}" } },
+        )
+    }
+
+    /** What changed about a piece since the outfit was made with it */
+    fun changesSince(worn: WornGarment): Set<PieceChange> {
+        val now = stateOf(worn)
+        // Outfits from before 0.2.134 only know the photo
+        val then = worn.state ?: PieceState(worn.sourceFile ?: return emptySet(), now.fit, now.facts)
+        return buildSet {
+            if (now.photo.isNotEmpty() && then.photo.isNotEmpty() && now.photo != then.photo) add(if (photoOf(worn) != null) PieceChange.COLORS else PieceChange.PHOTO)
+            if (now.fit != then.fit) add(PieceChange.FIT)
+            if (now.facts != then.facts) add(PieceChange.DETAILS)
+        }
+    }
+
     val primaryCategoryId: String? get() = categoryIds.firstOrNull()
 
     val displayName: String
@@ -68,6 +104,8 @@ data class Garment(
             listOfNotNull(tags[TagDimension.COLOR].firstOrNull(), tags[TagDimension.CATEGORY].firstOrNull()).joinToString(" ")
         }.ifBlank { "Unnamed item" }
 }
+
+private val LOOK_DIMENSIONS = listOf(TagDimension.COLOR, TagDimension.PATTERN, TagDimension.MATERIAL, TagDimension.THICKNESS, TagDimension.SLEEVE, TagDimension.LENGTH)
 
 /**
  * 衣物图片。文件存放在应用私有目录，[fileName] / [thumbName] 是相对路径（如 images/xxx.jpg），

@@ -24,6 +24,7 @@ import io.github.nix18.wardrobe.data.ai.EarlierLook
 import io.github.nix18.wardrobe.data.ai.LookHistory
 import io.github.nix18.wardrobe.data.ai.SavedDaily
 import io.github.nix18.wardrobe.data.security.SecretCipher
+import io.github.nix18.wardrobe.data.weather.SavedWeather
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
@@ -179,6 +180,7 @@ class SettingsRepository @Inject constructor(
         val EARLIER_LOOKS = stringPreferencesKey("stylist_earlier_looks")
         val DAILY = stringPreferencesKey("daily_outfits")
         val UPGRADE_CHECK = stringPreferencesKey("outfit_upgrade_check")
+        val WEATHER = stringPreferencesKey("weather")
         val UPDATE_CHECK_INTERVAL = stringPreferencesKey("update_check_interval")
         val LAST_UPDATE_CHECK_AT = longPreferencesKey("last_update_check_at")
         val SKIPPED_UPDATE_VERSION = stringPreferencesKey("skipped_update_version")
@@ -354,6 +356,12 @@ class SettingsRepository @Inject constructor(
         store.data.first()[Keys.DAILY]?.let { raw -> runCatching { AppJson.decodeFromString(SavedDaily.serializer(), raw) }.getOrNull() } ?: SavedDaily()
 
     suspend fun saveDailyOutfits(daily: SavedDaily) = store.edit { it[Keys.DAILY] = AppJson.encodeToString(SavedDaily.serializer(), daily) }
+
+    /** The city the user chose and its last forecast; stays on this device */
+    suspend fun weather(): SavedWeather =
+        store.data.first()[Keys.WEATHER]?.let { raw -> runCatching { AppJson.decodeFromString(SavedWeather.serializer(), raw) }.getOrNull() } ?: SavedWeather()
+
+    suspend fun saveWeather(weather: SavedWeather) = store.edit { it[Keys.WEATHER] = AppJson.encodeToString(SavedWeather.serializer(), weather) }
 
     /** Null until the first start of a version that compares new items with the outfits */
     suspend fun upgradeCheck(): UpgradeCheck? =

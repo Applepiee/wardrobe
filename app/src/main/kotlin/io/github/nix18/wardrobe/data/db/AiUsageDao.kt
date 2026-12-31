@@ -23,6 +23,10 @@ interface AiUsageDao {
     @Query("SELECT * FROM ai_usage ORDER BY at DESC, id DESC LIMIT :limit")
     fun observeRecent(limit: Int): Flow<List<AiUsageEntity>>
 
+    /** The average of the last few, null when there were none with a known price */
+    @Query("SELECT AVG(cost) FROM (SELECT cost FROM ai_usage WHERE feature = :feature AND cost IS NOT NULL ORDER BY at DESC, id DESC LIMIT 5)")
+    fun observeRecentCost(feature: String): Flow<Double?>
+
     @Query("DELETE FROM ai_usage")
     suspend fun clear()
 }

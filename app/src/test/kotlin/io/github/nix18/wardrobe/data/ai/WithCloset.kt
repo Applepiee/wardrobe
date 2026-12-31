@@ -10,6 +10,7 @@ import io.github.nix18.wardrobe.core.model.AiProviderConfig
 import io.github.nix18.wardrobe.core.model.ApiFormat
 import io.github.nix18.wardrobe.core.model.BodyGender
 import io.github.nix18.wardrobe.core.model.BodyProfile
+import io.github.nix18.wardrobe.core.model.GarmentTags
 import io.github.nix18.wardrobe.core.model.GarmentType
 import io.github.nix18.wardrobe.core.model.TryOnPart
 import io.github.nix18.wardrobe.core.model.TryOnSpec
@@ -35,7 +36,9 @@ import io.github.nix18.wardrobe.data.tasks.ImageTaskRunner
 import io.github.nix18.wardrobe.data.tryon.TryOnGenerator
 import io.github.nix18.wardrobe.data.tryon.TryOnStarter
 import io.github.nix18.wardrobe.data.vector.VectorIndexManager
+import io.github.nix18.wardrobe.data.weather.WeatherRepository
 import java.io.ByteArrayOutputStream
+import java.time.LocalDate
 import java.util.Base64
 import java.util.concurrent.CopyOnWriteArrayList
 import kotlinx.coroutines.CoroutineScope
@@ -44,6 +47,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.json.addJsonObject
 import kotlinx.serialization.json.buildJsonObject
@@ -74,7 +78,7 @@ abstract class WithCloset {
     protected val settings = SettingsRepository(context, cipher)
     protected val taxonomy = TaxonomyRepository(db, db.taxonomyDao(), db.garmentDao())
     protected val providers = AiProviderRepository(db.aiProviderDao(), cipher, settings)
-    private val usage = AiUsageRepository(db.aiUsageDao(), scope)
+    protected val usage = AiUsageRepository(db.aiUsageDao(), scope)
     private val index = VectorIndexManager(db.garmentDao(), db.vectorDao(), taxonomy, settings, providers, http, usage, scope)
     protected val garments = GarmentRepository(db, db.garmentDao(), images, taxonomy, index)
     protected val outfits = OutfitRepository(db.outfitDao(), images)
@@ -88,19 +92,37 @@ abstract class WithCloset {
     protected val closeUps = CloseUpReader(ai, garments)
     protected val catalog = CatalogGenerator(scope, ai, images, garments, settings, runner, closeUps)
     protected val history = LookHistory(settings)
+    protected val weather = WeatherRepository(scope, http, settings)
     protected val tagger = OutfitTagger(scope, ai, outfits, garments, taxonomy, settings, history)
     protected val poses = PoseRepository(db.poseTemplateDao(), images)
     protected val backgrounds = BackgroundRepository(db.backgroundDao(), images)
     protected val tryOns = TryOnGenerator(scope, ai, images, bodies, outfits, garments, store, taxonomy, poses, backgrounds, runner, closeUps, tagger)
     protected val starter = TryOnStarter(tryOns, bodies, providers)
 
-    protected fun stylist() = OutfitStylistCoordinator({ ai }, garments, taxonomy, history, ratings)
+    protected fun stylist() = OutfitStylistCoordinator({ ai }, garments, taxonomy, history, ratings, weather)
 
     /** What the AI was asked, without the requests for a picture */
     protected val prompts = CopyOnWriteArrayList<String>()
 
+    /** What the weather service says; null is no connection */
+    protected var forecast: String? = null
+    protected val weatherRequests = CopyOnWriteArrayList<String>()
+
     @Before
-    fun startServer() = server.start()
+    fun startServer() {
+        server.start()
+        weather.forecastUrl = server.url("/weather/forecast")
+        weather.searchUrl = server.url("/weather/search")
+        weather.day = { LocalDate.of(2026, 12, 31) }
+        // Settings outlive a test
+        runBlocking { weather.choose(null) }
+    }
+
+    protected fun forecastOf(vararg feels: Pair<IntRange, Int>, rain: IntRange = IntRange.EMPTY): String {
+        val hours = (0..23).map { h -> feels.first { h in it.first }.second }
+        return """{"current":{"temperature_2m":${hours[12] + 1.4}},"hourly":{"temperature_2m":${hours.map { it + 1.4 }},"apparent_temperature":${hours.map { it.toDouble() }},""" +
+            """"precipitation_probability":${(0..23).map { if (it in rain) 80 else 0 }},"precipitation":${(0..23).map { if (it in rain) 0.6 else 0.0 }},"snowfall":${(0..23).map { null }}}}"""
+    }
 
     @After
     fun closeAll() {
@@ -125,9 +147,10 @@ abstract class WithCloset {
         for (i in 1..4) for ((kind, type) in listOf("Top" to GarmentType.TOP, "Bottom" to GarmentType.PANTS)) addGarment("$kind $i", type)
     }
 
-    protected suspend fun addGarment(name: String, type: GarmentType) = garments.save(
+    protected suspend fun addGarment(name: String, type: GarmentType, tags: GarmentTags = GarmentTags()) = garments.save(
         GarmentDraft(
             name = name,
+            tags = tags,
             images = listOf(DraftImage.New(images.importBytes(photo()))),
             tryOn = TryOnSpec(detected = listOf(TryOnPart(type, name = name, id = name.replace(" ", "")))),
         ),
@@ -156,6 +179,10 @@ abstract class WithCloset {
     protected fun answerWith(other: (prompt: String) -> String? = { null }, choose: (Map<String, String>, Set<Set<String>>) -> List<List<String>>) {
         server.dispatcher = object : Dispatcher() {
             override fun dispatch(request: RecordedRequest): MockResponse {
+                if ("/weather/" in request.url.encodedPath) {
+                    weatherRequests += request.url.query.orEmpty()
+                    return forecast?.let { MockResponse.Builder().code(200).body(it).build() } ?: MockResponse.Builder().code(503).build()
+                }
                 if ("/images/" in request.url.encodedPath) {
                     return MockResponse.Builder().code(200).body("""{"data":[{"b64_json":"${Base64.getEncoder().encodeToString(photo(Color.BLUE))}"}]}""").build()
                 }

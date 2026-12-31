@@ -80,7 +80,7 @@ fun StyleMeButton(modifier: Modifier = Modifier) {
 
 /** Thumbs up and down for a combination of clothes; a second tap takes the rating back. [occasion] is what it was meant for. */
 @Composable
-fun RateButtons(pieces: List<String>, modifier: Modifier = Modifier, occasion: String = "") {
+fun RateButtons(pieces: List<String>, modifier: Modifier = Modifier, occasion: String = "", onRated: (Boolean?) -> Unit = {}) {
     if (pieces.isEmpty()) return
     val tools = LocalLookTools.current
     val rated = tools.ratings.of(pieces)
@@ -90,7 +90,7 @@ fun RateButtons(pieces: List<String>, modifier: Modifier = Modifier, occasion: S
             Triple(false, R.drawable.ic_thumb_down, R.string.look_dislike),
         ).forEach { (liked, icon, label) ->
             val on = rated == liked
-            IconToggleButton(checked = on, onCheckedChange = { tools.onRate(pieces, liked.takeIf { !on }, occasion) }, modifier = Modifier.size(38.dp)) {
+            IconToggleButton(checked = on, onCheckedChange = { tools.onRate(pieces, liked.takeIf { !on }, occasion); onRated(liked.takeIf { !on }) }, modifier = Modifier.size(38.dp)) {
                 Surface(
                     shape = CircleShape,
                     color = if (on) MaterialTheme.extraColors.brand else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.72f),
@@ -147,19 +147,25 @@ fun QueueButton(
             OutlinedButton(onClick, size, enabled = !busy && request.worn.isNotEmpty(), contentPadding = padding) { content() }
         }
         job?.error?.let { ProblemText(it) }
-        when (problem) {
-            QueueProblem.NO_MODEL -> ProblemText(stringResource(R.string.queue_no_model))
-            QueueProblem.NO_SERVICE -> Row(verticalAlignment = Alignment.CenterVertically) {
-                ProblemText(stringResource(R.string.queue_no_service), Modifier.weight(1f))
-                TextButton(onClick = tools.onOpenAiSettings) { Text(stringResource(R.string.tasks_setup_ai)) }
-            }
-            null -> Unit
+        problem?.let { QueueProblemText(it) }
+    }
+}
+
+/** Why nothing was put in the queue, and what to do about it */
+@Composable
+internal fun QueueProblemText(problem: QueueProblem) {
+    val tools = LocalLookTools.current
+    when (problem) {
+        QueueProblem.NO_MODEL -> ProblemText(stringResource(R.string.queue_no_model))
+        QueueProblem.NO_SERVICE -> Row(verticalAlignment = Alignment.CenterVertically) {
+            ProblemText(stringResource(R.string.queue_no_service), Modifier.weight(1f))
+            TextButton(onClick = tools.onOpenAiSettings) { Text(stringResource(R.string.tasks_setup_ai)) }
         }
     }
 }
 
 @Composable
-private fun ProblemText(text: String, modifier: Modifier = Modifier) =
+internal fun ProblemText(text: String, modifier: Modifier = Modifier) =
     Text(text, modifier, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error, maxLines = 4, overflow = TextOverflow.Ellipsis)
 
 @get:StringRes
